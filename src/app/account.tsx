@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { OnboardingBar, Screen } from '../components/Chrome';
-import { Field } from '../components/StopsEditor';
+import { Field } from '../components/Field';
 import { Button, Gap, T } from '../components/ui';
 import { useStore } from '../state/AppStore';
 import { color } from '../theme/tokens';
@@ -32,7 +32,7 @@ export default function Account() {
         Your first name is enough. It stays on this phone.
       </T>
       <Gap h={24} />
-      <Field label="First name" value={name} onChangeText={setName} placeholder="First name" autoFocus name onSubmit={next} />
+      <Field label="First name" value={name} onChangeText={setName} autoFocus name onSubmit={next} />
     </Screen>
   );
 }

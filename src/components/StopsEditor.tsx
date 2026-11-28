@@ -8,6 +8,7 @@ import { color, glass, radius, type } from '../theme/tokens';
 import { MinusIcon, PlusIcon } from './Icons';
 import { Button, noFocusRing, press, Seg, T } from './ui';
 import { useRepeat } from './useRepeat';
+import { Field } from './Field';
 import { Tappable } from './Tappable';
 
 /** A blank stop for the driver to fill in. */
@@ -97,51 +98,6 @@ export function StopsEditor({
         onPress={() => onStops([...stops, blankStop('Drop', Math.min(23 * 60, (last?.at ?? 8 * 60) + 120))])}
       />
       <T v="bodyTiny">Docket watches your last drop and starts looking 3h before its appointment.</T>
-    </View>
-  );
-}
-
-/** A labelled text field (stop names, the driver's name). */
-export function Field({
-  label,
-  value,
-  onChangeText,
-  placeholder,
-  onBg,
-  autoFocus,
-  onSubmit,
-  name,
-}: {
-  label: string;
-  value: string;
-  onChangeText: (v: string) => void;
-  placeholder: string;
-  /** On a grey card, so the field is white. */
-  onBg?: boolean;
-  autoFocus?: boolean;
-  onSubmit?: () => void;
-  /** A person's name: autofill offers it and it isn't autocorrected. */
-  name?: boolean;
-}) {
-  const [focused, setFocused] = useState(false);
-  return (
-    <View style={{ gap: 6 }}>
-      <T v="bodySmall">{label}</T>
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={color.sub}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        autoCorrect={false}
-        autoFocus={autoFocus}
-        onSubmitEditing={onSubmit}
-        returnKeyType={onSubmit ? 'next' : undefined}
-        {...(name ? { autoComplete: 'given-name' as const, textContentType: 'givenName' as const, autoCapitalize: 'words' as const } : {})}
-        accessibilityLabel={label}
-        style={[styles.input, onBg && styles.inputOnBg, focused && styles.inputFocus]}
-      />
     </View>
   );
 }
