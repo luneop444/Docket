@@ -143,9 +143,9 @@ function Head({ name, since }: { name: string; since: number }) {
 }
 
 /**
- * Figma 08 "At the dock, free time" and 09 "At the dock, detention running": the place and
- * load, the big figure (the wait in free time, the money owed in detention), one status line, then
- * the timeline of the stop.
+ * At the dock (Figma 08 free time, 09 detention), centered: the place and load, the big figure
+ * (the wait in free time, the money owed in detention), the second fact under it, then the
+ * timeline of the stop.
  */
 function AtTheDock() {
   const { s, a } = useStore();
@@ -164,62 +164,65 @@ function AtTheDock() {
   const waited = s.now - (st.arrive ?? s.now);
   // Times carry the day once a stop runs past midnight.
   const at = stopTime(st, s.now);
-  const statusFor = (paid: boolean) =>
-    paid
-      ? `Waited ${dur(waited)} · ${rateShort(s.rules.rate)} since ${at(c.freeEnd)}`
-      : beforeClock
-        ? `Clock starts at your ${at(c.start)} ${fromAppt ? 'appointment' : 'arrival'}`
-        : `Detention starts at ${at(c.freeEnd)}`;
+  // In free time the second fact is when the money starts: the clock, or detention itself.
+  const secondLabel = beforeClock ? `Clock starts at your ${fromAppt ? 'appointment' : 'arrival'}` : 'Detention starts';
+  const secondAt = beforeClock ? c.start : c.freeEnd;
   const events = dockTimeline(st, s.now, s.rules).map(({ canCheckIn, ...e }) =>
     canCheckIn ? { ...e, action: { label: 'I checked in', onPress: a.checkIn } } : e,
   );
 
   return (
     <View>
-      {/* The place leads (Heading/H2); the date is small in the header. */}
-      <View style={styles.head}>
-        <T v="h2" style={styles.flex} numberOfLines={1}>
+      {/* Centered, three levels: the figure of the moment, the second fact, small grey labels.
+          The place is one line with its load (asked for at the gate). Nothing the timeline
+          below already says (arrived, free time ends) is repeated here. */}
+      <View style={styles.centre}>
+        <T v="bodyStrong" style={styles.centreText} numberOfLines={1}>
           {place.name}
         </T>
         {place.load ? (
-          <T v="bodyTiny" c={color.sub}>
+          <T v="bodySmall" c={color.sub}>
             {`Load ${place.load}`}
           </T>
         ) : null}
       </View>
-      <Gap h={16} />
-      {/* Label above the figure, as "Detention so far" is above its own, so the figure
-          has the full width and hours and minutes never split across lines. */}
+      <Gap h={44} />
       <View
         accessible
         accessibilityRole="timer"
-        accessibilityLabel={`${inDetention ? `Detention so far ${money(c.owed)}. ` : ''}Waited ${dur(waited)}. ${statusFor(inDetention)}`}
+        accessibilityLabel={
+          inDetention
+            ? `Detention since ${at(c.freeEnd)} at ${rateShort(s.rules.rate)}: ${money(c.owed)} so far. Waited ${dur(waited)}.`
+            : `Waited ${dur(waited)}. ${secondLabel} ${at(secondAt)}.`
+        }
       >
-        {/* The figure answers the question of the moment: in free time how long you've waited
-            toward detention, in detention what you're owed, with the wait in the line under it.
-            The switch moves (Swap), so it's seen, not just swapped in a frame. */}
+        {/* The figure answers the question of the moment: in free time how long you've waited,
+            in detention what you're owed (since when, and at what rate, so the math checks out
+            against the wait under it). The switch moves (Swap), so it's seen, not just swapped. */}
         <Swap
           k={inDetention ? 'paid' : 'free'}
           render={(ph) => (
-            <View>
-              <T v="bodyTiny" c={color.sub}>
-                {ph === 'paid' ? 'Detention so far' : 'Waited'}
+            <View style={styles.centre}>
+              <T v="bodySmall" c={color.sub}>
+                {ph === 'paid' ? `Detention since ${at(c.freeEnd)} · ${rateShort(s.rules.rate)}` : 'Waited'}
               </T>
-              <Gap h={4} />
+              <Gap h={6} />
               {ph === 'paid' ? (
-                <RollText text={money(c.owed)} style={[type.displayTimer, styles.tabular, styles.optical, { color: color.ink }]} />
+                <RollText text={money(c.owed)} style={[type.displayTimer, styles.tabular, { color: color.ink }]} />
               ) : (
                 <WaitFigure min={waited} />
               )}
-              <Gap h={8} />
-              <View style={styles.status}>
-                <View style={styles.dot} />
-                <T v="labelSmall">{statusFor(ph === 'paid')}</T>
-              </View>
+              <Gap h={32} />
+              <T v="bodySmall" c={color.sub}>
+                {ph === 'paid' ? 'Waited' : secondLabel}
+              </T>
+              <Gap h={6} />
+              <Text style={[type.numberM, styles.tabular, { color: color.ink }]}>{ph === 'paid' ? dur(waited) : at(secondAt)}</Text>
             </View>
           )}
         />
       </View>
+      <Gap h={56} />
       <Gap h={24} />
       {/* The times can be fixed (arrival, leaving, break), or a wrong stop cancelled from the same
           sheet: the way in sits with them, worded as the way out when Docket got it wrong. */}
@@ -246,7 +249,7 @@ function WaitFigure({ min }: { min: number }) {
   const digits = [type.displayTimer, styles.tabular, { color: color.ink }];
   // A row of rolling digits and their units, sat on one baseline: the clock rolls as it counts.
   return (
-    <View style={[styles.figureRow, styles.optical]} accessible accessibilityLabel={dur(m)}>
+    <View style={styles.figureRow} accessible accessibilityLabel={dur(m)}>
       {h ? (
         <>
           <RollText text={String(h)} style={digits} />
@@ -434,6 +437,8 @@ const styles = StyleSheet.create({
   figureRow: { flexDirection: 'row', alignItems: 'baseline' },
   // At 84px the first glyph's built-in left space shows: pull it back to the text edge.
   optical: { marginLeft: -5 },
+  centre: { alignItems: 'center' },
+  centreText: { textAlign: 'center' },
   head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
   bar: { height: 8, borderRadius: 4, backgroundColor: color.raise2, flexDirection: 'row', overflow: 'hidden' },
   links: { flexDirection: 'row', gap: 24 },
@@ -443,6 +448,4 @@ const styles = StyleSheet.create({
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: color.raise2 },
   // Number/M: the h and m after the digits.
   unit: { ...type.numberM, color: color.ink },
-  status: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 3.5 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.signal },
 });
