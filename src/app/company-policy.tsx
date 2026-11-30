@@ -6,7 +6,7 @@ import { Tappable } from '../components/Tappable';
 import { Card, Gap, Row, T } from '../components/ui';
 import { dur } from '../logic/format';
 import { POLICIES, recommended, staleYear } from '../logic/policies';
-import { color } from '../theme/tokens';
+import { color, isDark } from '../theme/tokens';
 
 /**
  * One other company's published policy for paying drivers to wait, opened from Companies
@@ -40,7 +40,10 @@ export default function CompanyPolicy() {
     <Screen header={<BackBar label="Companies" onPress={back} />}>
       {logo ? (
         <>
-          <Image source={logo.src} style={{ width: logo.w, height: logo.h }} resizeMode="contain" accessibilityIgnoresInvertColors />
+          {/* White behind the logo in dark mode only: most logos vanish on black. */}
+          <View style={styles.plate}>
+            <Image source={logo.src} style={{ width: logo.w, height: logo.h }} resizeMode="contain" accessibilityIgnoresInvertColors />
+          </View>
           <Gap h={8} />
         </>
       ) : null}
@@ -110,6 +113,7 @@ export default function CompanyPolicy() {
 }
 
 const styles = StyleSheet.create({
+  plate: { alignSelf: 'flex-start', backgroundColor: color.logoPlate, borderRadius: 12, padding: isDark ? 8 : 0 },
   flex: { flex: 1 },
   value: { flexShrink: 1, textAlign: 'right', maxWidth: '60%' },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.line },

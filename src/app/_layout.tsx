@@ -15,7 +15,7 @@ import { setupAllows, setupStep } from '../logic/state';
 import { AppStoreProvider, useStore } from '../state/AppStore';
 import { BackgroundSync } from '../state/BackgroundSync';
 import { LocationWatcher } from '../state/location';
-import { fontAssets } from '../theme/tokens';
+import { fontAssets, isDark } from '../theme/tokens';
 
 /**
  * Setup can't be skipped (P1 reached Claims without it, 24 Nov): until the name, the company and
@@ -78,7 +78,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <AppStoreProvider>
         <PhoneFrame>
-          <StatusBar style="dark" />
+          <StatusBar style={isDark ? 'light' : 'dark'} />
           <AppStack />
           <Overlays />
           <OnboardingGuard />

@@ -5,38 +5,47 @@
  * This is the ONLY file allowed to contain raw color values. Everything else
  * imports from here.
  */
-import { Platform } from 'react-native';
+import { Appearance, Platform } from 'react-native';
 import type { TextStyle } from 'react-native';
 
+/**
+ * Dark mode follows the phone's setting, read once when the app opens (Settings > Display):
+ * every token below picks its value from it. Changing the setting takes effect on the next
+ * launch. The dark values are the Figma "Docket" variables' Dark mode, tuned for contrast
+ * (Figma page "Hi-fi v5 · exploration", section "Current app · dark").
+ */
+export const isDark = Appearance.getColorScheme() === 'dark';
+const pick = <T,>(light: T, dark: T): T => (isDark ? dark : light);
+
 export const color = {
-  bg: '#FFFFFF',
+  bg: pick('#FFFFFF', '#262626'),
   /**
    * Figma color/canvas: the flat grey behind every screen, so glass cards lift off it.
    * Half the old cool tint (#E9ECF0, then neutral #E8E8E8): a hint of cool keeps the
    * lime reading warm beside it.
    */
-  canvas: '#E8EAEC',
+  canvas: pick('#E8EAEC', '#0B0B0B'),
   /** Figma color/glass: white at 62%, the surface of every card and the tab bar. */
-  glass: 'rgba(255,255,255,0.62)',
+  glass: pick('rgba(255,255,255,0.62)', 'rgba(255,255,255,0.08)'),
   /** The same half cool tint as the canvas, at their own lightness (were #F2F4F6, #E5E8EC). */
-  raise: '#F3F4F5',
-  raise2: '#E7E8EA',
+  raise: pick('#F3F4F5', '#1A1A1A'),
+  raise2: pick('#E7E8EA', '#2A2A2A'),
   /**
    * Ink: one soft near-black, #1C1C1C (the reference's), instead of pure black. Every grey
    * below is this ink faded, so they share its hue on any surface (canvas, glass, lime),
    * each at the opacity that keeps its old weight on white (was its own blue-grey hex).
    * Contrast on the darkest surface it sits on, canvas, in each note (#E8EAEC).
    */
-  ink: '#1C1C1C',
+  ink: pick('#1C1C1C', '#FFFFFF'),
   /** Dividers: 16% (was #D7DBE0, 1.39:1 on white; 1.38:1 now on every surface). */
-  line: 'rgba(28,28,28,0.16)',
+  line: pick('rgba(28,28,28,0.16)', 'rgba(255,255,255,0.14)'),
   /** Secondary text: 70% (was #5C6168). 6.29:1 on white, 5.74:1 on canvas, 5.72:1 on lime. */
-  sub: 'rgba(28,28,28,0.70)',
+  sub: pick('rgba(28,28,28,0.70)', 'rgba(255,255,255,0.68)'),
   /**
    * Non-text only (icons, dividers, inactive bars): 58% (was #767B82). 4.23:1 on white,
    * 3.94:1 on canvas, below the 4.5:1 text minimum, so never text or placeholders: `sub`.
    */
-  faint: 'rgba(28,28,28,0.58)',
+  faint: pick('rgba(28,28,28,0.58)', 'rgba(255,255,255,0.55)'),
   signal: '#D4F54C',
   signalInk: '#1C1C1C',
   onSignal: '#1C1C1C',
@@ -44,17 +53,29 @@ export const color = {
    * Inactive onboarding progress segment, radio and choice rings, switch off: 53% (was
    * #82888F). Passes WCAG 1.4.11 (3:1) everywhere: 3.42:1 on canvas, 3.54:1 on glass.
    */
-  track: 'rgba(28,28,28,0.53)',
+  track: pick('rgba(28,28,28,0.53)', 'rgba(255,255,255,0.45)'),
   /**
    * Bar segment for time inside free time: 51% (was #858C93). 3.24:1 on canvas, 3.32:1 on
    * raise, 3.41:1 on white (WCAG 1.4.11).
    */
-  free: 'rgba(28,28,28,0.51)',
+  free: pick('rgba(28,28,28,0.51)', 'rgba(255,255,255,0.45)'),
   /** Bar segment for paid detention time. */
-  detention: '#1C1C1C',
-  flag: '#C9311F',
-  flagBg: '#FDECEA',
-} as const;
+  detention: pick('#1C1C1C', '#FFFFFF'),
+  flag: pick('#C9311F', '#FF6B5E'),
+  flagBg: pick('#FDECEA', 'rgba(255,107,94,0.16)'),
+  /** Text on a flag-red fill (the tab badge): white on the deep red, ink on the dark mode's lighter red. */
+  onFlag: pick('#FFFFFF', '#1C1C1C'),
+  /** The tab bar's glass tint, and its selected pill. Dark is denser, so the page under it can't fight the labels. */
+  bar: pick('rgba(255,255,255,0.62)', 'rgba(22,22,24,0.86)'),
+  pill: pick('rgba(215,216,218,0.5)', 'rgba(255,255,255,0.12)'),
+  /**
+   * The selected tab's icon. Lime only on the dark bar (13:1 there); on the light bar lime is
+   * 1.04:1, so it stays ink.
+   */
+  tabOn: pick('#1C1C1C', '#D4F54C'),
+  /** Behind a carrier logo: none in light; white in dark, where most logos (FedEx purple) vanish on black. */
+  logoPlate: pick('transparent', '#FFFFFF'),
+};
 
 export type ColorToken = keyof typeof color;
 
@@ -126,13 +147,16 @@ export const radius = {
  * Figma's liquid-glass refraction is left out: over the flat canvas there is nothing behind a
  * card for it to bend.
  */
-export const glassEdge = '0 0 0 0.5px rgba(0,0,0,0.10)';
+export const glassEdge = pick('0 0 0 0.5px rgba(0,0,0,0.10)', '0 0 0 0.5px rgba(255,255,255,0.08)');
 /**
  * Depth: the lift and a faint shade on the lower inner rim under the bright top one. Deepened on
  * 20 Nov (0 10 28 at 11%, shade 6%), then eased back halfway on 21 Nov.
  */
-export const glassLift = '0 8px 24px rgba(0,0,0,0.095)';
-export const glassRim = 'inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -1px 0 rgba(0,0,0,0.04), inset 0 0 0 1px rgba(255,255,255,0.45)';
+export const glassLift = pick('0 8px 24px rgba(0,0,0,0.095)', '0 8px 24px rgba(0,0,0,0.4)');
+export const glassRim = pick(
+  'inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -1px 0 rgba(0,0,0,0.04), inset 0 0 0 1px rgba(255,255,255,0.45)',
+  'inset 0 1px 0 rgba(255,255,255,0.10), inset 0 0 0 1px rgba(255,255,255,0.05)',
+);
 export const glass = {
   backgroundColor: color.glass,
   boxShadow: `${glassEdge}, ${glassLift}, ${glassRim}`,

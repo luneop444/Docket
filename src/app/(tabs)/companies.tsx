@@ -11,7 +11,7 @@ import { dur } from '../../logic/format';
 import type { LoggedStop } from '../../logic/history';
 import { NATIONAL, POLICIES, searchPolicies, splitPolicies, type CompanySort, type Policy, type Source } from '../../logic/policies';
 import { useStore } from '../../state/AppStore';
-import { color, type } from '../../theme/tokens';
+import { color, isDark, type } from '../../theme/tokens';
 
 /** Each place the driver has stopped, from their own logged stops: visits, typical wait, times past free. */
 interface Place {
@@ -165,7 +165,7 @@ export default function Companies() {
               carries the meaning and grows with text size, so the logo can be small. Carriers with
               no logo get no slot. */}
           {logo ? (
-            <View style={styles.logoSlot}>
+            <View style={[styles.logoSlot, styles.plate]}>
               <Image
                 source={logo.src}
                 style={{ width: LOGO_SLOT, height: LOGO_SLOT * (logo.h / logo.w) }}
@@ -282,7 +282,9 @@ export default function Companies() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  logoSlot: { width: LOGO_SLOT, alignItems: 'center' },
+  logoSlot: { width: LOGO_SLOT + (isDark ? 12 : 0), alignItems: 'center' },
+  // White behind the logo in dark mode only (transparent in light): most logos vanish on black.
+  plate: { backgroundColor: color.logoPlate, borderRadius: 12, padding: isDark ? 6 : 0 },
   // The same field as the company picker's search: fill and a 1px edge, no lift.
   field: {
     flexDirection: 'row',
