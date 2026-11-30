@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { glassEdge, glassLift, glassRim } from '../theme/tokens';
+import { color, glassEdge, glassLift, glassRim, isDark } from '../theme/tokens';
 import { BEND, frosted } from './glassPicture';
 import type { Slice } from './pagePicture';
 
@@ -8,7 +8,7 @@ import type { Slice } from './pagePicture';
  * step pills) is the very same: tint, frost, edge, lift, rims, lens maps.
  * Values from Edward's reference (Reddit's iOS 26 tab bar, 17 Nov) and Figma style "Glass".
  */
-export const BAR_TINT = 'rgba(255,255,255,0.62)';
+export const BAR_TINT = color.bar;
 /**
  * Frost on the picture under the glass, in points. 1 is the nav bar's approved glass; halving it
  * (19 Nov) made the bar read see-through, so it's back.
@@ -32,7 +32,7 @@ export const GLASS_CHROMA: [number, number, number] = [1 + (0.88 * SPLAY) / BEND
 export const M = 28;
 const rgba = (r: number, g: number, b: number, a: number): [number, number, number, number] => [r / 255, g / 255, b / 255, a];
 /** The tint as the shader takes it: colour and strength. */
-export const BAR_TINT_GL = rgba(255, 255, 255, 0.62);
+export const BAR_TINT_GL = isDark ? rgba(22, 22, 24, 0.86) : rgba(255, 255, 255, 0.62);
 /** Stand-in while the lens loads or things move: the same tint, frosted the same, edge and lift. */
 export const GLASS_STANDIN: CSSProperties = {
   background: BAR_TINT,
@@ -201,6 +201,6 @@ export function frostSlice(sl: Slice, scale: number, frost = FROST): HTMLCanvasE
 }
 
 /** The glass's rims with a given shade on the lower inner rim (the system's is 4%). */
-export const rimWith = (shade: number) => `inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -1px 0 rgba(0,0,0,${shade}), inset 0 0 0 1px rgba(255,255,255,0.45)`;
+export const rimWith = (shade: number) => (isDark ? glassRim : `inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -1px 0 rgba(0,0,0,${shade}), inset 0 0 0 1px rgba(255,255,255,0.45)`);
 /** The system's colour split, scaled. */
 export const chromaTimes = (k: number): [number, number, number] => [1 + (GLASS_CHROMA[0] - 1) * k, 1 + (GLASS_CHROMA[1] - 1) * k, 1];

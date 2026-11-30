@@ -41,7 +41,7 @@ export function TabBar() {
             >
               {/* As the web bar: black, filled when selected and outlined otherwise. */}
               <View>
-                <Icon on={on} c={color.ink} />
+                <Icon on={on} c={on ? color.tabOn : color.ink} />
                 {href === '/paycheck' && todo ? (
                   <View style={styles.badge}>
                     <Text style={styles.badgeText}>{todo > 9 ? '9+' : todo}</Text>
@@ -59,7 +59,7 @@ export function TabBar() {
 
 /** Web and Android stand-in for Liquid Glass: translucent white, the page blurred behind it. */
 const FROSTED = {
-  backgroundColor: 'rgba(255,255,255,0.72)',
+  backgroundColor: color.bar,
   // Web only; native platforms ignore these keys.
   backdropFilter: 'blur(20px) saturate(180%)',
   WebkitBackdropFilter: 'blur(20px) saturate(180%)',
@@ -70,7 +70,7 @@ const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: 20, right: 20 },
   // iOS's tab badge: a count on the icon's top right, in the app's flag red (what needs you).
   badge: { position: 'absolute', top: -5, left: 14, minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, backgroundColor: color.flag, alignItems: 'center', justifyContent: 'center' },
-  badgeText: { fontFamily: fontFamily.semibold, fontSize: 12, color: '#fff', fontVariant: ['tabular-nums'] },
+  badgeText: { fontFamily: fontFamily.semibold, fontSize: 12, color: color.onFlag, fontVariant: ['tabular-nums'] },
   pill: {
     height: TAB_PILL,
     borderRadius: TAB_PILL / 2,

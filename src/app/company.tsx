@@ -9,7 +9,7 @@ import { INDEX_LETTERS, LetterIndex } from '../components/LetterIndex';
 import { Gap, noFocusRing, Option, T } from '../components/ui';
 import { COMPANIES, SUGGESTED } from '../logic/sampleData';
 import { useStore } from '../state/AppStore';
-import { color, glass, type } from '../theme/tokens';
+import { color, glass, isDark, type } from '../theme/tokens';
 
 /** Setup step 2: who the driver works for. Real carrier names only; no made-up stats beside them. */
 export default function PickCompany() {
@@ -244,7 +244,8 @@ const styles = StyleSheet.create({
     ...glass,
   },
   // The tallest logo is 34; every logo sits in the same 36 band so the names line up.
-  logoBox: { height: 36, justifyContent: 'center', alignItems: 'center' },
+  // White behind the logo in dark mode only: most logos vanish on black.
+  logoBox: { height: isDark ? 48 : 36, justifyContent: 'center', alignItems: 'center', backgroundColor: color.logoPlate, borderRadius: 12, paddingHorizontal: isDark ? 10 : 0 },
   tileName: { textAlign: 'center' },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.line, marginTop: 8, marginRight: 24 },
   // Compact like Contacts; right padding leaves room for the A–Z strip.

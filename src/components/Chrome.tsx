@@ -474,5 +474,5 @@ const styles = StyleSheet.create({
     paddingBottom: 6,
     minHeight: 52,
   },
-  pageTitle: { fontSize: 19 },
+  pageTitle: { fontSize: 19, color: color.ink },
 });
