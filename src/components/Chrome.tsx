@@ -113,9 +113,11 @@ export function ProfileTrailing({ noDate }: { noDate?: boolean } = {}) {
 /** The onboarding header row: back and step pills, centred in 52. */
 export const BAR_H = 52;
 /**
- * Pushed pages (a back button above the title): the title sat 9pt higher than Apple's. In the
+ * How far titles sit below the bar row's natural spot. Pushed pages (a back button above the
+ * title): the title sat 9pt higher than Apple's. In the
  * iOS 26 kit ("Toolbar - Top - iPhone", Style=Large Title) the title's text box is 54–95 under
- * the status bar, centre 74.5; ours was 52–79, centre 65.5 (measured 1 Dec).
+ * the status bar, centre 74.5; ours was 52–79, centre 65.5 (measured 1 Dec). Tab titles (Today,
+ * Claims, Companies) drop by the same 9 so every page's title moves alike (Edward, 1 Dec).
  */
 const TITLE_DROP = 9;
 /** Room under a screen's content, above its footer. */
@@ -447,8 +449,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingLeft: 20,
     paddingRight: 8,
+    paddingTop: TITLE_DROP,
     paddingBottom: 6,
-    minHeight: 52,
+    minHeight: 52 + TITLE_DROP,
   },
   backbar: { paddingLeft: 6 },
   wordmark: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -482,8 +485,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
+    paddingTop: TITLE_DROP,
     paddingBottom: 6,
-    minHeight: 52,
+    minHeight: 52 + TITLE_DROP,
   },
   pageTitle: { fontSize: 19, color: color.ink },
 });
