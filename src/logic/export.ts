@@ -5,13 +5,15 @@
  */
 import { calc, rulesLine, type Rules } from './detention';
 import { clock, dur, money } from './format';
-import { dayLabel, type LoggedStop } from './history';
+import { dayLabel, tooLong, type LoggedStop } from './history';
 
 export interface StopRow {
   h: LoggedStop;
   waited: number;
   paidMin: number;
   owed: number;
+  /** Ran past a day: the leave time needs fixing, so nothing is counted as owed. */
+  long: boolean;
 }
 
 /** Each stop with its numbers, oldest first. */
@@ -20,7 +22,8 @@ export function stopRows(history: LoggedStop[], rules: Rules): StopRow[] {
     .sort((a, b) => a.dayStart + a.arrive * 60000 - (b.dayStart + b.arrive * 60000))
     .map((h) => {
       const c = calc(h.arrive, h.appt, h.leave, h.brk, rules);
-      return { h, waited: c.wait, paidMin: c.paidMin, owed: c.owed };
+      const long = tooLong(h);
+      return { h, waited: c.wait, paidMin: long ? 0 : c.paidMin, owed: long ? 0 : c.owed, long };
     });
 }
 
@@ -85,7 +88,7 @@ export function historyCsv(history: LoggedStop[], rules: Rules): string {
 export function historyText(history: LoggedStop[], rules: Rules, company: string | null): string {
   const rows = stopRows(history, rules);
   const total = rows.reduce((t, r) => t + r.owed, 0);
-  const body = rows.map(({ h, waited, paidMin, owed }) => {
+  const body = rows.map(({ h, waited, paidMin, owed, long }) => {
     const bol =
       h.bolIn != null || h.bolOut != null
         ? ` BOL: in ${h.bolIn != null ? clock(h.bolIn) : '?'}, out ${h.bolOut != null ? clock(h.bolOut) : '?'}.`
@@ -93,7 +96,11 @@ export function historyText(history: LoggedStop[], rules: Rules, company: string
     return (
       `${dayLabel(h.dayStart)} · ${h.place}${h.load ? ` · Load ${h.load}` : ''}\n` +
       `Arrived ${timeOf(h.arrive)}, left ${timeOf(h.leave)}, waited ${dur(waited)}.${bol}` +
-      (owed > 0 ? ` ${dur(paidMin)} past free time: ${money(owed)}.` : ' Within free time.')
+      (long
+        ? ' Leave time not confirmed, not counted.'
+        : owed > 0
+          ? ` ${dur(paidMin)} past free time: ${money(owed)}.`
+          : ' Within free time.')
     );
   });
   return (

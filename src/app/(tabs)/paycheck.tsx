@@ -6,7 +6,8 @@ import { ChevronRight } from '../../components/Icons';
 import { Button, Card, Gap, ListCard, ListRow, press, Row, T } from '../../components/ui';
 import { isOpen, stageWords, type Claim } from '../../logic/claims';
 import { rulesLine, rulesShort } from '../../logic/detention';
-import { money } from '../../logic/format';
+import { dur, money } from '../../logic/format';
+import { tooLong } from '../../logic/history';
 import { loadNo } from '../../logic/sampleData';
 import { useStore } from '../../state/AppStore';
 import { useClaims } from '../../state/useClaims';
@@ -26,6 +27,8 @@ export default function Claims() {
   const open = claims.filter(isOpen);
   const paid = claims.filter((c) => !isOpen(c));
   const owed = open.reduce((t, c) => t + c.left, 0);
+  // Stops that ran past a day, held out of claims until the driver fixes when they left.
+  const toFix = s.history.filter((h) => tooLong(h) && !s.claims[h.id]?.length);
   const oldest = open.length ? Math.max(...open.map((c) => Math.floor((now - c.day) / 864e5))) : 0;
 
   return (
@@ -88,6 +91,20 @@ export default function Claims() {
           ) : null}
         </>
       )}
+      {toFix.length ? (
+        <>
+          <Gap h={24} />
+          <Card flagged onPress={() => router.push('/history')}>
+            <T v="bodyStrong">
+              {toFix.length === 1 ? `${toFix[0].place} shows a ${dur(toFix[0].leave - toFix[0].arrive)} wait` : `${toFix.length} stops ran over a day`}
+            </T>
+            <Gap h={4} />
+            <T v="bodySmall">
+              {`Did you forget to tap “I left”? ${toFix.length === 1 ? 'It’s' : 'They’re'} not in your claims until you fix when you left.`}
+            </T>
+          </Card>
+        </>
+      ) : null}
       {open.length ? (
         <>
           <Gap h={36} />

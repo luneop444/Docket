@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { defaultRules } from '../detention';
-import { dayLabel, payWeeks, placesFrom, toLogged, upsert, weekLabel, weekStart, type LoggedStop } from '../history';
+import { historyText, stopRows } from '../export';
+import { dayLabel, payWeeks, placesFrom, toLogged, tooLong, upsert, weekLabel, weekStart, type LoggedStop } from '../history';
 import { loadNo } from '../sampleData';
 import { claimText, weekTotals } from '../settlement';
 import { freshStop, startLiveStop } from '../stop';
@@ -70,6 +71,29 @@ describe('payWeeks', () => {
     expect(loadNo(w.loads[0])).toBe('');
     const t = weekTotals(w.loads, defaultRules, { [w.loads[0].id]: { m: 'none' } });
     expect(claimText(t, defaultRules, w.label)).toContain(':\n\nAcme (Thu Nov 12)');
+  });
+});
+
+describe('stops that ran past a day', () => {
+  // 104h 09m: "I left" never tapped (Edward, 30 Nov).
+  const stuck = logged(at(10, 20, 8), 104 * 60 + 9, 'Js', '9');
+  const day = logged(at(10, 21, 8), 24 * 60);
+
+  it('are flagged past 24 hours, not at 24', () => {
+    expect(tooLong(stuck)).toBe(true);
+    expect(tooLong(day)).toBe(false);
+  });
+
+  it('are left out of the places summary until fixed', () => {
+    expect(placesFrom([stuck], defaultRules)).toEqual([]);
+    const places = placesFrom([stuck, logged(at(10, 22, 8), 90, 'Js', '10')], defaultRules);
+    expect(places).toEqual([expect.objectContaining({ name: 'Js', visits: 1, wait: 90 })]);
+  });
+
+  it('owe nothing in the exported record', () => {
+    const [row] = stopRows([stuck], defaultRules);
+    expect(row).toMatchObject({ long: true, owed: 0, paidMin: 0 });
+    expect(historyText([stuck], defaultRules, null)).toContain('Leave time not confirmed, not counted.');
   });
 });
 

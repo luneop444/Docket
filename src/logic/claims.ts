@@ -8,7 +8,7 @@
  */
 import { calc, rulesLine, type DetentionResult, type Rules } from './detention';
 import { clock, dur, money } from './format';
-import { type LoggedStop, toWeekLoad } from './history';
+import { type LoggedStop, toWeekLoad, tooLong } from './history';
 import { loadNo, type WeekLoad } from './sampleData';
 
 export type ClaimEvent =
@@ -87,7 +87,10 @@ export interface ExtraLoad {
  * from it shows up too.
  */
 export function claimsOf(history: LoggedStop[], rules: Rules, logs: ClaimLogs, extra?: ExtraLoad | null): Claim[] {
-  const loads = history.map((h) => ({ l: toWeekLoad(h), day: h.dayStart, demo: false }));
+  // A stop that ran past a day waits for its leave time to be fixed, unless a claim already went out for it.
+  const loads = history
+    .filter((h) => !tooLong(h) || logs[h.id]?.length)
+    .map((h) => ({ l: toWeekLoad(h), day: h.dayStart, demo: false }));
   if (extra && !loads.some((x) => x.l.id === extra.l.id)) loads.push({ ...extra, demo: true });
   const out: Claim[] = [];
   for (const { l, day, demo } of loads) {

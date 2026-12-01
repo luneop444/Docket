@@ -61,6 +61,16 @@ export function weekLabel(start: number): string {
   return `Week of ${MONTHS[d.getMonth()]} ${d.getDate()}`;
 }
 
+/**
+ * Longest wait Docket takes as real: a day. Past that, "I left" almost certainly never got
+ * tapped and the clock kept running (a 104-hour wait, Edward, 30 Nov), so the stop is
+ * flagged for the driver to fix and left out of claims and totals until they do.
+ */
+export const LONG_STOP = 24 * 60;
+
+/** The stop ran longer than any real wait: the leave time needs the driver. */
+export const tooLong = (h: Pick<LoggedStop, 'arrive' | 'leave'>) => h.leave - h.arrive > LONG_STOP;
+
 /** One shipper or receiver the driver has stopped at: visits, typical wait, times past free. */
 export interface Place {
   name: string;
@@ -70,10 +80,10 @@ export interface Place {
   pastFree: number;
 }
 
-/** The driver's places, most visits first. */
+/** The driver's places, most visits first. Stops waiting on a fix don't count. */
 export function placesFrom(history: LoggedStop[], rules: Rules): Place[] {
   const by = new Map<string, LoggedStop[]>();
-  for (const h of history) by.set(h.place, [...(by.get(h.place) ?? []), h]);
+  for (const h of history) if (!tooLong(h)) by.set(h.place, [...(by.get(h.place) ?? []), h]);
   return [...by.entries()]
     .map(([name, hs]) => {
       const waits = hs.map((h) => h.leave - h.arrive).sort((a, b) => a - b);

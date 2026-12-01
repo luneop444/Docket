@@ -26,7 +26,7 @@ import { TODAY_LABEL } from '../logic/sampleData';
 import { headerDate } from '../logic/history';
 import { placeOf } from '../logic/state';
 import { islandCopy } from '../logic/island';
-import { apptOf, stopCalc, type FixDraft } from '../logic/stop';
+import { apptOf, stopCalc, type FixDraft, type FixKey } from '../logic/stop';
 import { useStore, type MessageStep } from '../state/AppStore';
 import { color, fontFamily, glass, glassEdge, protoColor, radius, type } from '../theme/tokens';
 import { RollText } from './RollText';
@@ -187,14 +187,22 @@ function FixRow({ label, value, last, onStep }: { label: string; value: string; 
   );
 }
 
+/** The day you left, counted from the day you arrived. */
+function leftOn(leave: number): string {
+  const d = Math.floor(leave / (24 * 60));
+  return d === 0 ? 'Same day' : d === 1 ? 'Next day' : `${d} days later`;
+}
+
 /** Figma C6 Fix a time: reachable from every auto-logged time and every Undo toast. */
-function FixSheet({ draft }: { draft: FixDraft }) {
+function FixSheet({ draft, id }: { draft: FixDraft; id?: string }) {
   const { s, a } = useStore();
   // The way out when Docket started a stop it shouldn't have (testing: "give users a way out").
   // Only while a stop runs; two taps, like "Remove it" in Your stops, so it's never by accident.
   const [sure, setSure] = useState(false);
-  const rows: { k: 'arrive' | 'leave' | 'brk'; label: string; value: string }[] = [
+  // A stop in history can have run days ("I left" never tapped), so it gets the day you left too.
+  const rows: { k: FixKey; label: string; value: string }[] = [
     { k: 'arrive', label: 'Arrived', value: clock(draft.arrive) },
+    ...(id && draft.leave != null ? [{ k: 'leaveDay' as const, label: 'Left on', value: leftOn(draft.leave) }] : []),
     ...(draft.leave != null ? [{ k: 'leave' as const, label: 'Left', value: clock(draft.leave) }] : []),
     { k: 'brk', label: 'Off-duty break', value: dur(draft.brk) },
   ];
@@ -202,7 +210,9 @@ function FixSheet({ draft }: { draft: FixDraft }) {
     <SheetShell onClose={a.closeSheet}>
       <T v="h2">Fix a time</T>
       <Gap h={6} />
-      <T v="bodySmall">Tap any time to fix it. The GPS time stays on record next to your change.</T>
+      <T v="bodySmall">
+        {id ? 'Set the day and time you really left.' : 'Tap any time to fix it. The GPS time stays on record next to your change.'}
+      </T>
       <Gap h={16} />
       <View style={styles.times}>
         {rows.map(({ k, label, value }, i) => (
@@ -210,8 +220,8 @@ function FixSheet({ draft }: { draft: FixDraft }) {
         ))}
       </View>
       <Gap h={20} />
-      <Button label="Done" onPress={() => a.saveFix(draft)} />
-      {s.stop.phase === 'arriving' || s.stop.phase === 'dock' ? (
+      <Button label="Done" onPress={() => a.saveFix(draft, id)} />
+      {!id && (s.stop.phase === 'arriving' || s.stop.phase === 'dock' ? (
         <Button
           label={sure ? 'Tap again to cancel this stop' : 'Not a real stop? Cancel it'}
           variant="text"
@@ -221,7 +231,7 @@ function FixSheet({ draft }: { draft: FixDraft }) {
             a.cancelArrival();
           }}
         />
-      ) : null}
+      ) : null)}
     </SheetShell>
   );
 }
@@ -610,7 +620,7 @@ export function Overlays() {
       {/* Answered on the lock screen first; unlocking without answering leaves it here, unconfirmed. */}
       {s.stop.phase === 'arriving' && path === '/today' && !ui.lock ? <ArrivalSheet /> : null}
       {ui.sheet?.kind === 'message' ? <MessageSheet text={ui.sheet.text} ids={ui.sheet.ids} step={ui.sheet.step} /> : null}
-      {ui.sheet?.kind === 'fix' ? <FixSheet draft={ui.sheet.draft} /> : null}
+      {ui.sheet?.kind === 'fix' ? <FixSheet draft={ui.sheet.draft} id={ui.sheet.id} /> : null}
       {ui.sheet?.kind === 'left' && !ui.lock ? <LeftSheet at={ui.sheet.at} /> : null}
       {ui.undo && !ui.sheet && !ui.lock ? <UndoToast key={ui.undo} text={ui.undo} /> : null}
       {ui.toast ? <Toast key={ui.toast} text={ui.toast} atTop={!!ui.sheet} /> : null}

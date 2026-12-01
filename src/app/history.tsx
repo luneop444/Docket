@@ -138,7 +138,7 @@ export default function History() {
               <Gap h={8} />
               <View style={{ gap: 8 }}>
                 {list.map((r) => (
-                  <StopCard key={r.h.id} r={r} onRemove={() => a.removeLogged(r.h.id)} />
+                  <StopCard key={r.h.id} r={r} onRemove={() => a.removeLogged(r.h.id)} onFix={() => a.openFixLogged(r.h.id)} />
                 ))}
               </View>
             </Fragment>
@@ -151,31 +151,46 @@ export default function History() {
   );
 }
 
-function StopCard({ r, onRemove }: { r: StopRow; onRemove: () => void }) {
-  const { h, waited, paidMin, owed } = r;
+function StopCard({ r, onRemove, onFix }: { r: StopRow; onRemove: () => void; onFix: () => void }) {
+  const { h, waited, paidMin, owed, long } = r;
   const hasBol = h.bolIn != null || h.bolOut != null;
   // Two taps: this record may be the driver's proof later.
   const [sure, setSure] = useState(false);
   return (
-    <Card>
+    <Card flagged={long}>
       <Row base>
         <T v="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>{h.place}</T>
-        <T v="numberS">{money(owed)}</T>
+        {long ? null : <T v="numberS">{money(owed)}</T>}
       </Row>
       <T v="bodyTiny">
         {dayLabel(h.dayStart)}
         {h.load ? ` · Load ${h.load}` : ''} · {clock(h.arrive)} to {clock(h.leave)}
+        {long ? ` ${dayLabel(h.dayStart + h.leave * 60000)}` : ''}
       </T>
       <Gap h={10} />
-      <TimeBar free={Math.max(0, waited - paidMin)} detention={paidMin} />
-      <Gap h={8} />
-      <Row>
-        <T v="bodyTiny">
-          Waited {dur(waited)}
-          {paidMin > 0 ? `, ${dur(paidMin)} past free time` : ', within free time'}
-        </T>
-        {hasBol ? <Pill label="BOL" /> : null}
-      </Row>
+      {long ? (
+        <>
+          {/* Past a day isn't a real wait: "I left" was almost surely never tapped. It stays out
+              of claims and totals until the driver fixes it (Edward, 30 Nov). */}
+          <T v="bodySmall" c={color.ink}>{`${dur(waited)} wait. Did you forget to tap “I left”?`}</T>
+          <Gap h={2} />
+          <T v="bodyTiny">Not counted in your claims until you fix when you left.</T>
+          <Gap h={12} />
+          <Button label="Fix when you left" variant="white" small onPress={onFix} />
+        </>
+      ) : (
+        <>
+          <TimeBar free={Math.max(0, waited - paidMin)} detention={paidMin} />
+          <Gap h={8} />
+          <Row>
+            <T v="bodyTiny">
+              Waited {dur(waited)}
+              {paidMin > 0 ? `, ${dur(paidMin)} past free time` : ', within free time'}
+            </T>
+            {hasBol ? <Pill label="BOL" /> : null}
+          </Row>
+        </>
+      )}
       <Tappable highlight="fade" accessibilityRole="button" onPress={() => (sure ? onRemove() : setSure(true))} hitSlop={8} give={1} style={[press.hit, { marginTop: 4 }]}>
         <T v="bodyTiny" c={sure ? color.flag : undefined}>
           {sure ? 'Tap again to remove this stop for good' : 'Not a real stop? Remove it'}

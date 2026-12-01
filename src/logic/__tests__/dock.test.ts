@@ -84,6 +84,10 @@ describe('Fix a time', () => {
     expect(stepFix(d, 'arrive', -1).arrive).toBe(99);
     expect(stepFix(d, 'brk', 1).brk).toBe(15);
     expect(stepFix(d, 'brk', -1).brk).toBe(0);
+    // The day you left moves a whole day, and never before arrival.
+    const long = { arrive: 100, leave: 100 + 4 * 1440, brk: 0 };
+    expect(stepFix(long, 'leaveDay', -1).leave).toBe(100 + 3 * 1440);
+    expect(stepFix({ ...long, leave: 200 }, 'leaveDay', -1).leave).toBe(101);
   });
   it('keeps leave after arrive', () => {
     expect(stepFix({ arrive: 100, leave: 101, brk: 0 }, 'leave', -1).leave).toBe(101);

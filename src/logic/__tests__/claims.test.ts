@@ -103,3 +103,13 @@ describe('matching a read settlement', () => {
     expect(r.unmatched).toEqual([]);
   });
 });
+
+describe('a stop that ran past a day', () => {
+  const stuck = { ...stop('z', 'Js', '9', 0, 3), leave: 13 * 60 + 104 * 60 };
+  it('is not a claim until its leave time is fixed', () => {
+    expect(claimsOf([...HISTORY, stuck], rules, {}).map((c) => c.id)).toEqual(['a', 'b', 'c']);
+  });
+  it('stays a claim if one was already sent for it', () => {
+    expect(claimsOf([stuck], rules, { z: [{ k: 'sent', at }] }).map((c) => c.id)).toEqual(['z']);
+  });
+});

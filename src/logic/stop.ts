@@ -263,12 +263,17 @@ export interface FixDraft {
   brk: number;
 }
 
-/** One tap on − or + in Fix a time: a minute for times, 15 minutes for breaks. Leave stays after arrive. */
-export function stepFix(d: FixDraft, k: 'arrive' | 'leave' | 'brk', dir: 1 | -1): FixDraft {
+export type FixKey = 'arrive' | 'leave' | 'leaveDay' | 'brk';
+
+/**
+ * One tap on − or + in Fix a time: a minute for times, 15 minutes for breaks, a whole day for
+ * the day you left (a stop that ran days because "I left" was never tapped). Leave stays after arrive.
+ */
+export function stepFix(d: FixDraft, k: FixKey, dir: 1 | -1): FixDraft {
   const next = { ...d };
-  if (k === 'leave') {
+  if (k === 'leave' || k === 'leaveDay') {
     if (next.leave == null) return d;
-    next.leave = Math.max(0, next.leave + dir);
+    next.leave = Math.max(0, next.leave + dir * (k === 'leaveDay' ? 24 * 60 : 1));
   } else {
     next[k] = Math.max(0, next[k] + dir * (k === 'brk' ? 15 : 1));
   }

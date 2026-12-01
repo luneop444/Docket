@@ -27,7 +27,7 @@ import {
   type AppState,
   type LocationMode,
 } from '../logic/state';
-import { applyFix, type BolTimes, freshStop, startLiveStop, stepFix, stopCalc, stopNow, type FixDraft } from '../logic/stop';
+import { applyFix, type BolTimes, freshStop, startLiveStop, stepFix, stopCalc, stopNow, type FixDraft, type FixKey } from '../logic/stop';
 import { clockBare } from '../logic/format';
 
 /** What sending a message does to the claims it's about. */
@@ -35,7 +35,8 @@ export type MessageStep = 'sent' | 'asked' | 'payroll';
 
 export type Sheet =
   | { kind: 'message'; text: string; ids: string[]; step: MessageStep }
-  | { kind: 'fix'; draft: FixDraft }
+  /** `id`: fixing a stop already in history, not the live one. */
+  | { kind: 'fix'; draft: FixDraft; id?: string }
   /** Location says the driver drove away from a live stop: confirm the time (epoch ms). */
   | { kind: 'left'; at: number }
   | null;
@@ -254,11 +255,27 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
           sheet: { kind: 'fix', draft: { arrive: st.arrive ?? 0, leave: st.leave, brk: st.brk || 0 } },
         }));
       },
-      fixStep: (k: 'arrive' | 'leave' | 'brk', dir: 1 | -1) => {
-        tick();
-        setUi((u) => (u.sheet?.kind === 'fix' ? { ...u, sheet: { kind: 'fix', draft: stepFix(u.sheet.draft, k, dir) } } : u));
+      /** Fix a stop already in history: the same sheet, with a row for the day you left. */
+      openFixLogged: (id: string) => {
+        const h = sRef.current.history.find((x) => x.id === id);
+        if (!h) return;
+        setUi((u) => ({ ...u, undo: null, sheet: { kind: 'fix', id, draft: { arrive: h.arrive, leave: h.leave, brk: h.brk } } }));
       },
-      saveFix: (d: FixDraft) => {
+      fixStep: (k: FixKey, dir: 1 | -1) => {
+        tick();
+        setUi((u) => (u.sheet?.kind === 'fix' ? { ...u, sheet: { ...u.sheet, draft: stepFix(u.sheet.draft, k, dir) } } : u));
+      },
+      saveFix: (d: FixDraft, id?: string) => {
+        if (id) {
+          setS((s) => ({
+            ...s,
+            history: s.history.map((h) => (h.id === id ? { ...h, arrive: d.arrive, leave: d.leave ?? h.leave, brk: d.brk } : h)),
+          }));
+          setUi((u) => ({ ...u, sheet: null }));
+          done();
+          toast('Time fixed.');
+          return;
+        }
         setS((s) => saveToHistory({ ...s, stop: applyFix(s.stop, d) }));
         setUi((u) => ({ ...u, sheet: null }));
         done();
