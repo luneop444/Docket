@@ -11,8 +11,9 @@ import type { TextStyle } from 'react-native';
 /**
  * Dark mode follows the phone's setting, read once when the app opens (Settings > Display):
  * every token below picks its value from it. Changing the setting takes effect on the next
- * launch. The dark values are the Figma "Docket" variables' Dark mode, tuned for contrast
- * (Figma page "Hi-fi v5 · exploration", section "Current app · dark").
+ * launch. The dark surfaces are Claude's dark app, sampled pixel for pixel from Edward's
+ * screenshot (30 Nov): page #151515, raised grey #2C2C2A (the message bubble), text field
+ * #191919, divider #343434. The rest are the Figma "Docket" variables' Dark mode.
  */
 export const isDark = Appearance.getColorScheme() === 'dark';
 const pick = <T,>(light: T, dark: T): T => (isDark ? dark : light);
@@ -24,12 +25,12 @@ export const color = {
    * Half the old cool tint (#E9ECF0, then neutral #E8E8E8): a hint of cool keeps the
    * lime reading warm beside it.
    */
-  canvas: pick('#E8EAEC', '#0B0B0B'),
-  /** Figma color/glass: white at 62%, the surface of every card and the tab bar. */
-  glass: pick('rgba(255,255,255,0.62)', 'rgba(255,255,255,0.08)'),
+  canvas: pick('#E8EAEC', '#151515'),
+  /** Figma color/glass: white at 62%, the surface of every card. Dark: Claude's raised grey, solid. */
+  glass: pick('rgba(255,255,255,0.62)', '#2C2C2A'),
   /** The same half cool tint as the canvas, at their own lightness (were #F2F4F6, #E5E8EC). */
-  raise: pick('#F3F4F5', '#1A1A1A'),
-  raise2: pick('#E7E8EA', '#2A2A2A'),
+  raise: pick('#F3F4F5', '#191919'),
+  raise2: pick('#E7E8EA', '#343434'),
   /**
    * Ink: one soft near-black, #1C1C1C (the reference's), instead of pure black. Every grey
    * below is this ink faded, so they share its hue on any surface (canvas, glass, lime),
@@ -66,7 +67,7 @@ export const color = {
   /** Text on a flag-red fill (the tab badge): white on the deep red, ink on the dark mode's lighter red. */
   onFlag: pick('#FFFFFF', '#1C1C1C'),
   /** The tab bar's glass tint, and its selected pill. Dark is denser, so the page under it can't fight the labels. */
-  bar: pick('rgba(255,255,255,0.62)', 'rgba(22,22,24,0.86)'),
+  bar: pick('rgba(255,255,255,0.62)', 'rgba(25,25,25,0.86)'),
   pill: pick('rgba(215,216,218,0.5)', 'rgba(255,255,255,0.12)'),
   /**
    * The selected tab's icon. Lime only on the dark bar (13:1 there); on the light bar lime is
