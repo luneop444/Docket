@@ -7,8 +7,9 @@ import { T } from './ui';
 export function Chip({ text, tone = 'plain' }: { text: string; tone?: 'plain' | 'flag' | 'lime' }) {
   return (
     <View style={[styles.chip, tone === 'flag' && styles.flag, tone === 'lime' && styles.lime]}>
-      {tone === 'lime' ? <CheckIcon c={color.ink} size={12} /> : null}
-      <T v="labelSmall" c={tone === 'flag' ? color.flag : color.ink}>{text}</T>
+      {tone === 'lime' ? <CheckIcon c={color.onSignal} size={12} /> : null}
+      {/* On lime the text is always dark: white on lime (dark mode's ink) was 1.1:1. */}
+      <T v="labelSmall" c={tone === 'flag' ? color.flag : tone === 'lime' ? color.onSignal : color.ink}>{text}</T>
     </View>
   );
 }

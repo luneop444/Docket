@@ -106,10 +106,11 @@ function Line({ k, v }: { k: string; v: string }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  sheet: { backgroundColor: color.bg, gap: 10 },
+  // The sheet is the document dispatch sees: graphite paper, the v8 corner.
+  sheet: { backgroundColor: color.slab, borderRadius: 28, gap: 10, boxShadow: 'none' },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.line },
   line: { flexDirection: 'row', gap: 12 },
   key: { width: 76 },
-  photo: { height: 160, borderRadius: 14, backgroundColor: color.raise2 },
-  noPhoto: { height: 64, borderRadius: 14, backgroundColor: color.raise2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  photo: { height: 160, borderRadius: 18, backgroundColor: color.slab2 },
+  noPhoto: { height: 64, borderRadius: 18, backgroundColor: color.slab2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
 });

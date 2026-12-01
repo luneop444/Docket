@@ -1,10 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Image, StyleSheet, View } from 'react-native';
 import { BackBar, Screen } from '../components/Chrome';
 import { Chip } from '../components/Chip';
 import { SettlementScan } from '../components/SettlementScan';
-import { Button, Card, Gap, Row, T } from '../components/ui';
+import { CAB } from '../components/sampleCab';
+import { Figure, Go, GlowCard } from '../components/Slab';
+import { Tappable } from '../components/Tappable';
+import { Button, Gap, T } from '../components/ui';
 import {
   checkEvents,
   followUpText,
@@ -20,7 +24,7 @@ import { AmountField } from '../components/AmountField';
 import { useStore } from '../state/AppStore';
 import { useClaims } from '../state/useClaims';
 import { useNow } from '../state/useNow';
-import { color } from '../theme/tokens';
+import { color, type } from '../theme/tokens';
 
 /** One checked settlement: what it showed for each claim, and the claims as they were before. */
 interface Result {
@@ -38,13 +42,21 @@ interface Result {
  * or how much short), each load says what happened to it, and anything not on it carries
  * over to the next settlement by itself.
  */
+/**
+ * The last answer, kept outside the screen: on the web the screen can be rebuilt right after
+ * a check is saved (seen 30 Nov), which lost the answer and showed the empty form again.
+ * Cleared on Done, or after two minutes, so an old answer never shows on a new visit.
+ */
+let lastAnswer: { r: Result; at: number } | null = null;
+const freshAnswer = () => (lastAnswer && Date.now() - lastAnswer.at < 120_000 ? lastAnswer.r : null);
+
 export default function Settlement() {
   const { a } = useStore();
   const { go } = useLocalSearchParams<{ go?: 'scan' | 'type' }>();
   const claims = useClaims();
   const [typing, setTyping] = useState(go === 'type');
   const [amt, setAmt] = useState('');
-  const [result, setResult] = useState<Result | null>(null);
+  const [result, setResult] = useState<Result | null>(freshAnswer);
   const now = useNow();
   // Today asks once a settlement is due; opened from Claims, any open claim can be checked.
   const open = claims.filter((c) => c.stage !== 'paid' && !c.demo);
@@ -52,8 +64,9 @@ export default function Settlement() {
   const back = () => (router.canGoBack() ? router.back() : router.navigate('/today'));
 
   function record(r: Result) {
-    a.addClaimEvents(r.evs);
+    lastAnswer = { r, at: Date.now() };
     setResult(r);
+    a.addClaimEvents(r.evs);
   }
 
   // The scan screens (capture, reading, review), for the claims due when it started.
@@ -76,7 +89,11 @@ export default function Settlement() {
   }
 
 
-  if (result) return <Answer r={result} claims={claims} onDone={() => router.navigate('/paycheck')} />;
+  const done = () => {
+    lastAnswer = null;
+    router.navigate('/paycheck');
+  };
+  if (result) return <Answer r={result} claims={claims} onDone={done} />;
   if (scanFor) {
     return (
       <SettlementScan
@@ -99,37 +116,49 @@ export default function Settlement() {
   }
 
   const owed = due.claims.reduce((t, c) => t + c.left, 0);
+  const owedText = money(owed);
   return (
     <Screen header={<BackBar label="Back" onPress={back} />}>
-      <Row base>
-        <T v="h2" style={styles.flex}>Check your settlement</T>
-      </Row>
-      <Gap h={8} />
-      <T v="bodySmall">
-        Looking for {money(owed)} of detention on {due.claims.length} load{due.claims.length > 1 ? 's' : ''}.
+      <T v="h2">Check your settlement</T>
+      <Gap h={12} />
+      {/* What Docket is looking for leads, like the total on Claims. */}
+      <T v="bodySmall" c={color.sub}>Looking for</T>
+      <Figure text={owedText} split={owedText.length - 3} style={[type.displayTimer, styles.figure]} />
+      <T v="bodySmall" c={color.sub}>
+        {`Detention on ${due.claims.length} load${due.claims.length > 1 ? 's' : ''}`}
       </T>
-      <Gap h={16} />
-      <Card>
-        {due.claims.map((c, i) => (
-          <View key={c.id}>
-            {i ? <View style={styles.rule} /> : null}
-            <Row base style={styles.loadRow}>
-              <View style={styles.flex}>
-                <T v="bodyStrong">{c.load.name}</T>
-                <T v="bodyTiny">{loadNo(c.load) ? `Load ${loadNo(c.load)}, ` : ''}{c.load.day}</T>
-              </View>
-              <T v="bodyStrong">{money(c.left)}</T>
-            </Row>
+      <Gap h={20} />
+      {/* The loads are a list to read, flat on the page. */}
+      {due.claims.map((c, i) => (
+        <View key={c.id} style={[styles.loadLine, i > 0 && styles.ruleTop]}>
+          <View style={styles.flex}>
+            <T v="bodyStrong">{c.load.name}</T>
+            <T v="bodyTiny">{loadNo(c.load) ? `Load ${loadNo(c.load)} · ` : ''}{c.load.day}</T>
           </View>
-        ))}
-      </Card>
+          <T v="numberS">{money(c.left)}</T>
+        </View>
+      ))}
       <Gap h={24} />
-      <Button label="Scan the settlement" onPress={scan} />
-      <Gap h={8} />
-      <T v="bodyTiny" style={styles.center}>Claude finds each load on it by its number.</T>
-      <Gap h={16} />
+      {/* Scanning is the main way: the same photo card as Claims, the whole card is the tap. */}
+      <Tappable
+        accessibilityRole="button"
+        accessibilityLabel="Scan the settlement. Claude finds each load on it by its number."
+        onPress={scan}
+        style={styles.photoCard}
+      >
+        <Image source={CAB} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors />
+        <LinearGradient colors={[color.photoClear, color.photoFade]} locations={[0.3, 1]} style={StyleSheet.absoluteFill} />
+        <View style={styles.photoText}>
+          <View style={styles.flex}>
+            <T v="h2" c={color.ink} style={styles.photoTitle}>Scan the settlement</T>
+            <T v="bodySmall" c={color.ink}>Claude finds each load by its number</T>
+          </View>
+          <Go size={56} tone="white" />
+        </View>
+      </Tappable>
+      <Gap h={12} />
       {typing ? (
-        <Card>
+        <GlowCard tone="plain">
           <T v="bodyStrong">Detention total on the settlement</T>
           <Gap h={4} />
           <T v="bodySmall">If it lists detention as one line, type that line.</T>
@@ -137,9 +166,8 @@ export default function Settlement() {
           <AmountField value={amt} onChange={setAmt} label="Detention total on the settlement" onSubmit={checkTotal} />
           <Gap h={12} />
           <Button label="Check it" variant="white" disabled={!Number.isFinite(parseFloat(amt))} onPress={checkTotal} />
-        </Card>
+        </GlowCard>
       ) : (
-        // On the page itself, the secondary button is the glass one.
         <Button label="Type the detention total" variant="quiet" onPress={() => setTyping(true)} />
       )}
     </Screen>
@@ -167,50 +195,48 @@ function Answer({ r, claims, onDone }: { r: Result; claims: Claim[]; onDone: () 
   const payroll = () => a.openClaimMessage(toPayroll.map((c) => c.id), 'payroll', followUpText(toPayroll, s.rules, 'payroll'));
   const carried = r.before.some((c) => c.missed > 0);
   const owedWord = carried ? 'still owed' : 'you claimed';
+  const paidText = money(r.total ?? got);
 
   return (
     <Screen header={<BackBar label="Claims" onPress={onDone} />}>
-      <T v="bodySmall">{r.label} settlement</T>
-      <Gap h={8} />
-      <Card flagged={short > 0} tone={short > 0 ? 'raise' : 'signal'}>
-        <T v="bodyTiny" c={short > 0 ? color.sub : color.onSignal}>Detention on this settlement</T>
+      <T v="h2">{`${r.label} settlement`}</T>
+      <Gap h={16} />
+      {/* The answer first. All paid: the solid lime card. Short: plain, with the gap in red. */}
+      <GlowCard tone={short > 0 ? 'plain' : 'paid'}>
+        <T v="bodySmall" c={short > 0 ? color.sub : color.onSignal}>Detention on this settlement</T>
+        <Figure
+          text={paidText}
+          split={paidText.length - 3}
+          dim={short > 0 ? color.unit : color.onSignal}
+          style={[type.numberL, styles.figureM, { color: short > 0 ? color.ink : color.onSignal }]}
+        />
         <Gap h={4} />
-        <T v="numberL" c={short > 0 ? color.ink : color.onSignal}>{money(r.total ?? got)}</T>
-        <Gap h={8} />
-        <T v="labelSmall" c={short > 0 ? color.flag : color.onSignal}>
+        <T v="bodyStrong" c={short > 0 ? color.flag : color.onSignal}>
           {short <= 0
             ? `All ${money(want)} ${owedWord} is paid`
             : short >= want - 0.005
               ? `None of the ${money(want)} ${owedWord} is on it`
               : `${money(short)} short of the ${money(want)} ${owedWord}`}
         </T>
-      </Card>
-      <Gap h={12} />
-      <Card>
-        {rows.map(({ c, e }, i) => (
-          <View key={c.id}>
-            {i ? <View style={styles.rule} /> : null}
-            <View style={styles.loadRow}>
-              <T v="bodyStrong">{c.load.name}</T>
-              <Outcome c={c} e={e} unmatched={r.unmatched.includes(c.id)} />
-              {e && !e.whole && e.got === 0 ? (
-                <T v="bodyTiny">
-                  {c.missed > 0
-                    ? `Now missing from ${c.missed + 1} settlements. It stays open.`
-                    : 'Often just a settlement late. It carries over to the next check.'}
-                </T>
-              ) : null}
-              {r.unmatched.includes(c.id) ? <T v="bodyTiny">No load number, so the scan couldn’t find it. It stays open.</T> : null}
-            </View>
-          </View>
-        ))}
-        {r.total != null && short > 0 && r.before.length > 1 ? (
-          <>
-            <View style={styles.rule} />
-            <T v="bodyTiny" style={styles.note}>The total doesn’t say which loads were left out, so all of them stay open.</T>
-          </>
-        ) : null}
-      </Card>
+      </GlowCard>
+      <Gap h={20} />
+      {rows.map(({ c, e }, i) => (
+        <View key={c.id} style={[styles.loadRow, i > 0 && styles.ruleTop]}>
+          <T v="bodyStrong">{c.load.name}</T>
+          <Outcome c={c} e={e} unmatched={r.unmatched.includes(c.id)} />
+          {e && !e.whole && e.got === 0 ? (
+            <T v="bodyTiny">
+              {c.missed > 0
+                ? `Now missing from ${c.missed + 1} settlements. It stays open.`
+                : 'Often just a settlement late. It carries over to the next check.'}
+            </T>
+          ) : null}
+          {r.unmatched.includes(c.id) ? <T v="bodyTiny">No load number, so the scan couldn’t find it. It stays open.</T> : null}
+        </View>
+      ))}
+      {r.total != null && short > 0 && r.before.length > 1 ? (
+        <T v="bodyTiny" style={[styles.note, styles.ruleTop]}>The total doesn’t say which loads were left out, so all of them stay open.</T>
+      ) : null}
       <Gap h={24} />
       {short > 0 && now.length ? (
         <>
@@ -255,7 +281,13 @@ function Outcome({ c, e, unmatched }: { c: Claim; e?: Extract<ClaimEvent, { k: '
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { textAlign: 'center' },
-  rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.line },
+  figure: { color: color.ink, fontVariant: ['tabular-nums'], fontSize: 64, lineHeight: 72 },
+  figureM: { fontVariant: ['tabular-nums'], marginTop: 2 },
+  ruleTop: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
+  loadLine: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   loadRow: { paddingVertical: 12, gap: 4 },
+  photoCard: { height: 180, borderRadius: 36, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab },
+  photoText: { position: 'absolute', left: 22, right: 16, bottom: 18, flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
+  photoTitle: { fontSize: 22, lineHeight: 28 },
   note: { paddingTop: 12 },
 });

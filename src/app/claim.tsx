@@ -1,16 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Chip } from '../components/Chip';
 import { BackBar, Screen } from '../components/Chrome';
-import { Button, Card, Gap, press, Row, T } from '../components/ui';
+import { Figure, GlowCard, SlabRow, slabGap } from '../components/Slab';
+import { Button, Gap, press, T } from '../components/ui';
 import { followUpText, shortDate, stageWords, type Claim, type ClaimEvent } from '../logic/claims';
 import { dur, money } from '../logic/format';
 import { loadNo } from '../logic/sampleData';
 import { useStore } from '../state/AppStore';
 import { useClaims } from '../state/useClaims';
 import { useNow } from '../state/useNow';
-import { color } from '../theme/tokens';
+import { color, type } from '../theme/tokens';
 import { Tappable } from '../components/Tappable';
 
 /**
@@ -46,54 +46,68 @@ export default function ClaimDetail() {
   };
   const markPaid = () => a.markClaimPaid(c.id);
   const days = Math.max(0, Math.floor((now - c.day) / 864e5));
+  const amount = money(c.stage === 'paid' ? c.owed : c.left);
 
   return (
     <Screen header={<BackBar label="Claims" onPress={back} />}>
       <T v="h2">{c.load.name}</T>
+      <T v="bodySmall" c={color.sub}>
+        {no ? `Load ${no} · ` : ''}
+        {c.load.day}
+        {c.stage !== 'paid' && days > 1 ? ` · ${days} days open` : ''}
+      </T>
       <Gap h={16} />
-      <Card flagged={w.tone === 'flag'} tone={c.stage === 'paid' ? 'signal' : 'raise'}>
-        <Row base>
-          <T v="bodyTiny" c={c.stage === 'paid' ? color.onSignal : color.sub} style={styles.flex}>
-            {no ? `Load ${no} · ` : ''}
-            {c.load.day}
-          </T>
-          {c.stage !== 'paid' && days > 1 ? <Chip text={`${days} days`} tone={w.tone === 'flag' ? 'flag' : 'plain'} /> : null}
-        </Row>
-        <Gap h={8} />
-        <T v="numberL" c={c.stage === 'paid' ? color.onSignal : color.ink}>{money(c.stage === 'paid' ? c.owed : c.left)}</T>
-        <Gap h={8} />
+      {/* The claim's money is the screen's one lit card. Paid turns it solid lime; short or not
+          sent keeps it plain with red words (the light never sits on a red state). */}
+      <GlowCard tone={c.stage === 'paid' ? 'paid' : w.tone === 'flag' ? 'plain' : 'lit'}>
         <T v="bodySmall" c={c.stage === 'paid' ? color.onSignal : color.sub}>
-          {c.stage === 'paid'
-            ? `Paid in full. ${dur(c.c.paidMin)} past free time.`
-            : c.paid > 0
-              ? `Still owed, of ${money(c.owed)}. ${money(c.paid)} paid so far.`
-              : `Owed for ${dur(c.c.paidMin)} past free time.`}
+          {c.stage === 'paid' ? 'Paid in full' : c.paid > 0 ? 'Still owed' : 'Owed to you'}
         </T>
-      </Card>
-      <Gap h={12} />
-      <Card>
-        {c.events.map((e, i) => (
-          <Step key={i} title={eventTitle(e, c)} when={eventWhen(e)} tone={eventTone(e, c)} last={!next.title && i === c.events.length - 1} />
-        ))}
-        {next.title ? <Step title={`Next: ${next.title}`} when={next.why} tone="open" last /> : null}
-      </Card>
-      <Gap h={24} />
+        <Figure
+          text={amount}
+          split={amount.length - 3}
+          dim={c.stage === 'paid' ? color.onSignal : color.unit}
+          style={[type.numberL, styles.figure, { color: c.stage === 'paid' ? color.onSignal : color.ink }]}
+        />
+        <Gap h={4} />
+        <T v="bodySmall" c={c.stage === 'paid' ? color.onSignal : w.tone === 'flag' ? color.flag : color.sub}>
+          {c.stage === 'paid'
+            ? `${dur(c.c.paidMin)} past free time.`
+            : c.paid > 0
+              ? `${money(c.paid)} of ${money(c.owed)} paid so far.`
+              : `${dur(c.c.paidMin)} past free time · ${w.chip}`}
+        </T>
+      </GlowCard>
+
       {next.button ? (
         <>
+          <Gap h={16} />
           <Button label={next.button} onPress={act} />
-          <Gap h={8} />
         </>
       ) : null}
-      <Row style={styles.pair}>
-        {c.stage !== 'paid' ? <Button label="Mark paid" variant="white" small style={styles.flex} onPress={markPaid} /> : null}
-        <Button
-          label="See claim sheet"
-          variant="white"
-          small
-          style={styles.flex}
-          onPress={() => router.push(`/claim-sheet?id=${encodeURIComponent(c.id)}`)}
-        />
-      </Row>
+
+      {/* The history is a record to read, so it sits flat on the page: no card. */}
+      <Gap h={28} />
+      <T v="labelSmall">History</T>
+      <Gap h={12} />
+      {c.events.map((e, i) => (
+        <Step key={i} title={eventTitle(e, c)} when={eventWhen(e)} tone={eventTone(e, c)} last={!next.title && i === c.events.length - 1} />
+      ))}
+      {next.title ? <Step title={`Next: ${next.title}`} when={next.why} tone="open" last /> : null}
+
+      <Gap h={20} />
+      <View style={slabGap}>
+        <SlabRow accessibilityLabel="See the claim sheet" onPress={() => router.push(`/claim-sheet?id=${encodeURIComponent(c.id)}`)}>
+          <T v="bodyStrong">Claim sheet</T>
+          <T v="bodySmall" c={color.sub}>The proof dispatch sees: times, policy, amount</T>
+        </SlabRow>
+      </View>
+      {c.stage !== 'paid' ? (
+        <>
+          <Gap h={12} />
+          <Button label="Mark paid" variant="quiet" onPress={markPaid} />
+        </>
+      ) : null}
       {next.k === 'payroll' || c.stage === 'payroll' ? (
         <>
           <Gap h={16} />
@@ -199,7 +213,7 @@ function Step({ title, when, tone, last }: { title: string; when?: string; tone:
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  pair: { gap: 8 },
+  figure: { fontVariant: ['tabular-nums'], marginTop: 2 },
   confirm: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   remove: { alignSelf: 'flex-start' },
   step: { flexDirection: 'row', gap: 12 },
@@ -207,7 +221,7 @@ const styles = StyleSheet.create({
   rail: { width: 14, alignItems: 'center' },
   node: { width: 12, height: 12, borderRadius: 6, marginTop: 5, backgroundColor: color.ink },
   nodeFlag: { backgroundColor: color.flag },
-  nodeLime: { backgroundColor: color.signal, borderWidth: 1.5, borderColor: color.ink },
-  nodeOpen: { backgroundColor: 'transparent', borderWidth: 2, borderColor: color.ink },
+  nodeLime: { backgroundColor: color.signal },
+  nodeOpen: { backgroundColor: color.photoClear, borderWidth: 2, borderColor: color.ink },
   stem: { flex: 1, width: 2, marginTop: 4, backgroundColor: color.line },
 });

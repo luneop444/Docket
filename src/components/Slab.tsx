@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import { color } from '../theme/tokens';
+import { color, paidGlow } from '../theme/tokens';
+import { EdgeLight } from './EdgeLight';
 import { ChevronRight } from './Icons';
 import { Tappable } from './Tappable';
 
@@ -53,6 +54,20 @@ export function Figure({ text, split, style, dim = color.unit }: { text: string;
 
 export const slabGap: ViewStyle = { gap: 10 };
 
+/**
+ * The one lit card on a screen (Edward's lime edge light): money that's yours, or counting now.
+ * Never on a red state, a button or a photo. Keep text out of the bottom third, where the light is.
+ * `tone="paid"` is the solid lime card for money that came in, with no light.
+ */
+export function GlowCard({ children, tone = 'lit', style }: { children: ReactNode; tone?: 'lit' | 'plain' | 'paid'; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[styles.glow, tone === 'lit' && paidGlow?.card, tone === 'paid' && styles.paid, style]}>
+      {tone === 'lit' ? <EdgeLight at={0.55} to={1} small /> : null}
+      {children}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   go: { alignItems: 'center', justifyContent: 'center' },
   slab: {
@@ -68,4 +83,6 @@ const styles = StyleSheet.create({
     backgroundColor: color.slab,
   },
   body: { flex: 1, minWidth: 0, gap: 2 },
+  glow: { padding: 20, paddingBottom: 30, borderRadius: 32, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab },
+  paid: { backgroundColor: color.signal, paddingBottom: 20 },
 });
