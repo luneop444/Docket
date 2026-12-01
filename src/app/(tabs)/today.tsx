@@ -120,7 +120,7 @@ function Parked() {
   const { s } = useStore();
   return (
     <View>
-      <Head name={placeOf(s.load).name} since={s.stop.arrive ?? s.now} />
+      <Head name={placeOf(s.load).name} right={`since ${clock(s.stop.arrive ?? s.now)}`} />
       <Gap h={8} />
       <T v="bodySmall" c={color.sub}>
         Parked 30 min. Answer the question to start counting from when you pulled in
@@ -129,14 +129,15 @@ function Parked() {
   );
 }
 
-function Head({ name, since }: { name: string; since: number }) {
+/** The place, and on the right where the stop stands: "since 1:18 PM", or "Left 12:25 AM" once it's over. */
+function Head({ name, right }: { name: string; right: string }) {
   return (
     <View style={styles.head}>
       <T v="bodyStrong" style={styles.flex}>
         {name}
       </T>
       <T v="bodySmall" c={color.sub}>
-        {`since ${clock(since)}`}
+        {right}
       </T>
     </View>
   );
@@ -271,6 +272,9 @@ function AtStop() {
   const paid = done || s.now >= c.freeEnd;
   const early = !done && s.now < c.start;
   const rate = rateShort(s.rules.rate);
+  // Times carry the day once a stop runs past midnight ("Mon 1:18 PM"), as at the dock.
+  const at = stopTime(st, s.now);
+  const leftAt = st.leave ?? s.now;
 
   const label = paid ? 'Detention owed' : early ? 'Until free time starts' : 'Free time left';
   const figure = paid ? money(c.owed) : early ? dur(c.start - s.now) : dur(c.freeEnd - s.now);
@@ -291,7 +295,8 @@ function AtStop() {
 
   return (
     <View>
-      <Head name={placeOf(s.load).name} since={st.arrive ?? s.now} />
+      {/* Over: the head says so, so the figure reads as final, not a clock still running (Edward, 1 Dec). */}
+      <Head name={placeOf(s.load).name} right={done ? `Left ${at(leftAt)}` : `since ${at(st.arrive ?? s.now)}`} />
       <Gap h={12} />
       <View accessible accessibilityRole="timer" accessibilityLabel={spoken}>
         <T v="bodySmall" c={color.sub}>
@@ -307,7 +312,7 @@ function AtStop() {
         </T>
       </View>
       <Gap h={24} />
-      <FreeBar d={{ arrive: st.arrive ?? s.now, start: c.start, freeEnd: c.freeEnd, now: done ? (st.leave ?? s.now) : s.now }} />
+      <FreeBar d={{ arrive: st.arrive ?? s.now, start: c.start, freeEnd: c.freeEnd, now: done ? leftAt : s.now }} time={at} ended={done} />
       <Gap h={24} />
       {st.phase === 'left' ? (
         <>
@@ -387,11 +392,13 @@ function Stops() {
   }
 
   const at = st.phase !== 'idle';
+  const over = st.phase === 'left' || st.phase === 'logged';
+  const time = stopTime(st, s.now);
   const currentIndex = current ? stops.indexOf(current) : -1;
   // The current stop is the hero above, so its row only marks where it is, not repeat it.
   const rowOf = (i: number, at0: number, kind: string) => {
     if (i === currentIndex) {
-      if (st.phase === 'left' || st.phase === 'logged') return { sub: `${kind}, left ${clock(st.leave ?? s.now)}`, right: '' };
+      if (over) return { sub: `${kind}, left ${time(st.leave ?? s.now)}`, right: '' };
       if (at) return { sub: kind, right: 'Now' };
       return { sub: `${kind}, appointment ${clock(at0)}`, right: 'Next' };
     }
@@ -405,7 +412,8 @@ function Stops() {
       <Gap h={4} />
       {stops.map((stop, i) => {
         const r = rowOf(i, stop.at, stop.kind);
-        const quiet = at && currentIndex >= 0 && i < currentIndex;
+        // Every stop you're done with reads the same, the one you just left included.
+        const quiet = at && currentIndex >= 0 && (i < currentIndex || (i === currentIndex && over));
         return (
           <Fragment key={`${stop.name}-${i}`}>
             {i > 0 ? <View style={styles.divider} /> : null}
