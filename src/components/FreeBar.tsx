@@ -16,8 +16,8 @@ const TICK_ROOM = 0.16;
 
 /**
  * The stop from arrival to now, so the wait before free time started is
- * visible, not hidden: outlined (it isn't counted), then free time used in
- * grey, free time left as the track, and paid detention in black. Ticks mark
+ * visible, not hidden: faint (it isn't counted), then free time used in
+ * grey, free time left as the track, and paid detention in lime. One continuous bar. Ticks mark
  * the clock times the segments change at. Every colour is a token.
  */
 export function FreeBar({ d }: { d: BarData }) {
@@ -43,7 +43,7 @@ export function FreeBar({ d }: { d: BarData }) {
         {early > 0 ? <View style={[styles.seg, styles.early, { flex: early }]} /> : null}
         {used > 0 ? <View style={[styles.seg, { flex: used, backgroundColor: color.free }]} /> : null}
         {left > 0 ? <View style={[styles.seg, { flex: left, backgroundColor: color.raise2 }]} /> : null}
-        {paid > 0 ? <View style={[styles.seg, { flex: paid, backgroundColor: color.detention }]} /> : null}
+        {paid > 0 ? <View style={[styles.seg, styles.paid, { flex: paid }]} /> : null}
       </View>
       <View style={styles.ticks}>
         {shown.map((t) => (
@@ -64,10 +64,13 @@ export function FreeBar({ d }: { d: BarData }) {
 }
 
 const styles = StyleSheet.create({
-  bar: { height: 8, flexDirection: 'row', gap: 2 },
-  seg: { height: 8, borderRadius: 4 },
-  // Outlined, not filled: time at the stop that free time and pay don't count.
-  early: { borderWidth: 1, borderColor: color.free },
+  // One bar, not pieces (Luna, 30 Nov): a single rounded track, the segments meet edge to edge.
+  bar: { height: 8, flexDirection: 'row', borderRadius: 4, overflow: 'hidden', backgroundColor: color.raise2 },
+  seg: { height: 8 },
+  // Faint, not filled: time at the stop that free time and pay don't count.
+  early: { backgroundColor: color.free, opacity: 0.35 },
+  // Paid time in the app's lime, the same lime as the glow and the ring.
+  paid: { backgroundColor: color.signal },
   ticks: { height: 16, marginTop: 6, marginBottom: 4 },
   tick: { position: 'absolute', top: 0 },
 });

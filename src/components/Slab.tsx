@@ -42,12 +42,14 @@ export function SlabRow({
   );
 }
 
-/** A big figure with its tail dimmer: $139.00, $30/hr. `split` is where the dim part starts. */
-export function Figure({ text, split, style, dim = color.unit }: { text: string; split: number; style: StyleProp<TextStyle>; dim?: string }) {
+/**
+ * A big figure: $139.00, $30/hr. One colour throughout (Luna, 30 Nov: the dimmer cents weren't
+ * needed). `split` and `dim` are kept so callers don't change; they no longer dim anything.
+ */
+export function Figure({ text, style }: { text: string; split?: number; style: StyleProp<TextStyle>; dim?: string }) {
   return (
     <Text style={style} numberOfLines={1} adjustsFontSizeToFit accessibilityRole="text">
-      {text.slice(0, split)}
-      <Text style={{ color: dim }}>{text.slice(split)}</Text>
+      {text}
     </Text>
   );
 }

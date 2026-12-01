@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image, StyleSheet, View } from 'react-native';
 import { PageHead, Screen } from '../../components/Chrome';
-import { CAB } from '../../components/sampleCab';
+import { SEAT } from '../../components/sampleCab';
 import { Figure, Go, SlabRow, slabGap } from '../../components/Slab';
 import { Button, Card, Gap, press, T } from '../../components/ui';
 import { isOpen, stageWords, type Claim } from '../../logic/claims';
@@ -73,7 +73,7 @@ export default function Claims() {
                 onPress={() => router.push('/settlement')}
                 style={styles.photoCard}
               >
-                <Image source={CAB} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors />
+                <Image source={SEAT} style={styles.seat} resizeMode="cover" accessibilityIgnoresInvertColors />
                 <LinearGradient colors={[color.photoClear, color.photoFade]} locations={[0.3, 1]} style={StyleSheet.absoluteFill} />
                 <View style={styles.photoText}>
                   <View style={styles.flex}>
@@ -153,6 +153,8 @@ const styles = StyleSheet.create({
   centre: { alignItems: 'center' },
   figure: { color: color.ink, fontVariant: ['tabular-nums'], fontSize: 72, lineHeight: 80 },
   rulesLine: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 },
+  // The photo is tall; show its lower half, the seat cushion, not the window above it.
+  seat: { position: 'absolute', left: 0, right: 0, width: '100%', aspectRatio: 864 / 1536, top: '-150%' },
   photoCard: { height: 200, borderRadius: 36, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab },
   photoText: { position: 'absolute', left: 22, right: 16, bottom: 18, flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   photoTitle: { fontSize: 22, lineHeight: 28 },

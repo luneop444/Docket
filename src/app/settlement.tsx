@@ -5,7 +5,7 @@ import { Image, StyleSheet, View } from 'react-native';
 import { BackBar, Screen } from '../components/Chrome';
 import { Chip } from '../components/Chip';
 import { SettlementScan } from '../components/SettlementScan';
-import { CAB } from '../components/sampleCab';
+import { SEAT } from '../components/sampleCab';
 import { Figure, Go, GlowCard } from '../components/Slab';
 import { Tappable } from '../components/Tappable';
 import { Button, Gap, T } from '../components/ui';
@@ -146,7 +146,7 @@ export default function Settlement() {
         onPress={scan}
         style={styles.photoCard}
       >
-        <Image source={CAB} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors />
+        <Image source={SEAT} style={styles.seat} resizeMode="cover" accessibilityIgnoresInvertColors />
         <LinearGradient colors={[color.photoClear, color.photoFade]} locations={[0.3, 1]} style={StyleSheet.absoluteFill} />
         <View style={styles.photoText}>
           <View style={styles.flex}>
@@ -207,7 +207,6 @@ function Answer({ r, claims, onDone }: { r: Result; claims: Claim[]; onDone: () 
         <Figure
           text={paidText}
           split={paidText.length - 3}
-          dim={short > 0 ? color.unit : color.onSignal}
           style={[type.numberL, styles.figureM, { color: short > 0 ? color.ink : color.onSignal }]}
         />
         <Gap h={4} />
@@ -286,6 +285,8 @@ const styles = StyleSheet.create({
   ruleTop: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
   loadLine: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   loadRow: { paddingVertical: 12, gap: 4 },
+  // The photo is tall; show its lower half, the seat cushion, not the window above it.
+  seat: { position: 'absolute', left: 0, right: 0, width: '100%', aspectRatio: 864 / 1536, top: '-150%' },
   photoCard: { height: 180, borderRadius: 36, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab },
   photoText: { position: 'absolute', left: 22, right: 16, bottom: 18, flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   photoTitle: { fontSize: 22, lineHeight: 28 },

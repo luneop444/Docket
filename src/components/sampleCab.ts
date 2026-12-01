@@ -26,3 +26,9 @@ export function cabUri(): string | null {
   }
   return null;
 }
+
+/**
+ * The warm cab-seat photo from the team's Figma moodboard (node 504:2), for the "Got your
+ * settlement?" and "Scan the settlement" cards: the seat a driver puts the paperwork on.
+ */
+export const SEAT = require('../../assets/cab-seat.jpg');

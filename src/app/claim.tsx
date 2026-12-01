@@ -66,7 +66,6 @@ export default function ClaimDetail() {
         <Figure
           text={amount}
           split={amount.length - 3}
-          dim={c.stage === 'paid' ? color.onSignal : color.unit}
           style={[type.numberL, styles.figure, { color: c.stage === 'paid' ? color.onSignal : color.ink }]}
         />
         <Gap h={4} />
