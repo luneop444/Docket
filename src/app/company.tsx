@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Image, StyleSheet, TextInput, View, type HostInstance, type ScrollViewInstance, type TextInputInstance } from 'react-native';
 import { LOGOS } from '../components/carrierLogos';
-import { OnboardingBar, Screen } from '../components/Chrome';
+import { BAR_H, OnboardingBar, Screen, useInsets } from '../components/Chrome';
 import { Tappable } from '../components/Tappable';
 import { SearchIcon } from '../components/Icons';
 import { TruckArt } from '../components/Thumbs';
@@ -10,11 +10,16 @@ import { INDEX_LETTERS, LetterIndex } from '../components/LetterIndex';
 import { Gap, noFocusRing, Option, T } from '../components/ui';
 import { COMPANIES, SUGGESTED } from '../logic/sampleData';
 import { useStore } from '../state/AppStore';
-import { color, glass, isDark, type } from '../theme/tokens';
+import { color, glass, glassEdge, glassLift, glassRim, isDark, type } from '../theme/tokens';
 
 /** Setup step 2: who the driver works for. Real carrier names only; no made-up stats beside them. */
 export default function PickCompany() {
   const { a } = useStore();
+  // The search stays in reach (Edward, 1 Dec): once it scrolls up to the bar it docks there,
+  // so 202 companies down you can still type a name instead of scrolling back.
+  const { top } = useInsets();
+  const fieldY = useRef(0);
+  const [docked, setDocked] = useState(false);
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
   const field = useRef<TextInputInstance>(null);
@@ -44,6 +49,7 @@ export default function PickCompany() {
   const [showIndex, setShowIndex] = useState(false);
   function onScrollY(y: number) {
     scrollY.current = y;
+    setDocked(fieldY.current - y < top + BAR_H + 6);
     if (q || !scroll.current || !list.current) return setShowIndex(false);
     const sv = scroll.current;
     const ls = list.current;
@@ -88,13 +94,42 @@ export default function PickCompany() {
       header={<OnboardingBar step={2} onBack={back} />}
       scrollRef={scroll}
       onScrollY={onScrollY}
-      overlay={<LetterIndex onLetter={jump} visible={showIndex && !q} />}
+      overlay={
+        <>
+          <LetterIndex onLetter={jump} visible={showIndex && !q} />
+          {docked ? (
+            <View style={[styles.float, { top: top + BAR_H + 6 }, focused && styles.fieldFocus]}>
+              <SearchIcon c={color.faint} />
+              <TextInput
+                value={query}
+                onChangeText={setQuery}
+                onFocus={() => setFocused(true)}
+                onBlur={() => {
+                  blurredAt.current = Date.now();
+                  setFocused(false);
+                }}
+                placeholder="Search or add your company"
+                placeholderTextColor={color.sub}
+                autoCorrect={false}
+                autoComplete="off"
+                style={styles.input}
+                accessibilityLabel="Company name"
+              />
+            </View>
+          ) : null}
+        </>
+      }
     >
       <T v="h2">Who do you drive for?</T>
       <Gap h={8} />
       <T v="body" c={color.sub}>Each company pays detention its own way.</T>
       <Gap h={20} />
-      <View style={[styles.field, focused && styles.fieldFocus]}>
+      <View
+        onLayout={(e) => {
+          fieldY.current = e.nativeEvent.layout.y;
+        }}
+        style={[styles.field, focused && styles.fieldFocus, docked && styles.hidden]}
+      >
         <SearchIcon c={color.faint} />
         <TextInput
           ref={field}
@@ -231,6 +266,22 @@ const styles = StyleSheet.create({
     backgroundColor: color.glass,
     boxShadow: `inset 0 0 0 1px ${color.track}`,
   },
+  // Docked under the bar, floating over the list like the tab bar: its tint and the glass edge, lift and rim.
+  float: {
+    position: 'absolute',
+    left: 20,
+    right: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    height: 50,
+    paddingHorizontal: 16,
+    borderRadius: 25,
+    borderCurve: 'continuous',
+    backgroundColor: color.bar,
+    boxShadow: `${glassEdge}, ${glassLift}, ${glassRim}`,
+  },
+  hidden: { opacity: 0 },
   fieldFocus: { backgroundColor: color.bg, boxShadow: `inset 0 0 0 2px ${color.ink}` },
   // One squircle per carrier: 16 padding, the logo then its name. The logos are transparent,
   // so no plate is needed. Centered: logos run 77 to 108 wide, and a short single-line name
