@@ -25,12 +25,14 @@ export default function EditRules() {
   function done() {
     a.confirmRules();
     resetStepMotion();
+    // Setup is done: clear its steps out from under Today, so back can't lead into them.
+    if (router.canDismiss()) router.dismissAll();
     router.replace('/today');
   }
   return (
     <Screen
       step={3}
-      header={<OnboardingBar step={3} onBack={() => router.navigate('/company')} />}
+      header={<OnboardingBar step={3} onBack={() => router.dismissTo('/company')} />}
       footer={
         <>
           <Button label="Save rules" disabled={!ready} onPress={done} />

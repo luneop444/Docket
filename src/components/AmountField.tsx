@@ -1,14 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
-import { formatAmount, typeAmount } from '../logic/settlement';
+import { formatAmount, showAmount, typeCents } from '../logic/settlement';
+import { hideDone, showDone } from './KeyboardDone';
 import { color, fontFamily, type } from '../theme/tokens';
 import { noFocusRing } from './ui';
 
 /**
- * A dollar amount field (Figma: Amount field). It only takes a number: digits and one decimal
- * point, cents to two places. A key it can't take isn't silently dropped: the field rings red
- * and says why ("Enter a number, like 22.65") until the next good key. Leaving the field fills
- * in the cents ("22" → "22.00"), so what's checked is what's shown.
+ * A dollar amount field (Figma: Amount field), typed like a banking app: it always shows dollars
+ * and cents, and each digit comes in from the right (2, 2, 6, 5 → 22.65), so there's no decimal
+ * point to find. A key it can't take isn't silently dropped: the field rings red and says why
+ * until the next good key. The number pad has no return key on iPhone, so a Done button floats
+ * over the keyboard (KeyboardDone).
  */
 export function AmountField({
   value,
@@ -26,34 +28,48 @@ export function AmountField({
 }) {
   const [error, setError] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
+  const shown = showAmount(value);
+  const submit = () => {
+    onChange(formatAmount(value));
+    onSubmit?.();
+  };
+  // Done over the keyboard does what return would.
+  const done = useRef<{ done?: () => void }>({});
+  useEffect(() => {
+    done.current.done = submit;
+  });
   return (
     <View style={styles.wrap}>
       <View style={[styles.field, focused ? styles.fieldFocus : null, error ? styles.fieldError : null]}>
         <Text style={styles.dollar}>$</Text>
         <TextInput
-          value={value}
+          value={shown}
           onChangeText={(t) => {
-            const r = typeAmount(t);
+            const r = typeCents(t);
             onChange(r.value);
             setError(r.error);
           }}
-          onFocus={() => setFocused(true)}
+          onFocus={() => {
+            setFocused(true);
+            showDone(done.current);
+          }}
           onBlur={() => {
             setFocused(false);
+            hideDone(done.current);
             onChange(formatAmount(value));
           }}
+          // The caret stays at the end, where the digits come in.
+          selection={{ start: shown.length, end: shown.length }}
           placeholder="0.00"
           placeholderTextColor={color.sub}
-          inputMode="decimal"
-          keyboardType="decimal-pad"
+          inputMode="numeric"
+          keyboardType="number-pad"
+          returnKeyType="done"
           autoFocus={autoFocus}
           style={styles.input}
           accessibilityLabel={label}
-          accessibilityHint="A dollar amount, like 22.65"
-          onSubmitEditing={() => {
-            onChange(formatAmount(value));
-            onSubmit?.();
-          }}
+          accessibilityHint="Type the digits; the last two are the cents"
+          onSubmitEditing={submit}
         />
       </View>
       {error ? (

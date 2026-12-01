@@ -23,7 +23,7 @@ export default function Account() {
   return (
     <Screen
       step={1}
-      header={<OnboardingBar step={1} onBack={() => router.navigate('/welcome')} />}
+      header={<OnboardingBar step={1} onBack={() => router.dismissTo('/welcome')} />}
       footer={<Button label="Continue" disabled={!ready} onPress={next} />}
     >
       <T v="h2">What should Docket call you?</T>

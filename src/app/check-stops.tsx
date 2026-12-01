@@ -71,7 +71,7 @@ export default function CheckStops() {
     });
     // The first load is when location starts to matter, so that's when it's asked.
     if (!s.location) router.replace('/location');
-    else router.navigate('/today');
+    else router.dismissTo('/today');
   }
 
   const startLabel = weekly ? 'Use every run' : 'Start watching';
@@ -93,11 +93,11 @@ export default function CheckStops() {
   if (inline) {
     return (
       <Screen
-        header={<OnboardingBar onBack={() => router.navigate('/add-load')} />}
+        header={<OnboardingBar onBack={() => router.dismissTo('/add-load')} />}
         footer={
           <>
             <Button label={startLabel} disabled={!ready} onPress={start} />
-            <Button label="Not now" variant="text" onPress={() => router.navigate('/today')} />
+            <Button label="Not now" variant="text" onPress={() => router.dismissTo('/today')} />
           </>
         }
       >
@@ -122,12 +122,12 @@ export default function CheckStops() {
   return (
     <View style={styles.flex}>
       <Screen
-        header={<OnboardingBar onBack={() => router.navigate('/add-load')} />}
+        header={<OnboardingBar onBack={() => router.dismissTo('/add-load')} />}
         footer={
           <>
             <Button label={`Looks right, ${startLabel.toLowerCase()}`} disabled={!ready} onPress={start} />
             <Button label="Fix a stop" variant="quiet" onPress={() => setFixing(true)} />
-            <Button label="Not now" variant="text" onPress={() => router.navigate('/today')} />
+            <Button label="Not now" variant="text" onPress={() => router.dismissTo('/today')} />
           </>
         }
       >

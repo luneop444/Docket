@@ -147,6 +147,10 @@ export const paidGlow = isDark
       edge: 'inset 0 0 60px rgba(212,245,76,1), inset 0 0 4px rgba(212,245,76,0.9)',
       edgeSmall: 'inset 0 0 40px rgba(212,245,76,1), inset 0 0 4px rgba(212,245,76,0.9)',
       fill: 'rgba(212,245,76,0.22)',
+      /** The phone's gradient stops (no CSS mask there): clear, a soft middle, the bottom edge. */
+      clear: 'rgba(212,245,76,0)',
+      soft: 'rgba(212,245,76,0.14)',
+      full: 'rgba(212,245,76,0.55)',
     }
   : null;
 
@@ -162,6 +166,9 @@ export const flagGlow = isDark
       edge: 'inset 0 0 60px rgba(255,107,94,1), inset 0 0 4px rgba(255,107,94,0.9)',
       edgeSmall: 'inset 0 0 40px rgba(255,107,94,1), inset 0 0 4px rgba(255,107,94,0.9)',
       fill: 'rgba(255,107,94,0.22)',
+      clear: 'rgba(255,107,94,0)',
+      soft: 'rgba(255,107,94,0.14)',
+      full: 'rgba(255,107,94,0.5)',
     }
   : null;
 
