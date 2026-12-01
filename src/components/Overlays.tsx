@@ -174,13 +174,13 @@ function FixRow({ label, value, last, onStep }: { label: string; value: string; 
       <T v="body" c={color.sub}>{label}</T>
       <View style={styles.stepper}>
         <Tappable accessibilityRole="button" accessibilityLabel={`${label} earlier`} {...earlier} instant style={styles.step}>
-          <MinusIcon size={24} />
+          {({ lit }) => <MinusIcon size={24} c={lit ? color.onSignal : color.ink} />}
         </Tappable>
         <View style={styles.stepValue} accessibilityLiveRegion="polite">
           <RollText text={value} style={[type.bodyStrong, styles.tabular, { color: color.ink }]} />
         </View>
         <Tappable accessibilityRole="button" accessibilityLabel={`${label} later`} {...later} instant style={styles.step}>
-          <PlusIcon size={24} />
+          {({ lit }) => <PlusIcon size={24} c={lit ? color.onSignal : color.ink} />}
         </Tappable>
       </View>
     </View>
@@ -304,10 +304,10 @@ function UndoToast({ text }: { text: string }) {
       <Text style={[type.bodyStrong, styles.undoText]}>{text}</Text>
       {/* On the dark toast the action's own chip turns lime and its word ink while lit. */}
       <Tappable highlight="fade" accessibilityRole="button" accessibilityLabel="Fix the arrival time" onPress={a.openFix} hitSlop={10} give={1} style={press.hit}>
-        {({ lit }) => <Text style={[type.labelSmall, { color: lit ? color.ink : protoColor.toastAction }]}>Fix</Text>}
+        {({ lit }) => <Text style={[type.labelSmall, { color: lit ? color.onSignal : protoColor.toastAction }]}>Fix</Text>}
       </Tappable>
       <Tappable highlight="fade" accessibilityRole="button" accessibilityLabel="Undo, this isn't a stop" onPress={a.cancelArrival} hitSlop={10} give={1} style={press.hit}>
-        {({ lit }) => <Text style={[type.labelSmall, { color: lit ? color.ink : color.signal }]}>Undo</Text>}
+        {({ lit }) => <Text style={[type.labelSmall, { color: lit ? color.onSignal : color.signal }]}>Undo</Text>}
       </Tappable>
     </Animated.View>
   );
@@ -424,14 +424,14 @@ function Island() {
               style={[styles.compact, { opacity: showExp.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}
             >
               <View style={styles.lead}>
-                <TruckIcon />
+                <TruckIcon c={color.onSignal} />
               </View>
               <Text style={[styles.islandVal, !content.compactLime && { color: color.bg }]}>{content.compact}</Text>
             </Animated.View>
             <Animated.View style={[styles.exp, { opacity: showExp }]}>
               <Row style={{ alignItems: 'center', gap: 0 }}>
                 <View style={[styles.lead, styles.leadL]}>
-                  <TruckIcon size={22} />
+                  <TruckIcon c={color.onSignal} size={22} />
                 </View>
                 <View style={styles.expText}>
                   <T v="bodyStrong" c={color.bg}>{content.title}</T>
