@@ -1,0 +1,90 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
+import { OnboardingBar, Screen } from '../components/Chrome';
+import { Button, Fake, Gap, noFocusRing, T } from '../components/ui';
+import { formatPhone, isPhone, phoneDigits } from '../logic/account';
+import { useStore } from '../state/AppStore';
+import { color, type } from '../theme/tokens';
+
+/**
+ * Sign in or create an account with a phone number: one field, then a texted code. The same
+ * screen for both; only the title changes. A US number, formatted as it's typed.
+ */
+export default function SignIn() {
+  const { s, a } = useStore();
+  const { mode } = useLocalSearchParams<{ mode?: string }>();
+  const back = mode === 'back';
+  const [phone, setPhone] = useState(s.phone ? formatPhone(s.phone) : '');
+  const [focused, setFocused] = useState(false);
+  const ready = isPhone(phone);
+  const [asked, setAsked] = useState(false);
+  const next = () => {
+    if (!ready) return;
+    a.setPhone(phoneDigits(phone));
+    setAsked(true);
+  };
+  // Go to the code once the number is saved (before that, setup would send us back here).
+  useEffect(() => {
+    if (asked && s.phone === phoneDigits(phone)) {
+      setAsked(false);
+      router.push({ pathname: '/verify', params: back ? { mode: 'back' } : {} });
+    }
+  }, [asked, s.phone, phone, back]);
+  return (
+    <Screen
+      header={<OnboardingBar onBack={() => router.navigate('/welcome')} />}
+      footer={
+        <>
+          <Button label="Text me a code" disabled={!ready} onPress={next} />
+          <T v="bodyTiny" c={color.sub} style={styles.center}>
+            We only text you the code.
+            <Fake />
+          </T>
+        </>
+      }
+    >
+      <T v="h2">{back ? 'Welcome back' : 'Your phone number'}</T>
+      <Gap h={8} />
+      <T v="body" c={color.sub}>
+        {back ? 'Sign in with the number you used before.' : 'You’ll sign in with it, so your stops and claims stay yours.'}
+      </T>
+      <Gap h={24} />
+      <View style={[styles.field, focused && styles.fieldFocus]}>
+        <T v="body" c={color.sub}>+1</T>
+        <TextInput
+          value={phone}
+          onChangeText={(v) => setPhone(formatPhone(v))}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          placeholder="(412) 555-0134"
+          placeholderTextColor={color.sub}
+          keyboardType="phone-pad"
+          textContentType="telephoneNumber"
+          autoComplete="tel"
+          autoFocus
+          returnKeyType="next"
+          onSubmitEditing={next}
+          accessibilityLabel="Phone number"
+          style={styles.input}
+        />
+      </View>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { textAlign: 'center' },
+  field: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    height: 56,
+    paddingHorizontal: 18,
+    borderRadius: 28,
+    borderCurve: 'continuous',
+    backgroundColor: color.slab,
+  },
+  fieldFocus: { boxShadow: `inset 0 0 0 2px ${color.ink}` },
+  input: { ...type.body, fontSize: 20, flex: 1, minWidth: 0, color: color.ink, fontVariant: ['tabular-nums'], ...noFocusRing },
+});

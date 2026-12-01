@@ -100,6 +100,11 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
 
       /* onboarding */
       setName: (name: string) => setS((s) => ({ ...s, name: name.trim() || null })),
+      /** Sign-in: the number first, then the code. A new number on this phone starts unverified. */
+      setPhone: (phone: string | null) => setS((s) => ({ ...s, phone, signedIn: false })),
+      verify: () => setS((s) => ({ ...s, signedIn: true })),
+      /** Sign out: back to Welcome. The driver's stops and rules stay on the phone for next time. */
+      signOut: () => setS((s) => ({ ...s, signedIn: false })),
       /** The company only: its rules are the driver's to enter, never filled in from made-up presets. */
       pickCompany: (name: string, custom: boolean) =>
         setS((s) => ({ ...s, company: name, customCompany: custom, rulesConfirmed: s.company === name && s.rulesConfirmed })),

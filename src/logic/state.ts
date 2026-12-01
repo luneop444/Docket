@@ -63,6 +63,10 @@ export type AnonAnswer = 'Paid' | 'Partly' | 'Not paid';
 
 export interface AppState {
   onboarded: boolean;
+  /** The phone number the driver signs in with, digits only. Prototype: kept on this phone. */
+  phone: string | null;
+  /** Signed in: the texted code was entered. Signing out keeps everything else on the phone. */
+  signedIn: boolean;
   /** What Docket calls the driver: the first setup step (Dan, 24 Nov: account first). */
   name: string | null;
   /**
@@ -103,6 +107,8 @@ export const STORAGE_KEY = 'docket-v1';
 
 export const freshState = (): AppState => ({
   onboarded: false,
+  phone: null,
+  signedIn: false,
   name: null,
   rulesConfirmed: false,
   company: null,
@@ -130,8 +136,9 @@ export const freshState = (): AppState => ({
  * Where setup picks up, or null once it's done. Setup can't be skipped: every screen outside it
  * sends the driver here until the name, the company and the rules are all in.
  */
-export type SetupRoute = '/welcome' | '/account' | '/company' | '/edit-rules';
+export type SetupRoute = '/welcome' | '/sign-in' | '/verify' | '/account' | '/company' | '/edit-rules';
 export function setupStep(s: AppState): SetupRoute | null {
+  if (!s.signedIn) return s.phone ? '/verify' : '/sign-in';
   if (!s.name?.trim()) return '/account';
   if (!s.company) return '/company';
   if (!s.rulesConfirmed) return '/edit-rules';
@@ -140,7 +147,7 @@ export function setupStep(s: AppState): SetupRoute | null {
 
 /** The setup screens a driver may be on, given how far they've got (no jumping ahead). */
 export function setupAllows(s: AppState, path: string): boolean {
-  const order: SetupRoute[] = ['/welcome', '/account', '/company', '/edit-rules'];
+  const order: SetupRoute[] = ['/welcome', '/sign-in', '/verify', '/account', '/company', '/edit-rules'];
   const at = setupStep(s);
   const i = order.indexOf(path as SetupRoute);
   return i >= 0 && (at == null || i <= order.indexOf(at));
@@ -153,7 +160,9 @@ export function parseState(raw: string | null): AppState {
     if (!s || !s.rules) return freshState();
     // Saved before these were kept per week (a single true/false and one answer): start clean.
     const perWeek = (v: unknown) => (v && typeof v === 'object' ? v : {});
-    return { ...freshState(), ...s, sent: perWeek(s.sent), anon: perWeek(s.anon), claims: perWeek(s.claims) as ClaimLogs };
+    // Saved before sign-in existed: a driver who'd already started setup stays signed in.
+    const signedIn = typeof s.signedIn === 'boolean' ? s.signedIn : !!s.name;
+    return { ...freshState(), ...s, signedIn, sent: perWeek(s.sent), anon: perWeek(s.anon), claims: perWeek(s.claims) as ClaimLogs };
   } catch {
     return freshState();
   }

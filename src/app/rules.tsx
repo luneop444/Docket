@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { BackBar, Screen } from '../components/Chrome';
 import { RuleEditor } from '../components/RuleEditor';
-import { Button, Card, Gap, Seg, T } from '../components/ui';
+import { Button, Card, Fake, Gap, Seg, T } from '../components/ui';
+import { formatPhone } from '../logic/account';
 import { setsStopsOnce, type LoadStyle, type LocationMode } from '../logic/state';
 import { useStore } from '../state/AppStore';
 
@@ -86,6 +87,25 @@ export default function YourRules() {
             : 'Stops you time with “I’m here” are kept here, ready to copy or export.'}
         </T>
       </Card>
+      <Gap h={24} />
+      {/* Account: who's signed in, and the way out. Signing out keeps the data on this phone. */}
+      <T v="bodyStrong">Account</T>
+      <Gap h={8} />
+      <T v="bodySmall">
+        {s.phone ? `${s.name ?? 'Signed in'} · ${formatPhone(s.phone)}` : s.name ?? 'Signed in'}
+        <Fake />
+      </T>
+      <Gap h={12} />
+      <Button
+        label="Sign out"
+        variant="white"
+        onPress={() => {
+          a.signOut();
+          router.replace('/welcome');
+        }}
+      />
+      <Gap h={8} />
+      <T v="bodyTiny">Your stops and claims stay on this phone. Sign in with the same number to pick up where you left off.</T>
       <Gap h={24} />
       <Card>
         <T v="bodyStrong">About this prototype</T>

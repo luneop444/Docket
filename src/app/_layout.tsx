@@ -27,7 +27,9 @@ function OnboardingGuard() {
   const path = usePathname();
   useEffect(() => {
     const step = setupStep(s);
-    if (step && path !== '/' && !setupAllows(s, path)) router.replace(s.name ? step : '/welcome');
+    if (step && path !== '/' && !setupAllows(s, path)) // Signed in, or partway through creating an account: back to the step. Signed out (or new):
+    // Welcome, where they choose to sign in.
+    router.replace(s.signedIn || (s.phone && !s.name) ? step : '/welcome');
   }, [s, path]);
   return null;
 }
@@ -35,6 +37,8 @@ function OnboardingGuard() {
 /** Each screen's browser title, so a tab, a bookmark or a screen reader names it (WCAG 2.4.2). */
 const TITLES: Record<string, string> = {
   '/welcome': 'Welcome',
+  '/sign-in': 'Sign in',
+  '/verify': 'Enter the code',
   '/account': 'Your name',
   '/company': 'Who do you drive for?',
   '/edit-rules': 'Detention rules',
