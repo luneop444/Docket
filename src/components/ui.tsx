@@ -15,7 +15,8 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
-import { color, fontFamily, glass, glassEdge, glassRim, glassRing, protoColor, radius, type, type TypeToken } from '../theme/tokens';
+import { color, fontFamily, glass, glassEdge, glassRim, flagGlow, glassRing, isDark, protoColor, radius, type, type TypeToken } from '../theme/tokens';
+import { EdgeLight } from './EdgeLight';
 import { noWidow } from '../logic/text';
 import { CheckIcon, ChevronRight, PlusIcon } from './Icons';
 import { tick } from '../logic/haptics';
@@ -90,15 +91,26 @@ export function Card({
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
 }) {
-  const s = [styles.card, tone === 'signal' && styles.cardSignal, flagged && styles.cardFlagged, style];
+  // Flagged: in dark mode red light along the card's edges (flagGlow, like the lime cards), in
+  // light mode the red ring.
+  const glow = flagged && flagGlow;
+  const s = [styles.card, tone === 'signal' && styles.cardSignal, flagged && (glow ? glow.card : styles.cardFlagged), style];
+  const body = glow ? (
+    <>
+      <EdgeLight tone="flag" at={0.05} to={0.75} small />
+      {children}
+    </>
+  ) : (
+    children
+  );
   if (onPress) {
     return (
       <Tappable accessibilityRole="button" onPress={onPress} give={0.985} style={s} highlight={tone === 'signal' ? 'dim' : 'wash'}>
-        {children}
+        {body}
       </Tappable>
     );
   }
-  return <View style={s}>{children}</View>;
+  return <View style={s}>{body}</View>;
 }
 
 /* ---------- ListCard + ListRow (Figma: List card / List row) ---------- */
@@ -232,7 +244,8 @@ export function Button({
       ]}
     >
       {({ lit }) => {
-        const c = lit && variant === 'primary' ? color.ink : fg;
+        // On the lime wash the label is onSignal (dark) in both modes: the ink of dark mode is white, 1.2:1 on lime.
+        const c = lit && variant !== 'signal' && variant !== 'text' ? color.onSignal : fg;
         return (
           <>
             {typeof icon === 'function' ? icon(c) : icon}
@@ -491,7 +504,8 @@ export type IconTileTone = 'raise' | 'white' | 'ink' | 'signal';
  */
 export function IconTile({ icon, tone = 'raise', size = 40 }: { icon: IconFn; tone?: IconTileTone; size?: 40 | 44 | 48 }) {
   const bg = { raise: color.raise, white: color.bg, ink: color.ink, signal: color.signal }[tone];
-  const fg = tone === 'ink' ? color.signal : color.ink;
+  // Lime on ink; on a lime tile, or on dark mode's white ink tile, the glyph is onSignal (dark).
+  const fg = tone === 'ink' ? (isDark ? color.onSignal : color.signal) : tone === 'signal' ? color.onSignal : color.ink;
   // Sizes live in the stylesheet, not inline: Squircles.web.tsx reads the radius from a class
   // and clears inline radii when it re-measures.
   const sized = size === 40 ? styles.tile40 : size === 44 ? styles.tile44 : styles.tile48;

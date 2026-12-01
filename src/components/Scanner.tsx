@@ -310,7 +310,7 @@ export function Scanner({
       <View style={[styles.chipRow, { top: chipTop }]} pointerEvents="none">
         {locked ? (
           <View style={[styles.chip, styles.chipLocked]}>
-            <CheckIcon c={color.ink} size={12} />
+            <CheckIcon c={color.onSignal} size={12} />
             <Text style={[styles.chipText, styles.chipTextLocked]}>{chip}</Text>
           </View>
         ) : (
@@ -696,7 +696,7 @@ const styles = StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: L.chip, borderRadius: L.chip / 2, paddingHorizontal: L.gap },
   chipLocked: { backgroundColor: color.signal },
   chipText: { ...typo.labelSmall, color: WHITE },
-  chipTextLocked: { color: color.ink },
+  chipTextLocked: { color: color.onSignal },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', gap: L.gapL },
   // White with a soft shadow, like the camera's own labels: it reads over a light seat or a dark one.
   privacy: { ...typo.bodyTiny, color: WHITE, textAlign: 'center', paddingHorizontal: L.edge * 2, textShadowColor: 'rgba(0,0,0,0.55)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },
@@ -708,7 +708,7 @@ const styles = StyleSheet.create({
   thumbImg: { width: '100%', height: '100%' },
   thumbPdf: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   count: { zIndex: 2, position: 'absolute', top: -4, right: -4, minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 5, backgroundColor: color.signal, alignItems: 'center', justifyContent: 'center' },
-  countText: { ...typo.labelPill, color: color.ink },
+  countText: { ...typo.labelPill, color: color.onSignal },
   shutter: { width: SHUTTER, height: SHUTTER, alignItems: 'center', justifyContent: 'center' },
   shutterDown: { transform: [{ scale: 0.9 }] },
   shutterIn: { width: DISC, height: DISC, borderRadius: DISC / 2, backgroundColor: WHITE, alignItems: 'center', justifyContent: 'center' },

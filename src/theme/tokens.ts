@@ -67,7 +67,7 @@ export const color = {
   /** Text on a flag-red fill (the tab badge): white on the deep red, ink on the dark mode's lighter red. */
   onFlag: pick('#FFFFFF', '#1C1C1C'),
   /** The tab bar's glass tint, and its selected pill. Dark is denser, so the page under it can't fight the labels. */
-  bar: pick('rgba(255,255,255,0.62)', 'rgba(25,25,25,0.86)'),
+  bar: pick('rgba(255,255,255,0.62)', 'rgba(39,39,39,0.8)'),
   pill: pick('rgba(215,216,218,0.5)', 'rgba(255,255,255,0.12)'),
   /**
    * The selected tab's icon. Lime only on the dark bar (13:1 there); on the light bar lime is
@@ -147,6 +147,21 @@ export const paidGlow = isDark
       edge: 'inset 0 0 60px rgba(212,245,76,1), inset 0 0 4px rgba(212,245,76,0.9)',
       edgeSmall: 'inset 0 0 40px rgba(212,245,76,1), inset 0 0 4px rgba(212,245,76,0.9)',
       fill: 'rgba(212,245,76,0.22)',
+    }
+  : null;
+
+/**
+ * The same edge light in the flag red (#FF6B5E), for every flagged card in dark mode: claims that
+ * need you, a short settlement, a stop that needs a fix (Edward, 1 Dec). It replaces the red ring
+ * there, as the lime light has no ring. Light mode keeps the ring: red light round a white card
+ * washes out like the lime does.
+ */
+export const flagGlow = isDark
+  ? {
+      card: paidGlow!.card,
+      edge: 'inset 0 0 60px rgba(255,107,94,1), inset 0 0 4px rgba(255,107,94,0.9)',
+      edgeSmall: 'inset 0 0 40px rgba(255,107,94,1), inset 0 0 4px rgba(255,107,94,0.9)',
+      fill: 'rgba(255,107,94,0.22)',
     }
   : null;
 

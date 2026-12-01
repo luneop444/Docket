@@ -67,7 +67,8 @@ const STATE_WORD: Record<EventState, string> = { done: 'done', current: 'current
 export function TimelineEventRow({ title, detail, time, state, segment, icon, action }: TimelineEvent) {
   const upcoming = state === 'upcoming';
   const Glyph = GLYPH[icon];
-  const glyph = state === 'done' ? color.bg : state === 'current' ? color.ink : color.faint;
+  // The current node is lime, so its icon is onSignal (dark): white on lime is 1.2:1 in dark mode.
+  const glyph = state === 'done' ? color.bg : state === 'current' ? color.onSignal : color.faint;
   const pop = usePop(state);
   return (
     <View style={styles.ev}>
@@ -90,7 +91,7 @@ export function TimelineEventRow({ title, detail, time, state, segment, icon, ac
         {detail ? <Text style={[type.bodySmall, styles.sub]}>{detail}</Text> : null}
         {action ? (
           <Tappable accessibilityRole="button" onPress={action.onPress} style={[styles.action]}>
-            {({ lit }) => <Text style={[type.labelSmall, { color: lit ? color.ink : color.bg }]}>{action.label}</Text>}
+            {({ lit }) => <Text style={[type.labelSmall, { color: lit ? color.onSignal : color.bg }]}>{action.label}</Text>}
           </Tappable>
         ) : null}
       </View>
