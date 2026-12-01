@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Image, Linking, StyleSheet, TextInput, View } from 'react-native';
 import { LOGOS } from '../../components/carrierLogos';
 import { PageHead, Screen } from '../../components/Chrome';
+import { EdgeLight } from '../../components/EdgeLight';
 import { SearchIcon } from '../../components/Icons';
 import { Figure, Go, SlabRow, slabGap } from '../../components/Slab';
 import { Tappable } from '../../components/Tappable';
@@ -10,7 +11,7 @@ import { Gap, noFocusRing, T } from '../../components/ui';
 import { rulesShort } from '../../logic/detention';
 import { NATIONAL, POLICIES, searchPolicies, splitPolicies, type CompanySort, type Policy, type Source } from '../../logic/policies';
 import { useStore } from '../../state/AppStore';
-import { color, type } from '../../theme/tokens';
+import { color, paidGlow, type } from '../../theme/tokens';
 
 /** A source as a small link: the label and when it's from, opening the page. */
 function SourceLink({ src }: { src: Source }) {
@@ -59,7 +60,7 @@ function Group({ title, list }: { title?: string; list: Policy[] }) {
 }
 
 /** Width of the logo slot on your company's card, in points. */
-const LOGO_SLOT = 96;
+const LOGO_SLOT = 84;
 
 const SORTS: { key: CompanySort; label: string }[] = [
   { key: 'rate', label: 'Top rate' },
@@ -127,32 +128,35 @@ export default function Companies() {
 
   return (
     <Screen tabs header={<PageHead title="Companies" />}>
-      {/* Figma v8: the one light tile on the page, the card every company below is compared
-          with. The rate leads; the rest of your rules in one line under it. The whole tile opens
-          your rules. */}
+      {/* The card every company below is compared with, so it's lit (Edward, 30 Nov): a dark card
+          with lime light along its lower edge, in the v8 layout. The rate leads; the rest of your
+          rules in one line under it, kept clear of the light. The whole card opens your rules. */}
       <Tappable
         accessibilityRole="button"
         accessibilityLabel={`Your company, ${s.company ?? 'not set'}: ${rulesShort(s.rules)}. Opens your rules.`}
         onPress={() => router.push('/rules')}
-        style={styles.tile}
+        style={[styles.tile, paidGlow?.card]}
       >
+        <EdgeLight at={0.55} to={1} small />
         <View style={styles.tileTop}>
           {logo ? (
-            <Image
-              source={logo.src}
-              style={{ width: LOGO_SLOT, height: LOGO_SLOT * (logo.h / logo.w) }}
-              resizeMode="contain"
-              accessibilityIgnoresInvertColors
-            />
+            <View style={styles.plate}>
+              <Image
+                source={logo.src}
+                style={{ width: LOGO_SLOT, height: LOGO_SLOT * (logo.h / logo.w) }}
+                resizeMode="contain"
+                accessibilityIgnoresInvertColors
+              />
+            </View>
           ) : (
-            <T v="bodyStrong" c={color.onTile}>{s.company ?? 'Your company'}</T>
+            <T v="bodyStrong">{s.company ?? 'Your company'}</T>
           )}
-          <Go size={40} tone="ink" />
+          <Go size={40} />
         </View>
         <Gap h={18} />
-        <Figure text={rate} split={rate.length - 3} dim={color.onTileSub} style={[type.numberL, styles.tileFigure]} />
+        <Figure text={rate} split={rate.length - 3} style={[type.numberL, styles.tileFigure]} />
         <Gap h={4} />
-        <T v="bodySmall" c={color.onTileSub}>{`Your company · after ${freeText}, from ${s.rules.start === 'appt' ? 'appointment' : 'arrival'}`}</T>
+        <T v="bodySmall" c={color.sub}>{`Your company · after ${freeText}, from ${s.rules.start === 'appt' ? 'appointment' : 'arrival'}`}</T>
       </Tappable>
 
       <Gap h={32} />
@@ -195,9 +199,12 @@ export default function Companies() {
 }
 
 const styles = StyleSheet.create({
-  tile: { padding: 20, borderRadius: 32, borderCurve: 'continuous', backgroundColor: color.tile },
+  // Extra room at the bottom so the line under the rate sits clear of the lime light.
+  tile: { padding: 20, paddingBottom: 30, borderRadius: 32, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab },
+  // White behind the logo: most logos vanish on a dark card.
+  plate: { backgroundColor: color.logoPlate, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 },
   tileTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 40 },
-  tileFigure: { color: color.onTile, fontVariant: ['tabular-nums'] },
+  tileFigure: { color: color.ink, fontVariant: ['tabular-nums'] },
   // The same field as the company picker's search: fill and a 1px edge, no lift.
   field: {
     flexDirection: 'row',
