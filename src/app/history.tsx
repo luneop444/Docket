@@ -155,7 +155,6 @@ function StopCard({ r, onRemove, onFix }: { r: StopRow; onRemove: () => void; on
   const { h, waited, paidMin, owed, long } = r;
   const hasBol = h.bolIn != null || h.bolOut != null;
   // Two taps: this record may be the driver's proof later.
-  const [sure, setSure] = useState(false);
   return (
     <Card flagged={long}>
       <Row base>
@@ -191,10 +190,9 @@ function StopCard({ r, onRemove, onFix }: { r: StopRow; onRemove: () => void; on
           </Row>
         </>
       )}
-      <Tappable highlight="fade" accessibilityRole="button" onPress={() => (sure ? onRemove() : setSure(true))} hitSlop={8} give={1} style={[press.hit, { marginTop: 4 }]}>
-        <T v="bodyTiny" c={sure ? color.flag : undefined}>
-          {sure ? 'Tap again to remove this stop for good' : 'Not a real stop? Remove it'}
-        </T>
+      {/* One tap: the toast that follows has Undo, which Apple prefers to "are you sure". */}
+      <Tappable highlight="fade" accessibilityRole="button" onPress={onRemove} hitSlop={8} give={1} style={[press.hit, { marginTop: 4 }]}>
+        <T v="bodyTiny">Not a real stop? Remove it</T>
       </Tappable>
     </Card>
   );

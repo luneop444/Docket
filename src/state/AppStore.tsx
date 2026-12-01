@@ -14,7 +14,7 @@ import { ASK_AFTER_MIN, demoLoad, demoState, type DemoState } from '../logic/dem
 import type { Rules } from '../logic/detention';
 import type { LatLon } from '../logic/geo';
 import { claimsOf, type ClaimEvent } from '../logic/claims';
-import { toLogged, upsert } from '../logic/history';
+import { toLogged, upsert, type LoggedStop } from '../logic/history';
 import { SIM_MINUTES_PER_SECOND, START_NOW } from '../logic/sampleData';
 import { demoClaimLoad } from './demoClaim';
 import {
@@ -47,6 +47,8 @@ interface Ui {
   lock: boolean;
   sheet: Sheet;
   toast: string | null;
+  /** The toast offers Undo (a removed stop). */
+  toastUndo: boolean;
   /** "Started at Harbor Foods 1:48 · Fix · Undo" after an automatic start (Figma E1). */
   undo: string | null;
   /** Figma E4: "Hey Siri, I checked in" shown over the lock screen. */
@@ -67,7 +69,7 @@ function saveToHistory(s: AppState): AppState {
 
 const remember = (places: string[], name: string) => (places.includes(name) ? places : [...places, name]);
 
-const freshUi = (): Ui => ({ expanded: false, lock: false, sheet: null, toast: null, undo: null, siri: false, photoUri: null, leftSnooze: 0 });
+const freshUi = (): Ui => ({ expanded: false, lock: false, sheet: null, toast: null, toastUndo: false, undo: null, siri: false, photoUri: null, leftSnooze: 0 });
 
 function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (u: Ui) => Ui) => void, sRef: { current: AppState }) {
   const timers = useRef<{
@@ -75,12 +77,15 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
     island?: ReturnType<typeof setTimeout>;
     undo?: ReturnType<typeof setTimeout>;
   }>({});
+  // The last removed stop, its marks and claim steps, for the toast's Undo.
+  const removed = useRef<{ h: LoggedStop; at: number; mark: unknown; log: unknown } | null>(null);
 
   return useMemo(() => {
-    const toast = (t: string) => {
-      setUi((u) => ({ ...u, toast: t }));
+    const toast = (t: string, undoable = false) => {
+      setUi((u) => ({ ...u, toast: t, toastUndo: undoable }));
       clearTimeout(timers.current.toast);
-      timers.current.toast = setTimeout(() => setUi((u) => ({ ...u, toast: null })), 2600);
+      // Long enough to reach Undo; a plain toast is gone in 2.6s.
+      timers.current.toast = setTimeout(() => setUi((u) => ({ ...u, toast: null, toastUndo: false })), undoable ? 6000 : 2600);
     };
     const flashIsland = () => {
       setUi((u) => ({ ...u, expanded: true }));
@@ -325,13 +330,34 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
         toast(step === 'sent' ? 'Claim sent. It’s in Claims until it’s paid.' : step === 'asked' ? 'Asked. Docket checks the next settlement for it.' : 'Sent to payroll. Your dated record is saved.');
       },
       /** Take a logged stop out of the claims (a test tap, a stop that wasn't one). */
+      // One tap, then Undo (Apple prefers undo to "are you sure"): the stop, its marks and its
+      // claim steps come back where they were.
       removeLogged: (id: string) => {
         setS((s) => {
+          const at = s.history.findIndex((h) => h.id === id);
+          if (at >= 0) removed.current = { h: s.history[at], at, mark: (s.marks as Record<string, unknown>)[id], log: s.claims[id] };
           const { [id]: _gone, ...marks } = s.marks;
           const { [id]: _log, ...claims } = s.claims;
           return { ...s, history: s.history.filter((h) => h.id !== id), marks, claims };
         });
-        toast('Stop removed.');
+        toast('Stop removed.', true);
+      },
+      undoRemove: () => {
+        const r = removed.current;
+        removed.current = null;
+        clearTimeout(timers.current.toast);
+        setUi((u) => ({ ...u, toast: null, toastUndo: false }));
+        if (!r) return;
+        setS((s) => {
+          const history = [...s.history];
+          history.splice(Math.min(r.at, history.length), 0, r.h);
+          return {
+            ...s,
+            history,
+            marks: r.mark === undefined ? s.marks : ({ ...s.marks, [r.h.id]: r.mark } as typeof s.marks),
+            claims: r.log === undefined ? s.claims : ({ ...s.claims, [r.h.id]: r.log } as typeof s.claims),
+          };
+        });
       },
       setSort: (sort: AppState['sort']) => setS((s) => ({ ...s, sort })),
 
