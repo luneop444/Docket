@@ -118,7 +118,9 @@ export function RailRow({
       {figure ? (
         <Text numberOfLines={1} style={[type.bodyStrong, styles.money, { color: figureTone === 'flag' ? color.flag : color.ink }]}>{figure}</Text>
       ) : null}
-      <Go size={30} />
+      {/* A list row ends in a plain chevron, as iOS lists do; the round go button stays on cards.
+          Its 30pt circle squeezed the name onto two lines ("Harbor Foods / DC", Edward, 1 Dec). */}
+      <ChevronRight size={16} />
     </Tappable>
   );
 }
