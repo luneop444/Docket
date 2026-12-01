@@ -73,7 +73,7 @@ export default function PickCompany() {
       field.current?.blur();
       return;
     }
-    router.navigate('/account');
+    router.dismissTo('/account');
   }
 
   function pick(name: string, custom: boolean) {

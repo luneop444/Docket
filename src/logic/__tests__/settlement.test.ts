@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { defaultRules } from '../detention';
 import { SAMPLE_SETTLEMENT, WEEK, WEEK_LABEL } from '../sampleData';
-import { claimText, cleanAmount, formatAmount, isFlagged, typeAmount, weekTotals } from '../settlement';
+import { claimText, cleanAmount, formatAmount, isFlagged, showAmount, typeAmount, typeCents, weekTotals } from '../settlement';
 
 describe('weekTotals (paycheck check)', () => {
   it('expects $208.50 across 3 loads for the week of Oct 26', () => {
@@ -92,5 +92,36 @@ describe('formatAmount', () => {
     expect(formatAmount('22.5')).toBe('22.50');
     expect(formatAmount('0.')).toBe('0.00');
     expect(formatAmount('')).toBe('');
+  });
+});
+
+describe('typeCents (banking-style amount entry)', () => {
+  it('brings each digit in from the right', () => {
+    expect(typeCents('5').value).toBe('0.05');
+    expect(typeCents('0.055').value).toBe('0.55');
+    expect(typeCents('0.550').value).toBe('5.50');
+    expect(typeCents('5.500').value).toBe('55.00');
+  });
+  it('takes the last digit off on backspace, and empties at zero', () => {
+    expect(typeCents('10.0').value).toBe('1.00');
+    expect(typeCents('0.0').value).toBe('');
+    expect(typeCents('').value).toBe('');
+  });
+  it('reads the field text with commas', () => {
+    expect(typeCents('1,234.567').value).toBe('12345.67');
+  });
+  it('refuses letters with a reason', () => {
+    expect(typeCents('10.00a')).toEqual({ value: '10.00', error: 'Numbers only' });
+  });
+  it('stops at $99,999.99', () => {
+    expect(typeCents('99,999.991')).toEqual({ value: '99999.99', error: 'That’s over $99,999. Check the number' });
+  });
+});
+
+describe('showAmount', () => {
+  it('always shows cents, with thousands commas', () => {
+    expect(showAmount('10')).toBe('10.00');
+    expect(showAmount('1234.5')).toBe('1,234.50');
+    expect(showAmount('')).toBe('');
   });
 });

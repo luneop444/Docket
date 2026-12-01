@@ -90,6 +90,30 @@ export function typeAmount(raw: string): { value: string; error: string | null }
   return { value: dot < 0 ? whole : `${whole}.${cents}`, error };
 }
 
+/**
+ * Banking-app entry: the field always shows dollars and cents, and each digit typed comes in
+ * from the right ("5" → 0.05, "50" → 0.50, "500" → 5.00). Backspace takes the last digit off.
+ * `raw` is the field's text after a key, so the digits are all that matter: the point and commas
+ * are the field's own. Anything else is refused with a reason, as typeAmount does.
+ */
+export function typeCents(raw: string): { value: string; error: string | null } {
+  const error = /[^0-9.,$\s]/.test(raw) ? 'Numbers only' : null;
+  let digits = raw.replace(/\D/g, '').replace(/^0+/, '');
+  const max = MAX_DOLLAR_DIGITS + 2;
+  const over = digits.length > max;
+  if (over) digits = digits.slice(0, max);
+  if (!digits) return { value: '', error };
+  return { value: (parseInt(digits, 10) / 100).toFixed(2), error: error ?? (over ? 'That’s over $99,999. Check the number' : null) };
+}
+
+/** An amount as the field shows it: cents always, thousands with commas ("1234.5" → "1,234.50"). */
+export function showAmount(value: string): string {
+  const v = formatAmount(value);
+  if (!v) return '';
+  const [whole, cents] = v.split('.');
+  return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${cents}`;
+}
+
 /** Shows a finished amount with its cents: "22" → "22.00", "22.5" → "22.50". Empty stays empty. */
 export function formatAmount(value: string): string {
   if (value === '' || value === '.') return '';

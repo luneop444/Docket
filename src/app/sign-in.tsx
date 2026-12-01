@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { OnboardingBar, Screen } from '../components/Chrome';
+import { hideDone, showDone } from '../components/KeyboardDone';
 import { Button, Fake, Gap, noFocusRing, T } from '../components/ui';
 import { formatPhone, isPhone, phoneDigits } from '../logic/account';
 import { useStore } from '../state/AppStore';
@@ -17,6 +18,8 @@ export default function SignIn() {
   const back = mode === 'back';
   const [phone, setPhone] = useState(s.phone ? formatPhone(s.phone) : '');
   const [focused, setFocused] = useState(false);
+  // The phone pad has no return key on iPhone: Done over the keyboard puts it away.
+  const [done] = useState(() => ({}));
   const ready = isPhone(phone);
   const asked = useRef(false);
   const next = () => {
@@ -33,7 +36,7 @@ export default function SignIn() {
   }, [s, phone, back]);
   return (
     <Screen
-      header={<OnboardingBar onBack={() => router.navigate('/welcome')} />}
+      header={<OnboardingBar onBack={() => router.dismissTo('/welcome')} />}
       footer={
         <>
           <Button label="Text me a code" disabled={!ready} onPress={next} />
@@ -55,8 +58,14 @@ export default function SignIn() {
         <TextInput
           value={phone}
           onChangeText={(v) => setPhone(formatPhone(v))}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          onFocus={() => {
+            setFocused(true);
+            showDone(done);
+          }}
+          onBlur={() => {
+            setFocused(false);
+            hideDone(done);
+          }}
           placeholder="(412) 555-0134"
           placeholderTextColor={color.sub}
           keyboardType="phone-pad"

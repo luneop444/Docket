@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppStack } from '../components/AppStack';
 import { Squircles } from '../components/Squircles';
 import { TextWrap } from '../components/TextWrap';
+import { KeyboardDoneBar } from '../components/KeyboardDone';
 import { LiveActivityBridge } from '../components/LiveActivityBridge';
 import { Overlays } from '../components/Overlays';
 import { PhoneFrame } from '../components/PhoneFrame';
@@ -85,6 +86,7 @@ export default function RootLayout() {
           <StatusBar style={isDark ? 'light' : 'dark'} />
           <AppStack />
           <Overlays />
+          <KeyboardDoneBar />
           <OnboardingGuard />
           <PageTitle />
           <LocationWatcher />

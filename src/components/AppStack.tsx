@@ -15,6 +15,8 @@ export function AppStack() {
         headerShown: false,
         animation: reduce || NO_PUSH.has(route.name) ? 'none' : 'default',
         contentStyle: { backgroundColor: color.canvas },
+        // The tabs are home: no swiping back from them into setup.
+        gestureEnabled: route.name !== '(tabs)',
       })}
     />
   );

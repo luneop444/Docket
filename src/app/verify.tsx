@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { OnboardingBar, Screen } from '../components/Chrome';
@@ -16,6 +16,8 @@ import { color, type } from '../theme/tokens';
  */
 export default function Verify() {
   const { s, a } = useStore();
+  // Signing back in: the number screen keeps its "Welcome back" title when you go back to it.
+  const back = useLocalSearchParams<{ mode?: string }>().mode === 'back';
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
   const [focused, setFocused] = useState(true);
@@ -29,7 +31,11 @@ export default function Verify() {
   // Move on once the sign-in is saved (before that, setup would send us back here). A driver
   // signing back in has finished setup: straight to Today. Otherwise the next setup step.
   useEffect(() => {
-    if (s.signedIn) router.replace(setupStep(s) ?? '/today');
+    if (!s.signedIn) return;
+    const next = setupStep(s);
+    // Signed back in with setup done: Today, with welcome and sign-in cleared out from under it.
+    if (!next && router.canDismiss()) router.dismissAll();
+    router.replace(next ?? '/today');
   }, [s]);
   const change = (v: string) => {
     const c = cleanCode(v);
@@ -39,7 +45,7 @@ export default function Verify() {
 
   return (
     <Screen
-      header={<OnboardingBar onBack={() => router.navigate('/sign-in')} />}
+      header={<OnboardingBar onBack={() => router.dismissTo({ pathname: '/sign-in', params: back ? { mode: 'back' } : {} })} />}
       footer={<Button label="Continue" disabled={!ready} onPress={() => finish(code)} />}
     >
       <T v="h2">Enter the code</T>
@@ -78,7 +84,7 @@ export default function Verify() {
         <Tappable highlight="fade" accessibilityRole="button" onPress={() => setSent(true)} hitSlop={10} give={1} style={press.hit}>
           <T v="bodySmall" c={color.ink} style={styles.link}>{sent ? 'Sent again' : 'Text me a new code'}</T>
         </Tappable>
-        <Tappable highlight="fade" accessibilityRole="button" onPress={() => router.navigate('/sign-in')} hitSlop={10} give={1} style={press.hit}>
+        <Tappable highlight="fade" accessibilityRole="button" onPress={() => router.dismissTo({ pathname: '/sign-in', params: back ? { mode: 'back' } : {} })} hitSlop={10} give={1} style={press.hit}>
           <T v="bodySmall" c={color.ink} style={styles.link}>Change number</T>
         </Tappable>
       </View>
