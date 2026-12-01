@@ -30,7 +30,9 @@ export default function Claims() {
   const paid = claims.filter((c) => !isOpen(c));
   const owed = open.reduce((t, c) => t + c.left, 0);
   // Stops that ran past a day, held out of claims until the driver fixes when they left.
-  const toFix = s.history.filter((h) => tooLong(h) && !s.claims[h.id]?.length);
+  // Even one with claim history: its total would be an impossible figure (a 104h stop read as
+  // $5,651.25 owed, Edward, 1 Dec). Its steps stay saved and come back once it's fixed.
+  const toFix = s.history.filter((h) => tooLong(h));
   const oldest = open.length ? Math.max(...open.map((c) => Math.floor((now - c.day) / 864e5))) : 0;
 
   return (

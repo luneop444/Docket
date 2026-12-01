@@ -87,9 +87,10 @@ export interface ExtraLoad {
  * from it shows up too.
  */
 export function claimsOf(history: LoggedStop[], rules: Rules, logs: ClaimLogs, extra?: ExtraLoad | null): Claim[] {
-  // A stop that ran past a day waits for its leave time to be fixed, unless a claim already went out for it.
+  // A stop that ran past a day waits for its leave time to be fixed, even with claim steps saved:
+  // its money would be an impossible figure. The steps come back with it once it's fixed.
   const loads = history
-    .filter((h) => !tooLong(h) || logs[h.id]?.length)
+    .filter((h) => !tooLong(h))
     .map((h) => ({ l: toWeekLoad(h), day: h.dayStart, demo: false }));
   if (extra && !loads.some((x) => x.l.id === extra.l.id)) loads.push({ ...extra, demo: true });
   const out: Claim[] = [];
