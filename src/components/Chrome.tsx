@@ -111,10 +111,16 @@ export function ProfileTrailing({ noDate }: { noDate?: boolean } = {}) {
 
 /** The onboarding header row: back and step pills, centred in 52. */
 export const BAR_H = 52;
+/**
+ * Pushed pages (a back button above the title): the title sat 9pt higher than Apple's. In the
+ * iOS 26 kit ("Toolbar - Top - iPhone", Style=Large Title) the title's text box is 54–95 under
+ * the status bar, centre 74.5; ours was 52–79, centre 65.5 (measured 1 Dec).
+ */
+const TITLE_DROP = 9;
 /** Room under a screen's content, above its footer. */
 const PAD_BOTTOM = 28;
 /** Content starts 10 under the header row; the 44 pills end (52 − 44) / 2 above its bottom. */
-const UNDER_AT = 10 + (BAR_H - 44) / 2;
+const UNDER_AT = 10 + (BAR_H - 44) / 2 + TITLE_DROP;
 /** Whether content has scrolled under the onboarding header (its pills turn to glass). */
 const HeaderUnder = createContext(false);
 
@@ -366,7 +372,7 @@ export function Screen({
           // Marks the screen that's showing, so glass over it pictures this page (glassLook.ts).
           {...({ dataSet: { glassScreen: focused ? 'on' : 'off' } } as object)}
           style={styles.flex}
-          contentContainerStyle={[styles.scroll, step ? styles.stepTop : null, over ? { paddingTop: top + (step ? BAR_H + 10 : BAR_H) } : null, tabs ? { paddingBottom: space } : null, contentStyle]}
+          contentContainerStyle={[styles.scroll, step ? styles.stepTop : null, over ? { paddingTop: top + TITLE_DROP + (step ? BAR_H + 10 : BAR_H) } : null, tabs ? { paddingBottom: space } : null, contentStyle]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           // Dragging the page puts the keyboard away, as in Contacts and Settings.
