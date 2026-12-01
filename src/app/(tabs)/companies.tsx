@@ -6,7 +6,7 @@ import { PageHead, Screen } from '../../components/Chrome';
 import { EdgeLight } from '../../components/EdgeLight';
 import { ChevronRight, SearchIcon } from '../../components/Icons';
 import { Tappable } from '../../components/Tappable';
-import { Card, Gap, ListCard, ListRow, noFocusRing, Pill, Seg, T } from '../../components/ui';
+import { Card, Gap, ListCard, ListRow, noFocusRing, Seg, T } from '../../components/ui';
 import { calc, rulesShort } from '../../logic/detention';
 import { dur } from '../../logic/format';
 import type { LoggedStop } from '../../logic/history';
@@ -138,7 +138,8 @@ type PlaceSort = 'most' | 'shortest';
  * Companies: only what's real (Dan, 24 Nov: no sample data). The driver's own company and the
  * rules they entered; then every other company's published waiting policy, each with its source
  * (researched 24 Nov, see logic/policies.ts), recommended first; then the places they've stopped,
- * from their own timed stops. Other drivers' reports need drivers reporting, so that part waits.
+ * from their own timed stops. No "other drivers' reports": Docket doesn't depend on drivers
+ * sharing (Edward, 30 Nov).
  */
 export default function Companies() {
   const { s } = useStore();
@@ -271,15 +272,6 @@ export default function Companies() {
         </Card>
       )}
 
-      <Gap h={32} />
-      <View style={styles.soonHead}>
-        <T v="bodyStrong">Other drivers’ reports</T>
-        <Pill label="Not yet" />
-      </View>
-      <Gap h={4} />
-      <T v="bodyTiny">
-        How long drivers wait at each company, and how often detention gets paid, shows here once enough drivers share their stops.
-      </T>
     </Screen>
   );
 }
@@ -318,6 +310,5 @@ const styles = StyleSheet.create({
   body: { flex: 1, minWidth: 0, gap: 2, alignItems: 'flex-start' },
   figure: { alignItems: 'flex-end', maxWidth: 110 },
   right: { textAlign: 'right' },
-  soonHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   link: { color: color.sub, textDecorationLine: 'underline' },
 });
