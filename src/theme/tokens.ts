@@ -143,7 +143,7 @@ export const colorDark = {
  */
 export const paidGlow = isDark
   ? {
-      card: { backgroundColor: '#111112', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.14), inset 0 0 0 1px rgba(255,255,255,0.08)' },
+      card: { backgroundColor: '#1C1C1C', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.14), inset 0 0 0 1px rgba(255,255,255,0.08)' },
       edge: 'inset 0 0 60px rgba(212,245,76,1), inset 0 0 4px rgba(212,245,76,0.9)',
       edgeSmall: 'inset 0 0 40px rgba(212,245,76,1), inset 0 0 4px rgba(212,245,76,0.9)',
       fill: 'rgba(212,245,76,0.22)',
