@@ -9,6 +9,7 @@ import { SEAT } from '../components/sampleCab';
 import { Figure, Go, GlowCard } from '../components/Slab';
 import { Tappable } from '../components/Tappable';
 import { Button, Gap, T } from '../components/ui';
+import { done as success, heads } from '../logic/haptics';
 import {
   checkEvents,
   followUpText,
@@ -67,6 +68,11 @@ export default function Settlement() {
     lastAnswer = { r, at: Date.now() };
     setResult(r);
     a.addClaimEvents(r.evs);
+    // The answer is the moment of the app (haptics.ts): success when every claim was paid,
+    // a warning when one came up short or couldn't be found on the statement.
+    const short = Object.entries(r.evs).some(([id, e]) => e.whole || e.got < (r.before.find((c) => c.id === id)?.left ?? 0) - 0.005);
+    if (short || r.unmatched.length) heads();
+    else success();
   }
 
   // The scan screens (capture, reading, review), for the claims due when it started.
