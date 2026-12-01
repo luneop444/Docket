@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { OnboardingBar, Screen } from '../components/Chrome';
+import { CheckIcon } from '../components/Icons';
+import { useReduceMotion } from '../components/stepMotion';
 import { Tappable } from '../components/Tappable';
 import { Button, Fake, Gap, noFocusRing, press, T } from '../components/ui';
 import { cleanCode, codeAccepted, CODE_LENGTH, maskPhone } from '../logic/account';
@@ -20,11 +22,21 @@ export default function Verify() {
   const [sent, setSent] = useState(false);
   const [focused, setFocused] = useState(true);
   const ready = codeAccepted(code);
+  const reduce = useReduceMotion();
+  // Verified: the boxes turn lime left to right and "Verified" shows, so the sign-in is seen
+  // before the next screen replaces this one (it used to cut straight away, 1 Dec).
+  const [ok, setOk] = useState(false);
+  const [verified] = useState(() => new Animated.Value(0));
+  const holdTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(holdTimer.current), []);
 
   const finish = (c: string) => {
-    if (!codeAccepted(c)) return;
+    if (!codeAccepted(c) || ok) return;
+    setOk(true);
     done();
-    a.verify();
+    Animated.timing(verified, { toValue: 1, duration: reduce ? 0 : 220, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+    // The six boxes take 220ms plus 5 × 45ms of stagger; hold a beat on the finished state.
+    holdTimer.current = setTimeout(() => a.verify(), reduce ? 300 : 750);
   };
   // Move on once the sign-in is saved (before that, setup would send us back here). A driver
   // signing back in has finished setup: straight to Today. Otherwise the next setup step.
@@ -40,7 +52,7 @@ export default function Verify() {
   return (
     <Screen
       header={<OnboardingBar onBack={() => router.navigate('/sign-in')} />}
-      footer={<Button label="Continue" disabled={!ready} onPress={() => finish(code)} />}
+      footer={<Button label="Continue" disabled={!ready || ok} onPress={() => finish(code)} />}
     >
       <T v="h2">Enter the code</T>
       <Gap h={8} />
@@ -51,16 +63,13 @@ export default function Verify() {
       <Gap h={24} />
       <Pressable accessible={false} style={styles.boxes}>
         {Array.from({ length: CODE_LENGTH }, (_, i) => {
-          const on = focused && (i === code.length || (i === CODE_LENGTH - 1 && code.length === CODE_LENGTH));
-          return (
-            <View key={i} style={[styles.box, on && styles.boxOn]}>
-              <T v="h2" c={color.ink} style={styles.digit}>{code[i] ?? ''}</T>
-            </View>
-          );
+          const on = !ok && focused && (i === code.length || (i === CODE_LENGTH - 1 && code.length === CODE_LENGTH));
+          return <CodeBox key={i} digit={code[i] ?? ''} on={on} ok={ok} index={i} reduce={reduce} />;
         })}
         <TextInput
           value={code}
           onChangeText={change}
+          editable={!ok}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           keyboardType="number-pad"
@@ -74,6 +83,14 @@ export default function Verify() {
         />
       </Pressable>
       <Gap h={20} />
+      {ok ? (
+        <Animated.View style={[styles.verified, { opacity: verified, transform: [{ translateY: verified.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) }] }]}>
+          <View style={styles.tick}>
+            <CheckIcon c={color.onSignal} size={12} />
+          </View>
+          <T v="bodyStrong">Verified</T>
+        </Animated.View>
+      ) : (
       <View style={styles.links}>
         <Tappable highlight="fade" accessibilityRole="button" onPress={() => setSent(true)} hitSlop={10} give={1} style={press.hit}>
           <T v="bodySmall" c={color.ink} style={styles.link}>{sent ? 'Sent again' : 'Text me a new code'}</T>
@@ -82,11 +99,47 @@ export default function Verify() {
           <T v="bodySmall" c={color.ink} style={styles.link}>Change number</T>
         </Tappable>
       </View>
+      )}
     </Screen>
   );
 }
 
+/**
+ * One box. A digit pops in as it lands (from 0.85, 120ms); once the code is verified the box
+ * turns lime with its digit in onSignal, 45ms after the box before it. Reduce Motion: no pop,
+ * no wave.
+ */
+function CodeBox({ digit, on, ok, index, reduce }: { digit: string; on: boolean; ok: boolean; index: number; reduce: boolean }) {
+  const [pop] = useState(() => new Animated.Value(1));
+  const [lit] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (!digit || reduce) return;
+    pop.setValue(0.85);
+    Animated.timing(pop, { toValue: 1, duration: 120, easing: Easing.out(Easing.back(2)), useNativeDriver: true }).start();
+  }, [digit, reduce, pop]);
+  useEffect(() => {
+    if (!ok) return;
+    Animated.timing(lit, { toValue: 1, duration: reduce ? 0 : 220, delay: reduce ? 0 : index * 45, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+  }, [ok, reduce, index, lit]);
+  return (
+    <Animated.View style={[styles.box, on && styles.boxOn, { backgroundColor: lit.interpolate({ inputRange: [0, 1], outputRange: [color.slab, color.signal] }) }]}>
+      <Animated.Text
+        style={[
+          type.h2,
+          styles.digit,
+          // The digit darkens with its own box, not before it: dark on grey would vanish.
+          { color: lit.interpolate({ inputRange: [0, 1], outputRange: [color.ink, color.onSignal] }), transform: [{ scale: pop }] },
+        ]}
+      >
+        {digit}
+      </Animated.Text>
+    </Animated.View>
+  );
+}
+
 const styles = StyleSheet.create({
+  verified: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  tick: { width: 22, height: 22, borderRadius: 11, backgroundColor: color.signal, alignItems: 'center', justifyContent: 'center' },
   boxes: { flexDirection: 'row', gap: 8 },
   box: {
     flex: 1,
