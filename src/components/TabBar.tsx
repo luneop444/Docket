@@ -1,5 +1,6 @@
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { router, usePathname } from 'expo-router';
+import { tapActiveTab } from './tabTop';
 import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { needsYou } from '../logic/claims';
 import { useClaims } from '../state/useClaims';
@@ -36,7 +37,7 @@ export function TabBar() {
               accessibilityRole="tab"
               accessibilityState={{ selected: on }}
               accessibilityLabel={href === '/paycheck' && todo ? `${label}, ${todo} need${todo === 1 ? 's' : ''} you` : label}
-              onPress={() => router.navigate(href)}
+              onPress={() => (on ? tapActiveTab(href) : router.navigate(href))}
               style={[styles.tab, on && styles.tabOn]}
             >
               {/* As the web bar: black, filled when selected and outlined otherwise. */}

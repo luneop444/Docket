@@ -4,7 +4,7 @@
  */
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useIsFocused, usePathname } from 'expo-router';
-import { createContext, isValidElement, useContext, useEffect, useState, type ReactNode, type RefObject } from 'react';
+import { createContext, isValidElement, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   Animated,
   Easing,
@@ -27,6 +27,7 @@ import { LiquidGroup, LiquidPill } from './LiquidGlass';
 import { ChevronLeft, PersonIcon } from './Icons';
 import { BAR_MS, PUSH_MS, useReduceMotion, useStepMotion } from './stepMotion';
 import { Tappable } from './Tappable';
+import { useTabTop } from './tabTop';
 import { T } from './ui';
 
 /** True when the app is drawn inside the desktop phone frame. */
@@ -107,7 +108,7 @@ export function ProfileTrailing({ noDate }: { noDate?: boolean } = {}) {
 }
 
 /** The onboarding header row: back and step pills, centred in 52. */
-const BAR_H = 52;
+export const BAR_H = 52;
 /** Room under a screen's content, above its footer. */
 const PAD_BOTTOM = 28;
 /** Content starts 10 under the header row; the 44 pills end (52 − 44) / 2 above its bottom. */
@@ -329,6 +330,11 @@ export function Screen({
 }) {
   const { footerBottom } = useInsets();
   const { space } = useTabSpace();
+  // A tab screen scrolls back to the top when its tab is tapped again (tabTop.ts).
+  const ownScroll = useRef<ScrollViewInstance>(null);
+  const scroller = scrollRef ?? ownScroll;
+  const path = usePathname();
+  useTabTop(tabs ? path : null, scroller);
   const focused = useIsFocused();
   const { top } = useInsets();
   // Headers with a control (back) float over the content, which scrolls under their glass.
@@ -354,7 +360,7 @@ export function Screen({
     <View style={styles.screen}>
       <Push step={step}>
         <BandScrollView
-          scrollRef={scrollRef}
+          scrollRef={scroller}
           // Marks the screen that's showing, so glass over it pictures this page (glassLook.ts).
           {...({ dataSet: { glassScreen: focused ? 'on' : 'off' } } as object)}
           style={styles.flex}
