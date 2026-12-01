@@ -15,7 +15,8 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
-import { color, fontFamily, glass, glassEdge, glassRim, glassRing, isDark, protoColor, radius, type, type TypeToken } from '../theme/tokens';
+import { color, fontFamily, glass, glassEdge, glassRim, flagGlow, glassRing, isDark, protoColor, radius, type, type TypeToken } from '../theme/tokens';
+import { EdgeLight } from './EdgeLight';
 import { noWidow } from '../logic/text';
 import { CheckIcon, ChevronRight, PlusIcon } from './Icons';
 import { tick } from '../logic/haptics';
@@ -90,15 +91,26 @@ export function Card({
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
 }) {
-  const s = [styles.card, tone === 'signal' && styles.cardSignal, flagged && styles.cardFlagged, style];
+  // Flagged: in dark mode red light along the card's edges (flagGlow, like the lime cards), in
+  // light mode the red ring.
+  const glow = flagged && flagGlow;
+  const s = [styles.card, tone === 'signal' && styles.cardSignal, flagged && (glow ? glow.card : styles.cardFlagged), style];
+  const body = glow ? (
+    <>
+      <EdgeLight tone="flag" at={0.05} to={0.75} small />
+      {children}
+    </>
+  ) : (
+    children
+  );
   if (onPress) {
     return (
       <Tappable accessibilityRole="button" onPress={onPress} give={0.985} style={s} highlight={tone === 'signal' ? 'dim' : 'wash'}>
-        {children}
+        {body}
       </Tappable>
     );
   }
-  return <View style={s}>{children}</View>;
+  return <View style={s}>{body}</View>;
 }
 
 /* ---------- ListCard + ListRow (Figma: List card / List row) ---------- */

@@ -113,6 +113,21 @@ export const paidGlow = isDark
   : null;
 
 /**
+ * The same edge light in the flag red (#FF6B5E), for every flagged card in dark mode: claims that
+ * need you, a short settlement, a stop that needs a fix (Edward, 1 Dec). It replaces the red ring
+ * there, as the lime light has no ring. Light mode keeps the ring: red light round a white card
+ * washes out like the lime does.
+ */
+export const flagGlow = isDark
+  ? {
+      card: paidGlow!.card,
+      edge: 'inset 0 0 60px rgba(255,107,94,1), inset 0 0 4px rgba(255,107,94,0.9)',
+      edgeSmall: 'inset 0 0 40px rgba(255,107,94,1), inset 0 0 4px rgba(255,107,94,0.9)',
+      fill: 'rgba(255,107,94,0.22)',
+    }
+  : null;
+
+/**
  * Prototype-only colors. Not Figma variables: they come from the v1 Netlify
  * prototype (device frame, "Faked" tags, simulated iOS chrome).
  */
