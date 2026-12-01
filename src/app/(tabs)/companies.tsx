@@ -162,7 +162,7 @@ export default function Companies() {
             <View style={styles.plate}>
               <Image
                 source={logo.src}
-                style={{ width: LOGO_SLOT, height: LOGO_SLOT * (logo.h / logo.w) }}
+                style={{ width: LOGO_SLOT, height: LOGO_SLOT * (logo.h / logo.w), transform: [{ translateX: ((logo.nudge ?? 0) * LOGO_SLOT) / logo.w }] }}
                 resizeMode="contain"
                 accessibilityIgnoresInvertColors
               />
