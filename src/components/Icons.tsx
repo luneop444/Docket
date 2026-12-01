@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 /**
  * Every icon is an SF Symbol. On iPhone, expo-symbols draws Apple's real symbol;
  * off iPhone (this web prototype of the iOS app) the same symbol is drawn from its
@@ -13,12 +14,17 @@ import { SF_GLYPHS } from './sfGlyphs';
  * words. Hide it from VoiceOver/TalkBack (and from the web accessibility tree,
  * where an unlabeled <svg> is read as "image").
  */
-const HIDDEN = {
-  accessible: false,
-  accessibilityElementsHidden: true,
-  importantForAccessibility: 'no-hide-descendants',
-  'aria-hidden': true,
-} as const;
+const HIDDEN =
+  Platform.OS === 'web'
+    ? // On the web the icon is a real <svg>: only aria-hidden is a valid attribute there. The
+      // native props below reached the DOM as unknown attributes (React warned on every icon).
+      ({ 'aria-hidden': true } as const)
+    : ({
+        accessible: false,
+        accessibilityElementsHidden: true,
+        importantForAccessibility: 'no-hide-descendants',
+        'aria-hidden': true,
+      } as const);
 
 function sf(name: SFSymbol, weight: SymbolWeight, c: string, size: number) {
   return <SymbolView {...HIDDEN} name={name} weight={weight} tintColor={c} size={size} fallback={<Glyph name={name} weight={weight} c={c} size={size} />} />;
