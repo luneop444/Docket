@@ -47,7 +47,9 @@ export function rateShort(rate: number): string {
 
 /** 10.5 → "$10.50" */
 export function money(x: number): string {
-  return '$' + (Math.round(x * 100) / 100).toFixed(2);
+  // Thousands get a comma: $5,651.25, not $5651.25.
+  const [whole, cents] = (Math.round(x * 100) / 100).toFixed(2).split('.');
+  return '$' + whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '.' + cents;
 }
 
 /**
