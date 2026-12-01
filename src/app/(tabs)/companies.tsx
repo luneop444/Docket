@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Image, Linking, StyleSheet, TextInput, View } from 'react-native';
 import { LOGOS } from '../../components/carrierLogos';
 import { PageHead, Screen } from '../../components/Chrome';
+import { EdgeLight } from '../../components/EdgeLight';
 import { ChevronRight, SearchIcon } from '../../components/Icons';
 import { Tappable } from '../../components/Tappable';
 import { Card, Gap, ListCard, ListRow, noFocusRing, Pill, Seg, T } from '../../components/ui';
@@ -11,7 +12,7 @@ import { dur } from '../../logic/format';
 import type { LoggedStop } from '../../logic/history';
 import { NATIONAL, POLICIES, searchPolicies, splitPolicies, type CompanySort, type Policy, type Source } from '../../logic/policies';
 import { useStore } from '../../state/AppStore';
-import { color, isDark, type } from '../../theme/tokens';
+import { color, isDark, paidGlow, type } from '../../theme/tokens';
 
 /** Each place the driver has stopped, from their own logged stops: visits, typical wait, times past free. */
 interface Place {
@@ -158,7 +159,10 @@ export default function Companies() {
     <Screen tabs header={<PageHead title="Companies" />}>
       <T v="bodyStrong">Your company</T>
       <Gap h={10} />
-      <Card onPress={() => router.push('/rules')}>
+      {/* The card every company below is compared with, so it's lit: lime light along its lower
+          edges in dark mode (light mode keeps the plain card). */}
+      <Card onPress={() => router.push('/rules')} style={paidGlow?.card}>
+        <EdgeLight at={0.05} to={0.75} small />
         <View style={styles.row}>
           {/* Logo on the left, shrunk into one fixed slot so the name starts in the same place for
               every carrier (Edward, 25 Nov). It's only for recognition: the written name beside it
