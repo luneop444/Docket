@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { OnboardingBar, Screen } from '../components/Chrome';
 import { Button, Fake, Gap, noFocusRing, T } from '../components/ui';
@@ -18,19 +18,19 @@ export default function SignIn() {
   const [phone, setPhone] = useState(s.phone ? formatPhone(s.phone) : '');
   const [focused, setFocused] = useState(false);
   const ready = isPhone(phone);
-  const [asked, setAsked] = useState(false);
+  const asked = useRef(false);
   const next = () => {
     if (!ready) return;
+    asked.current = true;
     a.setPhone(phoneDigits(phone));
-    setAsked(true);
   };
   // Go to the code once the number is saved (before that, setup would send us back here).
   useEffect(() => {
-    if (asked && s.phone === phoneDigits(phone)) {
-      setAsked(false);
+    if (asked.current && s.phone === phoneDigits(phone)) {
+      asked.current = false;
       router.push({ pathname: '/verify', params: back ? { mode: 'back' } : {} });
     }
-  }, [asked, s.phone, phone, back]);
+  }, [s, phone, back]);
   return (
     <Screen
       header={<OnboardingBar onBack={() => router.navigate('/welcome')} />}
