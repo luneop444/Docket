@@ -5,16 +5,16 @@
  * This is the ONLY file allowed to contain raw color values. Everything else
  * imports from here.
  */
-import { Appearance, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import type { TextStyle } from 'react-native';
 
 /**
- * Dark mode follows the phone's setting, read once when the app opens (Settings > Display):
- * every token below picks its value from it. Changing the setting takes effect on the next
- * launch. The dark values are the Figma "Docket" variables' Dark mode, tuned for contrast
+ * Docket is dark only (Luna, 30 Nov): every token below takes its dark value, whatever the
+ * phone's setting. The light values are kept so this can be switched back by making isDark
+ * follow Appearance.getColorScheme() again. The dark values are the Figma "Docket" variables' Dark mode, tuned for contrast
  * (Figma page "Hi-fi v5 · exploration", section "Current app · dark").
  */
-export const isDark = Appearance.getColorScheme() === 'dark';
+export const isDark: boolean = true;
 const pick = <T,>(light: T, dark: T): T => (isDark ? dark : light);
 
 export const color = {
