@@ -106,11 +106,12 @@ export function TimelineEventRow({ title, detail, time, state, segment, icon, ac
  * Figma "Timeline": the grey card the events sit in. 20 on three sides; each event carries
  * its own 20 below. `footer`: a quiet action about these times (Fix a time), under the last
  * event, lined up with the event text so it reads as belonging to the rows above it.
- * `paid`: detention is running. In dark mode the card lights up in lime along its edges from
- * "Free time ends" (where paid time starts) down; see paidGlow in tokens.
+ * `glow`: in dark mode the card lights up in lime along its edges from "Free time ends" down,
+ * the pay part of the stop: where it's coming in free time, where it's running in detention.
+ * See paidGlow in tokens.
  */
-export function Timeline({ events, footer, paid }: { events: TimelineEvent[]; footer?: ReactNode; paid?: boolean }) {
-  const glow = paid && paidGlow ? paidGlow : null;
+export function Timeline({ events, footer, glow: lit }: { events: TimelineEvent[]; footer?: ReactNode; glow?: boolean }) {
+  const glow = lit && paidGlow ? paidGlow : null;
   const start = events.findIndex((e) => e.icon === 'hourglass');
   // Where the light starts: the top of "Free time ends", measured, as a share of the card.
   const [from, setFrom] = useState<number | null>(null);

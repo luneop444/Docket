@@ -96,9 +96,9 @@ export const colorDark = {
 } as const;
 
 /**
- * The timeline card while detention is running, dark mode only (Figma "v10 · cards restyled",
- * V1): a near-black card with a fine top highlight, and lime light along its edges from the
- * paid part of the stop down, as in the Total Exposure reference. Light mode keeps the glass
+ * The timeline card at the dock, dark mode only (Figma "v10 · cards restyled", V1): a
+ * near-black card with a fine top highlight, and lime light along its edges from the pay
+ * part of the stop down ("Free time ends"), as in the Total Exposure reference. Light mode keeps the glass
  * card: lime light round a white card washes out.
  */
 export const paidGlow = isDark
