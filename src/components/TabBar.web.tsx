@@ -1,4 +1,5 @@
 import { router, usePathname } from 'expo-router';
+import { tapActiveTab } from './tabTop';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createGlass, type Glass } from './glassGL';
 import { needsYou } from '../logic/claims';
@@ -329,7 +330,8 @@ export function TabBar() {
   }, [tapped, frame]);
 
   const go = (i: number, href: (typeof TABS)[number]['href']) => {
-    if (i === index) return;
+    // Already here: back to the top, as on iOS.
+    if (i === index) return tapActiveTab(href);
     setTapped(i);
     // Let the slide start on the next frame, then switch screens.
     requestAnimationFrame(() => requestAnimationFrame(() => router.navigate(href)));
