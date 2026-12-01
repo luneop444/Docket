@@ -7,6 +7,7 @@ import { Button, Card, Gap, ListCard, ListRow, Pill, press, Row, Seg, T, TimeBar
 import { csvFileName, historyCsv, historyText, stopRows, type StopRow } from '../logic/export';
 import { clock, dur, money } from '../logic/format';
 import { dayLabel, placesFrom, weekLabel, weekStart } from '../logic/history';
+import { done } from '../logic/haptics';
 import { useStore } from '../state/AppStore';
 import { color } from '../theme/tokens';
 import { Tappable } from '../components/Tappable';
@@ -48,6 +49,7 @@ export default function History() {
 
   async function copy() {
     await Clipboard.setStringAsync(historyText(s.history, s.rules, s.company));
+    done(); // haptics.ts: something you asked for finished
     a.toast('Copied. Paste it into a text or email.');
   }
   async function csv() {
@@ -155,7 +157,6 @@ function StopCard({ r, onRemove, onFix }: { r: StopRow; onRemove: () => void; on
   const { h, waited, paidMin, owed, long } = r;
   const hasBol = h.bolIn != null || h.bolOut != null;
   // Two taps: this record may be the driver's proof later.
-  const [sure, setSure] = useState(false);
   return (
     <Card flagged={long}>
       <Row base>
@@ -191,10 +192,9 @@ function StopCard({ r, onRemove, onFix }: { r: StopRow; onRemove: () => void; on
           </Row>
         </>
       )}
-      <Tappable highlight="fade" accessibilityRole="button" onPress={() => (sure ? onRemove() : setSure(true))} hitSlop={8} give={1} style={[press.hit, { marginTop: 4 }]}>
-        <T v="bodyTiny" c={sure ? color.flag : undefined}>
-          {sure ? 'Tap again to remove this stop for good' : 'Not a real stop? Remove it'}
-        </T>
+      {/* One tap: the toast that follows has Undo, which Apple prefers to "are you sure". */}
+      <Tappable highlight="fade" accessibilityRole="button" onPress={onRemove} hitSlop={8} give={1} style={[press.hit, { marginTop: 4 }]}>
+        <T v="bodyTiny">Not a real stop? Remove it</T>
       </Tappable>
     </Card>
   );

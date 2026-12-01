@@ -367,6 +367,8 @@ export function Screen({
           contentContainerStyle={[styles.scroll, step ? styles.stepTop : null, over ? { paddingTop: top + (step ? BAR_H + 10 : BAR_H) } : null, tabs ? { paddingBottom: space } : null, contentStyle]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
+          // Dragging the page puts the keyboard away, as in Contacts and Settings.
+          keyboardDismissMode="on-drag"
           scrollEnabled={needsScroll}
           onLayout={(e) => setViewH(e.nativeEvent.layout.height)}
           onContentSizeChange={(_, h) => setContentH(h)}

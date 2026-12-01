@@ -328,13 +328,13 @@ function UndoToast({ text }: { text: string }) {
  * A white card with the glass edge and lift, ink text and the wordmark's lime bar: black on
  * white reads at 16:1, and it never merges with the ink buttons it floats over.
  */
-function Toast({ text, atTop }: { text: string; atTop?: boolean }) {
+function Toast({ text, atTop, undo }: { text: string; atTop?: boolean; undo?: () => void }) {
   const up = useEnter(200);
-  useAnnounce(text);
+  useAnnounce(undo ? `${text} Undo available.` : text);
   return (
     <Animated.View
       accessibilityLiveRegion="polite"
-      pointerEvents="none"
+      pointerEvents={undo ? 'box-none' : 'none'}
       style={[
         styles.toast,
         atTop && styles.toastTop,
@@ -346,6 +346,11 @@ function Toast({ text, atTop }: { text: string; atTop?: boolean }) {
     >
       <View style={styles.toastBar} />
       <Text style={[type.bodySmall, styles.toastText]}>{text}</Text>
+      {undo ? (
+        <Tappable highlight="fade" accessibilityRole="button" accessibilityLabel="Undo" onPress={undo} hitSlop={10} give={1} style={press.hit}>
+          {({ lit }) => <Text style={[type.labelSmall, { color: lit ? color.onSignal : color.ink }]}>Undo</Text>}
+        </Tappable>
+      ) : null}
     </Animated.View>
   );
 }
@@ -386,6 +391,8 @@ function Island() {
   const [h] = useState(() => new Animated.Value(ISLAND.idle.h));
   const [r] = useState(() => new Animated.Value(ISLAND.idle.r));
   const [showExp] = useState(() => new Animated.Value(0));
+  // Like the real island, it gives a little under the finger, so a tap reads as one.
+  const [down, setDown] = useState(false);
   const reduce = useReduceMotion();
   useEffect(() => {
     const t = ISLAND[mode];
@@ -421,10 +428,12 @@ function Island() {
   const width = !framed && mode === 'expanded' ? '94%' : w;
 
   return (
-    <Animated.View style={[styles.island, { top, width, height: h, borderRadius: r, borderCurve: 'continuous' }]}>
+    <Animated.View style={[styles.island, { top, width, height: h, borderRadius: r, borderCurve: 'continuous' }, down && styles.islandDown]}>
       <Pressable
         style={styles.islandPress}
         onPress={onPress}
+        onPressIn={() => setDown(true)}
+        onPressOut={() => setDown(false)}
         accessibilityRole="button"
         accessibilityLabel={content ? `Docket Live Activity: ${content.title}, ${content.value}. ${content.line}` : 'Live Activity'}
       >
@@ -613,7 +622,7 @@ function SiriScreen() {
 
 /** Everything that floats over the screens. Render once, inside the phone. */
 export function Overlays() {
-  const { s, ui } = useStore();
+  const { s, ui, a } = useStore();
   const path = usePathname();
   return (
     <>
@@ -623,7 +632,7 @@ export function Overlays() {
       {ui.sheet?.kind === 'fix' ? <FixSheet draft={ui.sheet.draft} id={ui.sheet.id} /> : null}
       {ui.sheet?.kind === 'left' && !ui.lock ? <LeftSheet at={ui.sheet.at} /> : null}
       {ui.undo && !ui.sheet && !ui.lock ? <UndoToast key={ui.undo} text={ui.undo} /> : null}
-      {ui.toast ? <Toast key={ui.toast} text={ui.toast} atTop={!!ui.sheet} /> : null}
+      {ui.toast ? <Toast key={ui.toast} text={ui.toast} atTop={!!ui.sheet} undo={ui.toastUndo ? a.undoRemove : undefined} /> : null}
       <Island />
       {/* The lock screen covers the whole app, island included (like v1). */}
       {ui.lock ? <LockScreen /> : null}
@@ -726,6 +735,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   islandPress: { flex: 1 },
+  islandDown: { transform: [{ scale: 0.96 }] },
   compact: {
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
     flexDirection: 'row',

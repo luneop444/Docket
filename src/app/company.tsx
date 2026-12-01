@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Image, StyleSheet, TextInput, View, type HostInstance, type ScrollViewInstance, type TextInputInstance } from 'react-native';
+import { Image, Keyboard, StyleSheet, TextInput, View, type HostInstance, type ScrollViewInstance, type TextInputInstance } from 'react-native';
 import { LOGOS } from '../components/carrierLogos';
 import { BAR_H, OnboardingBar, Screen, useInsets } from '../components/Chrome';
 import { Tappable } from '../components/Tappable';
@@ -82,6 +82,17 @@ export default function PickCompany() {
     router.dismissTo('/account');
   }
 
+  /**
+   * Return on the keyboard: the exact name or the only match is picked, a name with no match is
+   * added, and with several matches the keyboard goes away so they can be read.
+   */
+  function submit() {
+    const match = COMPANIES.find((c) => c.name.toLowerCase() === q.toLowerCase()) ?? (hits.length === 1 ? hits[0] : undefined);
+    if (match) return pick(match.name, false);
+    if (q && !hits.length) return pick(q, true);
+    Keyboard.dismiss(); // either field: the inline one or the docked one
+  }
+
   function pick(name: string, custom: boolean) {
     a.pickCompany(name, custom);
     // No preset rules: they'd be made up, so every driver enters their company's own.
@@ -114,6 +125,8 @@ export default function PickCompany() {
                 autoComplete="off"
                 style={styles.input}
                 accessibilityLabel="Company name"
+                returnKeyType="go"
+                onSubmitEditing={submit}
               />
             </View>
           ) : null}
@@ -146,6 +159,8 @@ export default function PickCompany() {
           autoComplete="off"
           style={styles.input}
           accessibilityLabel="Company name"
+          returnKeyType="go"
+          onSubmitEditing={submit}
         />
       </View>
       <Gap h={24} />

@@ -3,7 +3,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Image, StyleSheet, View } from 'react-native';
 import { PageHead, Screen } from '../../components/Chrome';
 import { SEAT } from '../../components/sampleCab';
-import { Figure, Go, RailList, RailRow } from '../../components/Slab';
+import { Go, RailList, RailRow } from '../../components/Slab';
+import { RollText } from '../../components/RollText';
 import { ClaimArt } from '../../components/Thumbs';
 import { Button, Card, Gap, press, T } from '../../components/ui';
 import { isOpen, stageWords, type Claim } from '../../logic/claims';
@@ -54,7 +55,14 @@ export default function Claims() {
       ) : (
         <>
           {/* Figma v8: the figure leads, left-aligned, cents dimmer; one quiet line under it. */}
-          <Figure text={money(owed)} split={money(owed).length - 3} style={[type.displayTimer, styles.figure]} />
+          {/* Rolls to its new value like Today's figure when a settlement check or a paid claim
+              changes it. A roll can't shrink to fit like a Text, so past 8 characters
+              ($5,651.25) the size steps down to keep it on one line. */}
+          <RollText
+            text={money(owed)}
+            label={`${money(owed)} still owed to you`}
+            style={[type.displayTimer, styles.figure, money(owed).length > 8 ? { fontSize: Math.floor((72 * 8) / money(owed).length), lineHeight: Math.floor((80 * 8) / money(owed).length) } : null]}
+          />
           <T v="bodySmall" c={color.sub}>
             {open.length
               ? `Still owed to you · ${open.length} open claim${open.length > 1 ? 's' : ''}${oldest > 1 ? ` · oldest ${oldest} days` : ''}`
