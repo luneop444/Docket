@@ -12,7 +12,7 @@
  * island keeps ticking with the app closed. It is 0 when the timer should not
  * show (the demo clock, which runs a minute per second, and the end stages).
  */
-import { Capsule, HStack, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+import { Capsule, HStack, Image, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import {
   activityBackgroundTint,
   font,
@@ -21,6 +21,7 @@ import {
   lineLimit,
   monospacedDigit,
   padding,
+  resizable,
 } from '@expo/ui/swift-ui/modifiers';
 import { createLiveActivity } from 'expo-widgets';
 
@@ -39,6 +40,11 @@ export interface DocketActivityProps {
   lockLine: string;
   /** Epoch ms for the live timer, or 0 for none. */
   until: number;
+  /**
+   * file:// URL of the logo (the lime hourglass) in the App Group folder the app shares with
+   * the widget; the app copies it there. Empty: the lime bar stands in.
+   */
+  mark: string;
 }
 
 function DocketActivity(p: DocketActivityProps) {
@@ -57,13 +63,20 @@ function DocketActivity(p: DocketActivityProps) {
       modifiers={[font({ size, weight: 'semibold' }), monospacedDigit(), foregroundStyle(color)]}
     />
   );
-  const mark = <Capsule modifiers={[frame({ width: 6, height: 18 }), foregroundStyle(lime)]} />;
+  // Docket's logo: the lime hourglass (124 × 240), as Live Activities lead with the app's mark.
+  const logo = (h: number) =>
+    p.mark ? (
+      <Image uiImage={p.mark} modifiers={[resizable(), frame({ width: (h * 124) / 240, height: h })]} />
+    ) : (
+      <Capsule modifiers={[frame({ width: 6, height: h }), foregroundStyle(lime)]} />
+    );
+  const mark = logo(20);
 
   return {
     banner: (
       <VStack alignment="leading" spacing={10} modifiers={[padding({ all: 16 }), activityBackgroundTint('#1C1C1C')]}>
-        <HStack alignment="center" spacing={10}>
-          {mark}
+        <HStack alignment="center" spacing={12}>
+          {logo(30)}
           <VStack alignment="leading" spacing={2}>
             <Text modifiers={[font({ size: 15, weight: 'semibold' }), foregroundStyle('#FFFFFF')]}>{p.lockTitle}</Text>
             <Text modifiers={[font({ size: 13 }), foregroundStyle(dim), lineLimit(1)]}>{p.lockLine}</Text>
@@ -100,10 +113,13 @@ function DocketActivity(p: DocketActivityProps) {
     ),
     minimal: mark,
     expandedLeading: (
-      <VStack alignment="leading" spacing={2} modifiers={[padding({ leading: 6, top: 4 })]}>
-        <Text modifiers={[font({ size: 15, weight: 'semibold' }), foregroundStyle('#FFFFFF')]}>{p.title}</Text>
-        <Text modifiers={[font({ size: 12 }), foregroundStyle(dim), lineLimit(1)]}>{p.sub}</Text>
-      </VStack>
+      <HStack alignment="center" spacing={10} modifiers={[padding({ leading: 6, top: 4 })]}>
+        {logo(30)}
+        <VStack alignment="leading" spacing={2}>
+          <Text modifiers={[font({ size: 15, weight: 'semibold' }), foregroundStyle('#FFFFFF')]}>{p.title}</Text>
+          <Text modifiers={[font({ size: 12 }), foregroundStyle(dim), lineLimit(1)]}>{p.sub}</Text>
+        </VStack>
+      </HStack>
     ),
     expandedTrailing: (
       <VStack alignment="trailing" spacing={2} modifiers={[padding({ trailing: 6, top: 4 })]}>

@@ -33,7 +33,8 @@ import { RollText } from './RollText';
 import { Tappable } from './Tappable';
 import { BandScrollView } from './BandScrollView';
 import { useFramed, useInsets, useIslandStage } from './Chrome';
-import { MinusIcon, PlusIcon, TruckIcon } from './Icons';
+import { MinusIcon, PlusIcon } from './Icons';
+import { AppIcon, LogoMark } from './Logo';
 import { useReduceMotion } from './stepMotion';
 import { useRepeat } from './useRepeat';
 import { Button, Gap, press, Row, T } from './ui';
@@ -325,7 +326,7 @@ function UndoToast({ text }: { text: string }) {
 
 /**
  * Bottom of the screen, or the top while a sheet is open so it never covers the sheet's buttons.
- * A white card with the glass edge and lift, ink text and the wordmark's lime bar: black on
+ * A white card with the glass edge and lift, ink text and the lime hourglass of the logo: black on
  * white reads at 16:1, and it never merges with the ink buttons it floats over.
  */
 function Toast({ text, atTop, undo }: { text: string; atTop?: boolean; undo?: () => void }) {
@@ -344,7 +345,7 @@ function Toast({ text, atTop, undo }: { text: string; atTop?: boolean; undo?: ()
         },
       ]}
     >
-      <View style={styles.toastBar} />
+      <LogoMark height={18} />
       <Text style={[type.bodySmall, styles.toastText]}>{text}</Text>
       {undo ? (
         <Tappable highlight="fade" accessibilityRole="button" accessibilityLabel="Undo" onPress={undo} hitSlop={10} give={1} style={press.hit}>
@@ -442,15 +443,16 @@ function Island() {
             <Animated.View
               style={[styles.compact, { opacity: showExp.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}
             >
+              {/* The app's logo leads, as on a real Live Activity. */}
               <View style={styles.lead}>
-                <TruckIcon c={color.onSignal} />
+                <LogoMark height={22} />
               </View>
               <Text style={[styles.islandVal, !content.compactLime && { color: color.bg }]}>{content.compact}</Text>
             </Animated.View>
             <Animated.View style={[styles.exp, { opacity: showExp }]}>
               <Row style={{ alignItems: 'center', gap: 0 }}>
                 <View style={[styles.lead, styles.leadL]}>
-                  <TruckIcon c={color.onSignal} size={22} />
+                  <LogoMark height={36} />
                 </View>
                 <View style={styles.expText}>
                   <T v="bodyStrong" c={color.bg}>{content.title}</T>
@@ -572,9 +574,7 @@ function LockScreen() {
         {arrival ?? checkIn ?? (content ? (
           <View style={styles.lockCard}>
             <Row style={{ justifyContent: 'flex-start', gap: 8 }}>
-              <View style={[styles.lead, { width: 24, height: 24 }]}>
-                <TruckIcon size={14} />
-              </View>
+              <AppIcon size={24} />
               <T v="labelSmall">Docket · {placeOf(s.load).name}</T>
             </Row>
             <Gap h={12} />
@@ -724,8 +724,6 @@ const styles = StyleSheet.create({
     paddingRight: 16,
     zIndex: 60,
   },
-  // The wordmark's lime bar (10 × 22 there), slimmer here: marks it as Docket speaking.
-  toastBar: { alignSelf: 'stretch', width: 4, minHeight: 20, borderRadius: 2, backgroundColor: color.signal },
   toastText: { flex: 1, minWidth: 0, fontSize: 15, color: color.ink },
   island: {
     position: 'absolute',
@@ -744,15 +742,8 @@ const styles = StyleSheet.create({
     paddingLeft: 6,
     paddingRight: 14,
   },
-  lead: {
-    width: 26,
-    height: 26,
-    borderRadius: 13, borderCurve: 'continuous',
-    backgroundColor: color.signal,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  leadL: { width: 44, height: 44, borderRadius: 22, borderCurve: 'continuous' },
+  lead: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center' },
+  leadL: { width: 44, height: 44 },
   islandVal: {
     fontFamily: fontFamily.medium,
     fontSize: 17,

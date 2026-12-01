@@ -6,7 +6,9 @@
  * Expo Go has no widget extension, so everything is guarded: if the native
  * module is missing, this renders nothing and does nothing.
  */
-import { useEffect, useRef } from 'react';
+import { Asset } from 'expo-asset';
+import { File, Paths } from 'expo-file-system';
+import { useEffect, useRef, useState } from 'react';
 
 import { islandCopy } from '../logic/island';
 import { placeOf } from '../logic/state';
@@ -33,10 +35,34 @@ function getFactory(): Factory | null {
   return factory;
 }
 
+/**
+ * The widget can't read the app's bundled images, but it can read the App Group folder the two
+ * share (group.app.docket.driver, set up by the expo-widgets plugin). So the logo is copied there
+ * once, and the Live Activity is given its file:// URL. Empty if anything fails: the widget then
+ * draws its lime bar instead.
+ */
+async function shareLogo(): Promise<string> {
+  try {
+    const group = Object.values(Paths.appleSharedContainers ?? {})[0];
+    if (!group) return '';
+    const [asset] = await Asset.loadAsync(require('../../assets/brand/mark-lime.png'));
+    if (!asset.localUri) return '';
+    const dest = new File(group, 'docket-mark.png');
+    await new File(asset.localUri).copy(dest, { overwrite: true });
+    return dest.uri;
+  } catch {
+    return '';
+  }
+}
+
 export function LiveActivityBridge() {
   const { s } = useStore();
   const stage = useIslandStage();
   const current = useRef<Instance | null>(null);
+  const [mark, setMark] = useState('');
+  useEffect(() => {
+    if (getFactory()) shareLogo().then(setMark);
+  }, []);
   const last = useRef('');
 
   const copy = islandCopy(stage, s.stop, s.now, s.rules, placeOf(s.load));
@@ -50,7 +76,7 @@ export function LiveActivityBridge() {
     ? {
         compact: copy.compact, compactLime: copy.compactLime, title: copy.title, sub: copy.sub,
         value: copy.value, valueLime: copy.valueLime, line: copy.line, filled: copy.filled,
-        lockTitle: copy.lockTitle, lockLine: copy.lockLine, until,
+        lockTitle: copy.lockTitle, lockLine: copy.lockLine, until, mark,
       }
     : null;
   const key = props ? JSON.stringify(props) : '';

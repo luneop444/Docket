@@ -14,7 +14,7 @@ import { SF_GLYPHS } from './sfGlyphs';
  * words. Hide it from VoiceOver/TalkBack (and from the web accessibility tree,
  * where an unlabeled <svg> is read as "image").
  */
-const HIDDEN =
+export const HIDDEN =
   Platform.OS === 'web'
     ? // On the web the icon is a real <svg>: only aria-hidden is a valid attribute there. The
       // native props below reached the DOM as unknown attributes (React warned on every icon).

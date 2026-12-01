@@ -29,6 +29,7 @@ import { BAR_MS, PUSH_MS, useReduceMotion, useStepMotion } from './stepMotion';
 import { Tappable } from './Tappable';
 import { useTabTop } from './tabTop';
 import { T } from './ui';
+import { LogoMark } from './Logo';
 
 /** True when the app is drawn inside the desktop phone frame. */
 export const FrameContext = createContext(false);
@@ -77,7 +78,7 @@ export function TopSafe() {
 export function Wordmark() {
   return (
     <View style={styles.wordmark}>
-      <View style={styles.wordmarkBar} />
+      <LogoMark height={22} />
       <Text style={styles.wordmarkText}>Docket</Text>
     </View>
   );
@@ -451,12 +452,6 @@ const styles = StyleSheet.create({
   },
   backbar: { paddingLeft: 6 },
   wordmark: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  wordmarkBar: {
-    width: 10,
-    height: 22,
-    borderRadius: 2, borderCurve: 'continuous',
-    backgroundColor: color.signal,
-  },
   wordmarkText: {
     fontFamily: fontFamily.semibold,
     fontSize: 19,
