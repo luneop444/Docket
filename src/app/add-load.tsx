@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, View } from 'react-native';
 import { OnboardingBar, Screen } from '../components/Chrome';
-import { KeyboardIcon, ShareIcon } from '../components/Icons';
+import { PhoneArt } from '../components/Thumbs';
 import { Button, ChoiceTile, Gap, T } from '../components/ui';
 import { loadFromRateCon, type RateConReading } from '../logic/documents';
 import { setsStopsOnce } from '../logic/state';
@@ -86,20 +86,23 @@ export default function AddLoad() {
       <Gap h={24} />
       <View style={{ gap: 10 }} accessibilityRole="radiogroup" accessibilityLabel="How to add the load">
         <ChoiceTile
-          icon={(c) => <ShareIcon c={c} />}
-          label="A screenshot or PDF of the rate con"
-          sub="From your dispatch app, a text or an email. Claude reads the stops; the file isn’t kept."
+          art={<PhoneArt screen="doc" ring={source === 'share' ? color.signal : color.glass} />}
+          label="Share the rate con"
+          sub="Screenshot or PDF"
           selected={source === 'share'}
           onPress={() => setSource('share')}
         />
         <ChoiceTile
-          icon={(c) => <KeyboardIcon c={c} />}
-          label="Type it in yourself"
-          sub="Facility names and appointment times"
+          art={<PhoneArt screen="keys" />}
+          label="Type it in"
+          sub="Facilities and appointment times"
           selected={source === 'manual'}
           onPress={() => setSource('manual')}
         />
       </View>
+      {/* Was the end of the first option's line: true of every way in, so it's said once, under both. */}
+      <Gap h={14} />
+      <T v="bodyTiny">Claude reads the file once. It isn’t kept.</T>
     </Screen>
   );
 }

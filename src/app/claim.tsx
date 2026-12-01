@@ -12,6 +12,7 @@ import { useClaims } from '../state/useClaims';
 import { useNow } from '../state/useNow';
 import { color, type } from '../theme/tokens';
 import { Tappable } from '../components/Tappable';
+import { ClaimCue, type CueStage } from '../components/Thumbs';
 
 /**
  * One claim, start to finish: every step with its date, then the next one. After a claim
@@ -90,7 +91,7 @@ export default function ClaimDetail() {
       <T v="labelSmall">History</T>
       <Gap h={12} />
       {c.events.map((e, i) => (
-        <Step key={i} title={eventTitle(e, c)} when={eventWhen(e)} tone={eventTone(e, c)} last={!next.title && i === c.events.length - 1} />
+        <Step key={i} title={eventTitle(e, c)} when={eventWhen(e)} tone={eventTone(e, c)} cue={eventCue(e, c)} last={!next.title && i === c.events.length - 1} />
       ))}
       {next.title ? <Step title={`Next: ${next.title}`} when={next.why} tone="open" last /> : null}
 
@@ -195,11 +196,25 @@ function eventTone(e: ClaimEvent, c: Claim): 'done' | 'flag' | 'lime' {
   return 'done';
 }
 
-function Step({ title, when, tone, last }: { title: string; when?: string; tone: 'done' | 'flag' | 'lime' | 'open'; last?: boolean }) {
+/**
+ * Each step wears the badge the claim wore in the list at that stage (Thumbs.tsx), so the list
+ * and the history read as one: the red minus you saw in Claims is the settlement that was short.
+ */
+function eventCue(e: ClaimEvent, c: Claim): CueStage {
+  if (e.k === 'sent') return 'sent';
+  if (e.k === 'check') return !e.whole && e.got >= c.owed - 0.005 ? 'paid' : 'short';
+  return e.k;
+}
+
+function Step({ title, when, tone, cue, last }: { title: string; when?: string; tone: 'done' | 'flag' | 'lime' | 'open'; cue?: CueStage; last?: boolean }) {
   return (
     <View style={styles.step}>
       <View style={styles.rail}>
-        <View style={[styles.node, tone === 'flag' && styles.nodeFlag, tone === 'lime' && styles.nodeLime, tone === 'open' && styles.nodeOpen]} />
+        {cue ? (
+          <ClaimCue stage={cue} />
+        ) : (
+          <View style={[styles.node, tone === 'flag' && styles.nodeFlag, tone === 'lime' && styles.nodeLime, tone === 'open' && styles.nodeOpen]} />
+        )}
         {last ? null : <View style={styles.stem} />}
       </View>
       <View style={[styles.flex, !last && styles.stepGap]}>
@@ -217,7 +232,7 @@ const styles = StyleSheet.create({
   remove: { alignSelf: 'flex-start' },
   step: { flexDirection: 'row', gap: 12 },
   stepGap: { paddingBottom: 18 },
-  rail: { width: 14, alignItems: 'center' },
+  rail: { width: 22, alignItems: 'center' },
   node: { width: 12, height: 12, borderRadius: 6, marginTop: 5, backgroundColor: color.ink },
   nodeFlag: { backgroundColor: color.flag },
   nodeLime: { backgroundColor: color.signal },

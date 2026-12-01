@@ -4,7 +4,8 @@ import { Image, StyleSheet, TextInput, View, type HostInstance, type ScrollViewI
 import { LOGOS } from '../components/carrierLogos';
 import { OnboardingBar, Screen } from '../components/Chrome';
 import { Tappable } from '../components/Tappable';
-import { EyeSlashIcon, SearchIcon, TruckOutlineIcon } from '../components/Icons';
+import { SearchIcon } from '../components/Icons';
+import { TruckArt } from '../components/Thumbs';
 import { INDEX_LETTERS, LetterIndex } from '../components/LetterIndex';
 import { Gap, noFocusRing, Option, T } from '../components/ui';
 import { COMPANIES, SUGGESTED } from '../logic/sampleData';
@@ -155,15 +156,15 @@ export default function PickCompany() {
           <Gap h={16} />
           <View style={{ gap: 10 }}>
             <Option
-              icon={(c) => <TruckOutlineIcon c={c} />}
+              art={<TruckArt cue="own" ring={color.glass} />}
               label="I’m an owner-operator"
               sub="You’ll enter your own rules"
               onPress={() => pick('Owner-operator', true)}
             />
             <Option
-              icon={(c) => <EyeSlashIcon c={c} size={20} />}
+              art={<TruckArt cue="hidden" ring={color.glass} />}
               label="I’d rather not say"
-              sub="You’ll enter your rules without naming the company"
+              sub="Enter your rules, no company name"
               onPress={() => pick('Not shared', true)}
             />
           </View>

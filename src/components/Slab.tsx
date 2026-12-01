@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import { color, paidGlow } from '../theme/tokens';
+import { color, paidGlow, type } from '../theme/tokens';
 import { EdgeLight } from './EdgeLight';
 import { ChevronRight } from './Icons';
 import { Tappable } from './Tappable';
@@ -57,6 +57,72 @@ export function Figure({ text, style }: { text: string; split?: number; style: S
 export const slabGap: ViewStyle = { gap: 10 };
 
 /**
+ * Uber's ride list (Luna, 1 Dec): one slab holding a family of rows, each led by its picture,
+ * which is what you read first. No tinted strip behind the pictures: the green in the reel was
+ * the creator's highlight, not Uber's UI. Every row has the same text grid: the title, then one short line with
+ * the figure on its right, then (optionally) one quieter line. No line wraps.
+ */
+const RAIL = 76;
+
+export function RailList({ children }: { children: ReactNode }) {
+  return (
+    <View style={styles.rail}>
+      {children}
+    </View>
+  );
+}
+
+export function RailRow({
+  art: pic,
+  title,
+  figure,
+  figureTone,
+  line,
+  lineTone,
+  meta,
+  onPress,
+  accessibilityLabel,
+}: {
+  art: ReactNode;
+  title: string;
+  /** The row's one figure ($46.67, $33/hr), right-aligned like Uber's price. */
+  figure?: string;
+  figureTone?: 'flag';
+  /** One short line: where it stands, or the fact you'd compare. */
+  line?: string;
+  lineTone?: 'flag' | 'ink';
+  /** One quieter line under it. */
+  meta?: string;
+  onPress: () => void;
+  accessibilityLabel?: string;
+}) {
+  const label = accessibilityLabel ?? [title, figure, line, meta].filter(Boolean).join('. ');
+  return (
+    <Tappable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} give={1} style={styles.railRow}>
+      <View style={styles.thumb}>{pic}</View>
+      <View style={styles.body}>
+        <Text numberOfLines={1} style={[type.bodyStrong, { color: color.ink }]}>{title}</Text>
+        {/* The figure sits on the status line, not the title's: facility names run long
+            ("Target RDC Chambersburg") and a name cut short is worse than a price moved down. */}
+        <View style={styles.titleLine}>
+          <Text
+            numberOfLines={1}
+            style={[type.bodySmall, styles.title, { color: lineTone === 'flag' ? color.flag : lineTone === 'ink' ? color.ink : color.sub }]}
+          >
+            {line ?? ''}
+          </Text>
+          {figure ? (
+            <Text numberOfLines={1} style={[type.numberS, styles.money, { color: figureTone === 'flag' ? color.flag : color.ink }]}>{figure}</Text>
+          ) : null}
+        </View>
+        {meta ? <Text numberOfLines={1} style={[type.bodyTiny, { color: color.sub }]}>{meta}</Text> : null}
+      </View>
+      <Go size={30} />
+    </Tappable>
+  );
+}
+
+/**
  * The one lit card on a screen (Edward's lime edge light): money that's yours, or counting now.
  * Never on a red state, a button or a photo. Keep text out of the bottom third, where the light is.
  * `tone="paid"` is the solid lime card for money that came in, with no light.
@@ -87,4 +153,10 @@ const styles = StyleSheet.create({
   body: { flex: 1, minWidth: 0, gap: 2 },
   glow: { padding: 20, paddingBottom: 30, borderRadius: 32, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab },
   paid: { backgroundColor: color.signal, paddingBottom: 20 },
+  rail: { borderRadius: 24, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab, paddingVertical: 6 },
+  railRow: { flexDirection: 'row', alignItems: 'center', minHeight: 84, paddingRight: 14, paddingVertical: 8, gap: 10 },
+  thumb: { width: RAIL, alignItems: 'center', justifyContent: 'center' },
+  titleLine: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
+  title: { flex: 1, minWidth: 0 },
+  money: { fontVariant: ['tabular-nums'] },
 });

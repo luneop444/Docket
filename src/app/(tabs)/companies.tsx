@@ -5,7 +5,8 @@ import { LOGOS } from '../../components/carrierLogos';
 import { PageHead, Screen } from '../../components/Chrome';
 import { EdgeLight } from '../../components/EdgeLight';
 import { SearchIcon } from '../../components/Icons';
-import { Figure, Go, SlabRow, slabGap } from '../../components/Slab';
+import { Figure, Go, RailList, RailRow } from '../../components/Slab';
+import { dialOf, PayDial } from '../../components/Thumbs';
 import { Tappable } from '../../components/Tappable';
 import { Gap, noFocusRing, T } from '../../components/ui';
 import { rulesShort } from '../../logic/detention';
@@ -29,13 +30,31 @@ function SourceLink({ src }: { src: Source }) {
 }
 
 /** One company in the list: the name, the fact to compare, and a way in to the rest. */
+/**
+ * "$20/hr after 1h, guaranteed" as Uber sets a ride: the rate on the right like a price, the
+ * rest as the line under the name. Headlines without a rate ("Not published") are the line.
+ */
+function splitHeadline(h: string): { rate?: string; rest: string } {
+  const m = /^(\$[\d.,–$]+\/hr)[,\s]*(.*)$/.exec(h);
+  if (!m) return { rest: h };
+  const rest = m[2];
+  // "$7.25–$30/hr" as "$7.25–30/hr": one $ is enough, and the range fits beside its line.
+  return { rate: m[1].replace('–$', '–'), rest: rest ? rest[0].toUpperCase() + rest.slice(1) : '' };
+}
+
 function PolicyRow({ p }: { p: Policy }) {
   const none = p.kind === 'none';
+  const { rate, rest } = splitHeadline(p.headline);
   return (
-    <SlabRow accessibilityLabel={`${p.company}, ${p.headline}`} onPress={() => router.push({ pathname: '/company-policy', params: { name: p.company } })}>
-      <T v="bodyStrong">{p.company}</T>
-      <T v="bodySmall" c={none ? color.sub : color.ink}>{p.headline}</T>
-    </SlabRow>
+    <RailRow
+      art={<PayDial kind={dialOf(p)} guaranteed={p.guaranteed} />}
+      title={p.company}
+      figure={rate}
+      line={rest || p.segment}
+      lineTone={none || !rest ? undefined : 'ink'}
+      accessibilityLabel={`${p.company}, ${p.headline}`}
+      onPress={() => router.push({ pathname: '/company-policy', params: { name: p.company } })}
+    />
   );
 }
 
@@ -50,11 +69,11 @@ function Group({ title, list }: { title?: string; list: Policy[] }) {
           <Gap h={10} />
         </>
       ) : null}
-      <View style={slabGap}>
+      <RailList>
         {list.map((p) => (
           <PolicyRow key={p.company} p={p} />
         ))}
-      </View>
+      </RailList>
     </>
   );
 }

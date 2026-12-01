@@ -97,6 +97,28 @@ export const color = {
 export type ColorToken = keyof typeof color;
 
 /**
+ * Thumbnail art (Uber's ride list, 1 Dec): one base object per family (a claim sheet, a truck,
+ * a phone, a pay dial) drawn the same way in every row, so the one cue that changes is what you
+ * read. Light objects on dark surfaces, like Uber's white cars.
+ */
+export const art = {
+  /** Paper, truck and phone bodies: lit top, shaded bottom. */
+  bodyHi: pick('#FFFFFF', '#F2F2EE'),
+  bodyLo: pick('#E1E3E6', '#C9C9C3'),
+  /** Printed lines on paper, and trim. */
+  print: pick('#B9BDC2', '#9C9C96'),
+  /** Windows, screens and tyres. */
+  dark: pick('#2A2D31', '#1B1B1A'),
+  darkHi: pick('#4A4F55', '#3B3B39'),
+  /** Soft shadow under each object. */
+  shadow: pick('rgba(0,0,0,0.14)', 'rgba(0,0,0,0.55)'),
+  /** A cue that's waiting on someone else: neither red nor lime. */
+  wait: pick('#8A8F96', '#8E8E89'),
+  /** The unpaid part of a pay dial, and a dial with nothing published. */
+  dialOff: pick('rgba(28,28,28,0.16)', 'rgba(255,255,255,0.16)'),
+};
+
+/**
  * The same Figma "Docket" variables in Dark mode. Only used on surfaces that
  * mirror the Dynamic Island (the black Live card), so app and island match.
  */

@@ -277,6 +277,7 @@ export function Option({
   selected,
   radio,
   icon,
+  art,
   onPress,
 }: {
   label: string;
@@ -285,13 +286,15 @@ export function Option({
   radio?: boolean;
   /** Figma Onboarding v3 option: a white 40 icon tile on the left, 14 inset. */
   icon?: IconFn;
+  /** Thumbnail art (Thumbs.tsx) in place of the icon tile: the picture tells the options apart. */
+  art?: ReactNode;
   onPress: () => void;
 }) {
   const text = (
     <View style={styles.flex}>
       <T v="bodyStrong">{label}</T>
       {/* Figma E1 icon options: the line under is 14 grey, 1 below the title. */}
-      {sub ? icon ? <T v="bodySmall" c={color.sub} style={{ marginTop: 1 }}>{sub}</T> : <T v="bodyTiny">{sub}</T> : null}
+      {sub ? icon || art ? <T v="bodySmall" c={color.sub} style={{ marginTop: 1 }}>{sub}</T> : <T v="bodyTiny">{sub}</T> : null}
     </View>
   );
   if (radio) {
@@ -319,11 +322,11 @@ export function Option({
       accessibilityRole="button"
       accessibilityLabel={sub ? `${label}. ${sub}` : label}
       onPress={onPress}
-      style={[styles.option, icon && styles.optionIcon, selected && styles.optionOn]}
+      style={[styles.option, icon || art ? styles.optionIcon : null, art ? styles.optionArt : null, selected && styles.optionOn]}
     >
-      {icon ? <IconTile icon={icon} tone="white" size={40} /> : null}
+      {art ?? (icon ? <IconTile icon={icon} tone="white" size={40} /> : null)}
       {text}
-      <ChevronRight c={icon ? color.faint : undefined} />
+      <ChevronRight c={icon || art ? color.faint : undefined} />
     </Tappable>
   );
 }
@@ -510,6 +513,7 @@ export function IconTile({ icon, tone = 'raise', size = 40 }: { icon: IconFn; to
  */
 export function ChoiceTile({
   icon,
+  art,
   label,
   sub,
   plain,
@@ -518,6 +522,8 @@ export function ChoiceTile({
 }: {
   /** Optional: answers that need no picture (Does this match your paperwork?) go without. */
   icon?: IconFn;
+  /** Thumbnail art (Thumbs.tsx) in place of the icon tile. */
+  art?: ReactNode;
   label: string;
   sub?: string;
   /** Regular-weight label: plain answers to a question, where bold would only add noise. */
@@ -535,11 +541,11 @@ export function ChoiceTile({
         if (!selected) tick();
         onPress();
       }}
-      style={[styles.choice, selected && styles.choiceOn]}
+      style={[styles.choice, art ? styles.choiceArt : null, selected && styles.choiceOn]}
       highlight={selected ? 'dim' : 'wash'}
       instant
     >
-      {icon ? <IconTile icon={icon} tone={selected ? 'ink' : 'white'} size={48} /> : null}
+      {art ?? (icon ? <IconTile icon={icon} tone={selected ? 'ink' : 'white'} size={48} /> : null)}
       <View style={styles.flexGap2}>
         <T v={plain ? 'body' : 'bodyStrong'} c={selected ? color.onSignal : color.ink}>
           {label}
@@ -589,6 +595,7 @@ export function IconRow({ icon, label, sub }: { icon: IconFn; label: string; sub
  */
 export function ActionCard({
   icon,
+  art,
   label,
   sub,
   primary,
@@ -596,6 +603,8 @@ export function ActionCard({
   onPress,
 }: {
   icon?: IconFn;
+  /** Thumbnail art (Thumbs.tsx) in place of the icon tile. */
+  art?: ReactNode;
   label: string;
   sub?: string;
   primary?: boolean;
@@ -608,14 +617,19 @@ export function ActionCard({
       accessibilityRole="button"
       accessibilityLabel={sub ? `${label}. ${sub}` : label}
       onPress={onPress}
-      style={[styles.action, primary ? styles.actionPrimary : styles.actionSecondary]}
+      style={[styles.action, art ? styles.actionArt : null, primary ? styles.actionPrimary : styles.actionSecondary]}
     >
       {({ lit }) => {
         // Pressed, the ink card turns lime like every other card, so its content turns ink.
         const dark = primary && !lit;
         return (
           <>
-            <IconTile icon={tile} tone={primary ? (lit ? 'ink' : 'signal') : 'raise'} size={44} />
+            {art ? (
+              // The art is drawn light, for dark surfaces: on the white primary card it sits on a dark plate.
+              primary ? <View style={styles.artPlate}>{art}</View> : art
+            ) : (
+              <IconTile icon={tile} tone={primary ? (lit ? 'ink' : 'signal') : 'raise'} size={44} />
+            )}
             <View style={styles.flexGap2}>
               <T v="labelButton" c={dark ? color.bg : color.ink}>
                 {label}
@@ -654,6 +668,11 @@ const styles = StyleSheet.create({
   },
   // Figma E1 Pick company: 14 around a 40 tile, 20 corners (14 + 40/2 keeps it concentric with the tile's 11).
   optionIcon: { padding: 14, borderRadius: 20, justifyContent: 'flex-start' },
+  // With art the picture sits closer to the edge, as on Uber's rows.
+  choiceArt: { paddingLeft: 10, gap: 12 },
+  optionArt: { paddingLeft: 8, paddingVertical: 8, gap: 10 },
+  actionArt: { paddingLeft: 10, paddingVertical: 10, gap: 12 },
+  artPlate: { borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.canvas },
   choiceOn: { backgroundColor: color.signal, boxShadow: 'none' },
   choiceRing: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: color.track },
   choiceSlot: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },

@@ -3,7 +3,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Image, StyleSheet, View } from 'react-native';
 import { PageHead, Screen } from '../../components/Chrome';
 import { SEAT } from '../../components/sampleCab';
-import { Figure, Go, SlabRow, slabGap } from '../../components/Slab';
+import { Figure, Go, RailList, RailRow } from '../../components/Slab';
+import { ClaimArt } from '../../components/Thumbs';
 import { Button, Card, Gap, press, T } from '../../components/ui';
 import { isOpen, stageWords, type Claim } from '../../logic/claims';
 import { rulesLine, rulesShort } from '../../logic/detention';
@@ -106,7 +107,7 @@ export default function Claims() {
           <Gap h={20} />
           <T v="labelSmall">Open</T>
           <Gap h={8} />
-          <View style={slabGap}>{open.map((c) => <ClaimRow key={c.id} c={c} />)}</View>
+          <RailList>{open.map((c) => <ClaimRow key={c.id} c={c} />)}</RailList>
         </>
       ) : null}
       {paid.length ? (
@@ -114,7 +115,7 @@ export default function Claims() {
           <Gap h={24} />
           <T v="labelSmall">Paid</T>
           <Gap h={8} />
-          <View style={slabGap}>{paid.map((c) => <ClaimRow key={c.id} c={c} />)}</View>
+          <RailList>{paid.map((c) => <ClaimRow key={c.id} c={c} />)}</RailList>
         </>
       ) : null}
       {s.history.length ? (
@@ -127,23 +128,29 @@ export default function Claims() {
   );
 }
 
-/** One claim: name, where it stands, the amount. Red only when it needs the driver. */
+/**
+ * One claim, read like a row of Uber's ride list: the claim sheet with its stage badge (red needs
+ * you, grey is waiting on them, lime is paid), the place with the amount on its right, where it
+ * stands in a few words, and the day. What to do next lives on the claim, not here.
+ */
 function ClaimRow({ c }: { c: Claim }) {
   const w = stageWords(c);
   const no = loadNo(c.load);
   const amount = money(c.stage === 'paid' ? c.owed : c.left);
-  const detail = [w.chip, w.note].filter(Boolean).join(' · ');
+  const flag = w.tone === 'flag';
   return (
-    <SlabRow
-      accessibilityLabel={`${c.load.name}, ${amount}. ${detail}`}
+    <RailRow
+      art={<ClaimArt stage={c.stage} />}
+      title={c.load.name}
+      figure={amount}
+      figureTone={flag ? 'flag' : undefined}
+      // "Paid $20.00" alone, in red, read as good news: say it's short.
+      line={c.stage === 'short' && c.paid > 0 ? `Short · paid ${money(c.paid)}` : w.chip}
+      lineTone={flag ? 'flag' : undefined}
+      meta={no ? `${c.load.day} · Load ${no}` : c.load.day}
+      accessibilityLabel={`${c.load.name}, ${amount}. ${[w.chip, w.note].filter(Boolean).join('. ')}`}
       onPress={() => router.push(`/claim?id=${encodeURIComponent(c.id)}`)}
-      trailing={<T v="numberS" c={w.tone === 'flag' ? color.flag : color.ink}>{amount}</T>}
-    >
-      <T v="bodyStrong" numberOfLines={1}>{c.load.name}</T>
-      <T v="bodySmall" c={w.tone === 'flag' ? color.flag : color.sub} numberOfLines={2}>
-        {detail || (no ? `Load ${no} · ${c.load.day}` : c.load.day)}
-      </T>
-    </SlabRow>
+    />
   );
 }
 

@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { OnboardingBar, Screen } from '../components/Chrome';
-import { EyeSlashIcon, HandTapIcon, IslandIcon, LocationIcon } from '../components/Icons';
+import { EyeSlashIcon, IslandIcon, LocationIcon } from '../components/Icons';
+import { TruckArt } from '../components/Thumbs';
 import { ActionCard, Fake, Gap, IconRow, T } from '../components/ui';
 import { keepLast } from '../logic/format';
 import type { LocationMode } from '../logic/state';
@@ -35,13 +36,13 @@ export default function LocationPermission() {
           <Gap h={2} />
           <ActionCard
             primary
-            icon={(c) => <LocationIcon c={c} size={22} filled />}
+            art={<TruckArt cue="ping" ring={color.canvas} />}
             label="Notice my stops for me"
             sub="Uses “Always” location"
             onPress={() => finish('always')}
           />
           <ActionCard
-            icon={(c) => <HandTapIcon c={c} />}
+            art={<TruckArt cue="tap" ring={color.glass} />}
             label="I’ll tap “I’m here” myself"
             sub="Location stays off"
             onPress={() => finish('manual')}
