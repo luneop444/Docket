@@ -169,7 +169,7 @@ export default function PickCompany() {
                   {LOGOS[c.name] ? (
                     <Image
                       source={LOGOS[c.name].src}
-                      style={{ width: LOGOS[c.name].w, height: LOGOS[c.name].h }}
+                      style={{ width: LOGOS[c.name].w, height: LOGOS[c.name].h, transform: [{ translateX: LOGOS[c.name].nudge ?? 0 }] }}
                       resizeMode="contain"
                       accessibilityIgnoresInvertColors
                     />
@@ -295,9 +295,10 @@ const styles = StyleSheet.create({
     borderRadius: 20, borderCurve: 'continuous',
     ...glass,
   },
-  // The tallest logo is 34; every logo sits in the same 36 band so the names line up.
-  // White behind the logo in dark mode only: most logos vanish on black.
-  logoBox: { height: isDark ? 48 : 36, justifyContent: 'center', alignItems: 'center', backgroundColor: color.logoPlate, borderRadius: 12, paddingHorizontal: isDark ? 10 : 0 },
+  // The tallest logo is 32; every logo sits in the same band, centered, so the names line up.
+  // White behind the logo in dark mode only: most logos vanish on black. 56 leaves 12 above and
+  // below the tallest logo, near the 14 or so either side of the widest.
+  logoBox: { height: isDark ? 56 : 36, justifyContent: 'center', alignItems: 'center', backgroundColor: color.logoPlate, borderRadius: 12, paddingHorizontal: isDark ? 10 : 0 },
   tileName: { textAlign: 'center' },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.line, marginTop: 8, marginRight: 24 },
   // Compact like Contacts; right padding leaves room for the A–Z strip.
