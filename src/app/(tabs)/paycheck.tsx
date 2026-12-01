@@ -6,7 +6,7 @@ import { RollText } from '../../components/RollText';
 import { ClaimArt } from '../../components/Thumbs';
 import { ActionCard, Button, Card, Gap, press, T } from '../../components/ui';
 import { CameraIcon } from '../../components/Icons';
-import { isOpen, stageWords, type Claim } from '../../logic/claims';
+import { isOpen, needsYou, stageWords, type Claim } from '../../logic/claims';
 import { rulesLine, rulesShort } from '../../logic/detention';
 import { dur, money } from '../../logic/format';
 import { tooLong } from '../../logic/history';
@@ -29,8 +29,9 @@ export default function Claims() {
   const open = claims.filter(isOpen);
   const paid = claims.filter((c) => !isOpen(c));
   const owed = open.reduce((t, c) => t + c.left, 0);
-  // Claims dispatch has: what a settlement can pay.
-  const sent = open.filter((c) => c.stage !== 'unsent');
+  // Your move: send it, or follow up on a short pay. The rest is waiting on payroll.
+  const mine = open.filter(needsYou);
+  const waiting = open.filter((c) => !needsYou(c));
   // Stops that ran past a day, held out of claims until the driver fixes when they left.
   // Even one with claim history: its total would be an impossible figure (a 104h stop read as
   // $5,651.25 owed, Edward, 1 Dec). Its steps stay saved and come back once it's fixed.
@@ -77,38 +78,43 @@ export default function Claims() {
           </View>
         </>
       )}
-      {toFix.length ? (
+      {/* Grouped by what you do next, not by open or paid (Edward, 1 Dec): what needs you, what's
+          waiting on payroll, what's paid. Empty groups don't show. */}
+      {mine.length || toFix.length ? (
         <>
           <Gap h={24} />
-          <Card flagged onPress={() => router.push('/history')}>
-            <T v="bodyStrong">
-              {toFix.length === 1 ? `${toFix[0].place} shows a ${dur(toFix[0].leave - toFix[0].arrive)} wait` : `${toFix.length} stops ran over a day`}
-            </T>
-            <Gap h={4} />
-            <T v="bodySmall">
-              {`Did you forget to tap “I left”? ${toFix.length === 1 ? 'It’s' : 'They’re'} not in your claims until you fix when you left.`}
-            </T>
-          </Card>
-        </>
-      ) : null}
-      {open.length ? (
-        <>
-          <Gap h={20} />
-          <T v="labelSmall">Open</T>
+          <T v="labelSmall">Needs you</T>
           <Gap h={8} />
-          <RailList>{open.map((c) => <ClaimRow key={c.id} c={c} />)}</RailList>
+          {mine.length ? <RailList>{mine.map((c) => <ClaimRow key={c.id} c={c} />)}</RailList> : null}
+          {toFix.length ? (
+            <>
+              {mine.length ? <Gap h={12} /> : null}
+              <Card flagged onPress={() => router.push('/history')}>
+                <T v="bodyStrong">
+                  {toFix.length === 1 ? `${toFix[0].place} shows a ${dur(toFix[0].leave - toFix[0].arrive)} wait` : `${toFix.length} stops ran over a day`}
+                </T>
+                <Gap h={4} />
+                <T v="bodySmall">
+                  {`Did you forget to tap “I left”? ${toFix.length === 1 ? 'It’s' : 'They’re'} not in your claims until you fix when you left.`}
+                </T>
+              </Card>
+            </>
+          ) : null}
         </>
       ) : null}
-      {/* A settlement can only pay claims dispatch has, so the check waits until one is sent, and
-          comes after the claims: a claim that isn't sent yet is what needs you first (Edward,
-          1 Dec). It was a photo card above them; the photo, an empty seat, didn't say what it was for. */}
-      {sent.length ? (
+      {waiting.length ? (
         <>
-          <Gap h={16} />
+          <Gap h={24} />
+          <T v="labelSmall">Waiting on pay</T>
+          <Gap h={8} />
+          <RailList>{waiting.map((c) => <ClaimRow key={c.id} c={c} />)}</RailList>
+          {/* The settlement check sits with the claims it checks: one scan of the weekly statement
+              marks each of these paid or short, instead of opening them one by one. */}
+          <Gap h={12} />
           <ActionCard
             icon={(c) => <CameraIcon c={c} />}
-            label="Got your settlement?"
-            sub={`Scan it and Docket checks ${sent.length > 1 ? `your ${sent.length} sent claims` : 'your sent claim'}`}
+            label="Scan your settlement"
+            sub={`On payday, Docket marks ${waiting.length > 1 ? `these ${waiting.length} claims` : 'this claim'} paid or short`}
             onPress={() => router.push('/settlement')}
           />
         </>
