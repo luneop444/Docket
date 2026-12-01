@@ -1,15 +1,17 @@
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { Fragment, useState } from 'react';
-import { Platform, Share, View } from 'react-native';
+import { Platform, Share, StyleSheet, View } from 'react-native';
 import { BackBar, Screen } from '../components/Chrome';
-import { Button, Card, Gap, Pill, press, Row, T, TimeBar } from '../components/ui';
+import { Button, Card, Gap, ListCard, ListRow, Pill, press, Row, Seg, T, TimeBar } from '../components/ui';
 import { csvFileName, historyCsv, historyText, stopRows, type StopRow } from '../logic/export';
 import { clock, dur, money } from '../logic/format';
-import { dayLabel, weekLabel, weekStart } from '../logic/history';
+import { dayLabel, placesFrom, weekLabel, weekStart } from '../logic/history';
 import { useStore } from '../state/AppStore';
 import { color } from '../theme/tokens';
 import { Tappable } from '../components/Tappable';
+
+type PlaceSort = 'most' | 'shortest';
 
 /** Save the CSV: a download in the browser, the share sheet on a phone. */
 async function saveCsv(csv: string, name: string): Promise<boolean> {
@@ -33,6 +35,9 @@ export default function History() {
   const { s, a } = useStore();
   const rows = stopRows(s.history, s.rules);
   const total = rows.reduce((t, r) => t + r.owed, 0);
+  const [placeSort, setPlaceSort] = useState<PlaceSort>('most');
+  const all = placesFrom(s.history, s.rules);
+  const places = placeSort === 'shortest' ? [...all].sort((x, y) => x.wait - y.wait || x.name.localeCompare(y.name)) : all;
 
   // Newest week first, newest stop first inside it.
   const weeks = new Map<number, StopRow[]>();
@@ -85,6 +90,47 @@ export default function History() {
               />
             </Row>
           </Card>
+          {/* Moved here from Companies (Edward, 30 Nov): these are shippers and receivers, not
+              employers, and they're built from the stops on this page. */}
+          {all.length ? (
+            <>
+              <Gap h={24} />
+              <T v="bodyStrong">Places you’ve stopped</T>
+              <Gap h={10} />
+              {all.length > 1 ? (
+                <>
+                  <Seg
+                    options={[
+                      { key: 'most', label: 'Most stops' },
+                      { key: 'shortest', label: 'Shortest wait' },
+                    ]}
+                    value={placeSort}
+                    onChange={setPlaceSort}
+                    label="Sort places"
+                  />
+                  <Gap h={10} />
+                </>
+              ) : null}
+              <ListCard>
+                {places.map((p) => (
+                  <ListRow key={p.name} accessibilityLabel={`${p.name}, ${p.visits} stop${p.visits > 1 ? 's' : ''}, usually ${dur(p.wait)}`}>
+                    <View style={styles.body}>
+                      <T v="bodyStrong">{p.name}</T>
+                      <T v="bodyTiny">
+                        {`${p.visits} stop${p.visits > 1 ? 's' : ''}`}
+                        {p.pastFree ? ` · ${p.pastFree} past free time` : ''}
+                      </T>
+                    </View>
+                    <View style={styles.figure}>
+                      <T v="numberS">{dur(p.wait)}</T>
+                      <T v="bodyTiny" style={styles.right}>{p.visits > 1 ? 'usual wait' : 'wait'}</T>
+                    </View>
+                  </ListRow>
+                ))}
+              </ListCard>
+              <Gap h={8} />
+            </>
+          ) : null}
           {[...weeks.entries()].map(([k, list]) => (
             <Fragment key={k}>
               <Gap h={20} />
@@ -138,3 +184,9 @@ function StopCard({ r, onRemove }: { r: StopRow; onRemove: () => void }) {
     </Card>
   );
 }
+
+const styles = StyleSheet.create({
+  body: { flex: 1, minWidth: 0, gap: 2, alignItems: 'flex-start' },
+  figure: { alignItems: 'flex-end', maxWidth: 110 },
+  right: { textAlign: 'right' },
+});

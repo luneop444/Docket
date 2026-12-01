@@ -125,7 +125,7 @@ export function ListCard({ children, style }: { children: ReactNode; style?: Sty
   );
 }
 
-/** One tappable row of a ListCard. No give: a list row lights up in place, as on iOS. */
+/** One row of a ListCard, tappable when it has `onPress`. No give: a list row lights up in place, as on iOS. */
 export function ListRow({
   accessibilityLabel,
   onPress,
@@ -133,11 +133,18 @@ export function ListRow({
   children,
 }: {
   accessibilityLabel?: string;
-  onPress: () => void;
+  onPress?: () => void;
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
   const { first, last } = useContext(ListPos);
+  if (!onPress) {
+    return (
+      <View accessible accessibilityLabel={accessibilityLabel} style={[styles.listRow, first && styles.listRowFirst, last && styles.listRowLast, style]}>
+        {children}
+      </View>
+    );
+  }
   return (
     <Tappable
       accessibilityRole="button"

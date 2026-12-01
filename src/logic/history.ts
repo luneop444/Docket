@@ -2,6 +2,7 @@
  * Stops the driver has logged with the real clock, grouped into pay weeks for
  * the Paycheck tab. Weeks run Monday to Sunday.
  */
+import { calc, type Rules } from './detention';
 import type { WeekLoad } from './sampleData';
 import type { Stop } from './stop';
 
@@ -58,6 +59,33 @@ export function weekStart(ms: number): number {
 export function weekLabel(start: number): string {
   const d = new Date(start);
   return `Week of ${MONTHS[d.getMonth()]} ${d.getDate()}`;
+}
+
+/** One shipper or receiver the driver has stopped at: visits, typical wait, times past free. */
+export interface Place {
+  name: string;
+  visits: number;
+  /** Median wait, minutes. */
+  wait: number;
+  pastFree: number;
+}
+
+/** The driver's places, most visits first. */
+export function placesFrom(history: LoggedStop[], rules: Rules): Place[] {
+  const by = new Map<string, LoggedStop[]>();
+  for (const h of history) by.set(h.place, [...(by.get(h.place) ?? []), h]);
+  return [...by.entries()]
+    .map(([name, hs]) => {
+      const waits = hs.map((h) => h.leave - h.arrive).sort((a, b) => a - b);
+      return {
+        name,
+        visits: hs.length,
+        // The middle wait; with an even count, halfway between the two middle ones.
+        wait: (waits[Math.floor((waits.length - 1) / 2)] + waits[Math.floor(waits.length / 2)]) / 2,
+        pastFree: hs.filter((h) => calc(h.arrive, h.appt, h.leave, h.brk, rules).owed > 0).length,
+      };
+    })
+    .sort((a, b) => b.visits - a.visits || a.name.localeCompare(b.name));
 }
 
 /** A finished live stop as a history entry, or null if it can't be one. */

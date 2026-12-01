@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import { defaultRules } from '../detention';
-import { dayLabel, payWeeks, toLogged, upsert, weekLabel, weekStart, type LoggedStop } from '../history';
+import { dayLabel, payWeeks, placesFrom, toLogged, upsert, weekLabel, weekStart, type LoggedStop } from '../history';
 import { loadNo } from '../sampleData';
 import { claimText, weekTotals } from '../settlement';
 import { freshStop, startLiveStop } from '../stop';
@@ -70,5 +70,16 @@ describe('payWeeks', () => {
     expect(loadNo(w.loads[0])).toBe('');
     const t = weekTotals(w.loads, defaultRules, { [w.loads[0].id]: { m: 'none' } });
     expect(claimText(t, defaultRules, w.label)).toContain(':\n\nAcme (Thu Nov 12)');
+  });
+});
+
+describe('places', () => {
+  it('sorts by visits and takes the middle wait', () => {
+    const hs = [logged(at(10, 2), 30, 'A'), logged(at(10, 3), 90, 'A'), logged(at(10, 4), 600, 'A'), logged(at(10, 5), 45, 'B')];
+    const [a, b] = placesFrom(hs, defaultRules);
+    expect(a).toMatchObject({ name: 'A', visits: 3, wait: 90 });
+    expect(b).toMatchObject({ name: 'B', visits: 1, wait: 45 });
+    // Two stops: halfway between them, not the longer one.
+    expect(placesFrom([logged(at(10, 2), 60, 'C'), logged(at(10, 3), 120, 'C')], defaultRules)[0].wait).toBe(90);
   });
 });

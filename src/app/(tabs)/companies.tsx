@@ -6,38 +6,11 @@ import { PageHead, Screen } from '../../components/Chrome';
 import { EdgeLight } from '../../components/EdgeLight';
 import { ChevronRight, SearchIcon } from '../../components/Icons';
 import { Tappable } from '../../components/Tappable';
-import { Card, Gap, ListCard, ListRow, noFocusRing, Seg, T } from '../../components/ui';
-import { calc, rulesShort } from '../../logic/detention';
-import { dur } from '../../logic/format';
-import type { LoggedStop } from '../../logic/history';
+import { Card, Gap, ListCard, ListRow, noFocusRing, T } from '../../components/ui';
+import { rulesShort } from '../../logic/detention';
 import { NATIONAL, POLICIES, searchPolicies, splitPolicies, type CompanySort, type Policy, type Source } from '../../logic/policies';
 import { useStore } from '../../state/AppStore';
 import { color, isDark, paidGlow, type } from '../../theme/tokens';
-
-/** Each place the driver has stopped, from their own logged stops: visits, typical wait, times past free. */
-interface Place {
-  name: string;
-  visits: number;
-  /** Median wait, minutes. */
-  wait: number;
-  pastFree: number;
-}
-
-function placesFrom(history: LoggedStop[], rules: Parameters<typeof calc>[4]): Place[] {
-  const by = new Map<string, LoggedStop[]>();
-  for (const h of history) by.set(h.place, [...(by.get(h.place) ?? []), h]);
-  return [...by.entries()]
-    .map(([name, hs]) => {
-      const waits = hs.map((h) => h.leave - h.arrive).sort((a, b) => a - b);
-      return {
-        name,
-        visits: hs.length,
-        wait: waits[Math.floor(waits.length / 2)],
-        pastFree: hs.filter((h) => calc(h.arrive, h.appt, h.leave, h.brk, rules).owed > 0).length,
-      };
-    })
-    .sort((a, b) => b.visits - a.visits || a.name.localeCompare(b.name));
-}
 
 /** A source as a small link: the label and when it's from, opening the page. */
 function SourceLink({ src }: { src: Source }) {
@@ -132,23 +105,18 @@ function Chips({ value, onChange }: { value: CompanySort; onChange: (k: CompanyS
   );
 }
 
-type PlaceSort = 'most' | 'shortest';
-
 /**
  * Companies: only what's real (Dan, 24 Nov: no sample data). The driver's own company and the
  * rules they entered; then every other company's published waiting policy, each with its source
- * (researched 24 Nov, see logic/policies.ts), recommended first; then the places they've stopped,
- * from their own timed stops. No "other drivers' reports": Docket doesn't depend on drivers
- * sharing (Edward, 30 Nov).
+ * (researched 24 Nov, see logic/policies.ts), recommended first, and how that compares nationally.
+ * The places they've stopped moved to Your stops. No "other drivers' reports": Docket doesn't
+ * depend on drivers sharing (Edward, 30 Nov).
  */
 export default function Companies() {
   const { s } = useStore();
   const [sort, setSort] = useState<CompanySort>('rate');
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
-  const [placeSort, setPlaceSort] = useState<PlaceSort>('most');
-  const all = placesFrom(s.history, s.rules);
-  const places = placeSort === 'shortest' ? [...all].sort((a, b) => a.wait - b.wait || a.name.localeCompare(b.name)) : all;
   const logo = s.company ? LOGOS[s.company] : undefined;
   const found = searchPolicies(
     POLICIES.filter((p) => p.company !== s.company),
@@ -224,54 +192,6 @@ export default function Companies() {
       <T v="bodyTiny">{`Across the country: ${NATIONAL.line}`}</T>
       <SourceLink src={NATIONAL.source} />
 
-      <Gap h={32} />
-      <T v="bodyStrong">Places you’ve stopped</T>
-      <Gap h={10} />
-      {all.length > 1 ? (
-        <>
-          <Seg
-            options={[
-              { key: 'most', label: 'Most stops' },
-              { key: 'shortest', label: 'Shortest wait' },
-            ]}
-            value={placeSort}
-            onChange={setPlaceSort}
-            label="Sort places"
-          />
-          <Gap h={10} />
-        </>
-      ) : null}
-      {places.length ? (
-        <ListCard>
-          {places.map((p) => (
-            <ListRow
-              key={p.name}
-              accessibilityLabel={`${p.name}, ${p.visits} stop${p.visits > 1 ? 's' : ''}, usually ${dur(p.wait)}`}
-              onPress={() => router.push('/history')}
-            >
-              <View style={styles.body}>
-                <T v="bodyStrong">{p.name}</T>
-                <T v="bodyTiny">
-                  {`${p.visits} stop${p.visits > 1 ? 's' : ''}`}
-                  {p.pastFree ? ` · ${p.pastFree} past free time` : ''}
-                </T>
-              </View>
-              <View style={styles.figure}>
-                <T v="numberS">{dur(p.wait)}</T>
-                <T v="bodyTiny" style={styles.right}>{p.visits > 1 ? 'usual wait' : 'wait'}</T>
-              </View>
-              <ChevronRight size={16} c={color.faint} />
-            </ListRow>
-          ))}
-        </ListCard>
-      ) : (
-        <Card>
-          <T v="bodySmall">
-            Nothing yet. Each shipper and receiver you time a stop at shows up here, with how long you usually wait.
-          </T>
-        </Card>
-      )}
-
     </Screen>
   );
 }
@@ -308,7 +228,5 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: color.ink, boxShadow: 'none' },
   chipText: { fontSize: 15, lineHeight: 20 },
   body: { flex: 1, minWidth: 0, gap: 2, alignItems: 'flex-start' },
-  figure: { alignItems: 'flex-end', maxWidth: 110 },
-  right: { textAlign: 'right' },
   link: { color: color.sub, textDecorationLine: 'underline' },
 });
