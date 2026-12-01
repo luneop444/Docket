@@ -1,5 +1,5 @@
-import { LinearGradient } from 'expo-linear-gradient';
-import { Platform, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { PixelRatio, Platform, StyleSheet, View } from 'react-native';
 import { flagGlow, paidGlow, radius } from '../theme/tokens';
 
 const web = Platform.OS === 'web';
@@ -9,9 +9,9 @@ const web = Platform.OS === 'web';
  * Total Exposure reference: inner glows on a layer the card's shape, masked from clear at `at` to
  * full at `to`. Dark mode only (paidGlow is null in light). `small`: a tighter glow for a short card.
  * `tone`: lime (paid time, your company) or flag red (a card that needs you).
- * Web draws it exactly. The phone has no CSS mask, so it draws the light as a soft gradient band
- * along the bottom edge, clipped to the card's corners. (It
- * was a flat block of lime with a square top, which read as a glitch on the iPhone, 1 Dec.)
+ * Web draws it with a CSS mask. The phone has none, so PhoneLight draws the same shadow in faded
+ * slices. (The phone first drew a flat block of lime with a square top, which read as a glitch,
+ * then a gradient band along the bottom edge only, 1 Dec.)
  * Put it first inside the card, so the content sits on top.
  */
 export function EdgeLight({ at, to, small, tone = 'lime' }: { at: number; to?: number; small?: boolean; tone?: 'lime' | 'flag' }) {
@@ -32,13 +32,42 @@ export function EdgeLight({ at, to, small, tone = 'lime' }: { at: number; to?: n
       />
     );
   }
+  return <PhoneLight at={a / 100} to={b / 100} shadow={small ? g.edgeSmall : g.edge} />;
+}
+
+/** Slices the fade is drawn in on the phone: each is ~4% more light than the one above, below what the eye sees as a step. */
+const STEPS = 24;
+
+/**
+ * The phone's version of the same light. React Native draws inset box shadows on iOS, so the glow
+ * is the web's exact shadow. It has no CSS mask, so the fade from `at` to `to` is built from
+ * horizontal slices of that glow, each clipped to its strip and a step more opaque than the one
+ * above; below `to` it's at full strength. No colour is painted over the card, so it works on any
+ * card surface.
+ */
+function PhoneLight({ at, to, shadow }: { at: number; to: number; shadow: string }) {
+  const [h, setH] = useState(0);
+  const slices: { top: number; height: number; opacity: number }[] = [];
+  if (h) {
+    // Edges snapped to whole device pixels and shared by neighbouring strips: a strip that ends
+    // between pixels is anti-aliased, and that half-lit row shows as a line across the light.
+    const edge = (i: number) => PixelRatio.roundToNearestPixel((at + ((to - at) * i) / STEPS) * h);
+    for (let i = 0; i < STEPS; i++) slices.push({ top: edge(i), height: edge(i + 1) - edge(i), opacity: (i + 0.5) / STEPS });
+    slices.push({ top: edge(STEPS), height: h - edge(STEPS), opacity: 1 });
+  }
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.light, styles.clip]}>
-      {/* A band along the bottom edge, as deep as the web glow reaches (60, or 40 when small),
-          so the lime stays at the edge and never sits behind the card's text. */}
-      <LinearGradient colors={[g.clear, g.soft, g.full]} locations={[0, 0.55, 1]} style={[styles.band, { height: small ? 40 : 60 }]} />
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.light, styles.clip]} onLayout={(e) => setH(e.nativeEvent.layout.height)}>
+      {slices.map((s, i) => (
+        <View key={i} style={[styles.slice, { top: s.top, height: s.height, opacity: s.opacity }]}>
+          <View style={[styles.light, { position: 'absolute', left: 0, right: 0, top: -s.top, height: h, boxShadow: shadow } as object]} />
+        </View>
+      ))}
     </View>
   );
 }
 
-const styles = StyleSheet.create({ light: { borderRadius: radius.card }, clip: { overflow: 'hidden' }, band: { position: 'absolute', left: 0, right: 0, bottom: 0 } });
+const styles = StyleSheet.create({
+  light: { borderRadius: radius.card },
+  clip: { overflow: 'hidden' },
+  slice: { position: 'absolute', left: 0, right: 0, overflow: 'hidden' },
+});
