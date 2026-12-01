@@ -134,36 +134,6 @@ export const colorDark = {
   signalInk: '#D4F54C',
 } as const;
 
-/**
- * Lime edge light, dark mode only (Figma "v10 · cards restyled", V1; the Total Exposure
- * reference): a near-black card with a fine top highlight and lime light along its lower edges.
- * On the timeline card at the dock (from "Free time ends" down: the pay part of the stop) and
- * on "Your company" (the card every company below is compared with). Light mode keeps the glass
- * card: lime light round a white card washes out.
- */
-export const paidGlow = isDark
-  ? {
-      card: { backgroundColor: '#1C1C1C', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.14), inset 0 0 0 1px rgba(255,255,255,0.08)' },
-      edge: 'inset 0 0 60px rgba(212,245,76,1), inset 0 0 4px rgba(212,245,76,0.9)',
-      edgeSmall: 'inset 0 0 40px rgba(212,245,76,1), inset 0 0 4px rgba(212,245,76,0.9)',
-      fill: 'rgba(212,245,76,0.22)',
-    }
-  : null;
-
-/**
- * The same edge light in the flag red (#FF6B5E), for every flagged card in dark mode: claims that
- * need you, a short settlement, a stop that needs a fix (Edward, 1 Dec). It replaces the red ring
- * there, as the lime light has no ring. Light mode keeps the ring: red light round a white card
- * washes out like the lime does.
- */
-export const flagGlow = isDark
-  ? {
-      card: paidGlow!.card,
-      edge: 'inset 0 0 60px rgba(255,107,94,1), inset 0 0 4px rgba(255,107,94,0.9)',
-      edgeSmall: 'inset 0 0 40px rgba(255,107,94,1), inset 0 0 4px rgba(255,107,94,0.9)',
-      fill: 'rgba(255,107,94,0.22)',
-    }
-  : null;
 
 /**
  * Prototype-only colors. Not Figma variables: they come from the v1 Netlify
@@ -231,6 +201,37 @@ export const glass = {
   backgroundColor: color.glass,
   boxShadow: `${glassEdge}, ${glassLift}, ${glassRim}`,
 } as const;
+/**
+ * Lime edge light, dark mode only (Figma "v10 · cards restyled", V1; the Total Exposure
+ * reference): a near-black card with a fine top highlight and lime light along its lower edges.
+ * On the timeline card at the dock (from "Free time ends" down: the pay part of the stop) and
+ * on "Your company" (the card every company below is compared with). Light mode keeps the glass
+ * card: lime light round a white card washes out.
+ */
+export const paidGlow = isDark
+  ? {
+      // The card itself is plain glass, like every other card (Edward, 1 Dec): the light is the only difference.
+      card: glass,
+      edge: 'inset 0 0 60px rgba(212,245,76,1), inset 0 0 4px rgba(212,245,76,0.9)',
+      edgeSmall: 'inset 0 0 40px rgba(212,245,76,1), inset 0 0 4px rgba(212,245,76,0.9)',
+      fill: 'rgba(212,245,76,0.22)',
+    }
+  : null;
+
+/**
+ * The same edge light in the flag red (#FF6B5E), for every flagged card in dark mode: claims that
+ * need you, a short settlement, a stop that needs a fix (Edward, 1 Dec). It replaces the red ring
+ * there, as the lime light has no ring. Light mode keeps the ring: red light round a white card
+ * washes out like the lime does.
+ */
+export const flagGlow = isDark
+  ? {
+      card: paidGlow!.card,
+      edge: 'inset 0 0 60px rgba(255,107,94,1), inset 0 0 4px rgba(255,107,94,0.9)',
+      edgeSmall: 'inset 0 0 40px rgba(255,107,94,1), inset 0 0 4px rgba(255,107,94,0.9)',
+      fill: 'rgba(255,107,94,0.22)',
+    }
+  : null;
 /**
  * Dense glass: the same glass (edge, lift, rims, the bar's 1px frost) with only the tint raised,
  * for glass over a photo or anything dark and busy. Not frosted: frost isn't in the system. 62% white over the blurred cab photo gives red text about
