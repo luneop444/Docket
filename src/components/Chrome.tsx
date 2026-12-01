@@ -44,7 +44,9 @@ export function useIslandStage() {
 export function useInsets() {
   const framed = useFramed();
   const insets = useSafeAreaInsets();
-  if (framed) return { top: 48, footerBottom: 34, tabBottom: 22 };
+  // The frame is a 393 × 852 iPhone 15/16 with the Dynamic Island: content starts 59 down there,
+  // under the island. 48 was the notch iPhones' inset and put every title 11pt high (1 Dec).
+  if (framed) return { top: 59, footerBottom: 34, tabBottom: 22 };
   return {
     top: Math.max(12, insets.top),
     footerBottom: Math.max(20, insets.bottom),

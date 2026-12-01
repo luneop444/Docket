@@ -109,7 +109,10 @@ describe('a stop that ran past a day', () => {
   it('is not a claim until its leave time is fixed', () => {
     expect(claimsOf([...HISTORY, stuck], rules, {}).map((c) => c.id)).toEqual(['a', 'b', 'c']);
   });
-  it('stays a claim if one was already sent for it', () => {
-    expect(claimsOf([stuck], rules, { z: [{ k: 'sent', at }] }).map((c) => c.id)).toEqual(['z']);
+  it('stays out even with claim steps saved, and comes back with them once fixed', () => {
+    const logs = { z: [{ k: 'sent' as const, at }] };
+    expect(claimsOf([stuck], rules, logs)).toEqual([]);
+    const fixed = { ...stuck, leave: stuck.arrive + 300 };
+    expect(claimsOf([fixed], rules, logs).map((c) => [c.id, c.stage])).toEqual([['z', 'waiting']]);
   });
 });

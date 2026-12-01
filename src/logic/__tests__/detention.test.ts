@@ -85,6 +85,9 @@ describe('formatting', () => {
   it('formats money', () => {
     expect(money(10.5)).toBe('$10.50');
     expect(money(208.5)).toBe('$208.50');
+    // Thousands get a comma.
+    expect(money(5651.25)).toBe('$5,651.25');
+    expect(money(1234567)).toBe('$1,234,567.00');
   });
   it('describes the rules (no "2hh" typo from v1)', () => {
     expect(rulesLine(northbound)).toBe('2h 00m free from appointment time, then $30.00 an hour');
