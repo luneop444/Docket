@@ -4,6 +4,7 @@ import { useReduceMotion } from './stepMotion';
 import { CheckIcon, ClockIcon, DollarIcon, HourglassIcon, PinIcon } from './Icons';
 import { color, fontFamily, glass, paidGlow, type } from '../theme/tokens';
 import { Tappable } from './Tappable';
+import { EdgeLight } from './EdgeLight';
 
 export type EventState = 'done' | 'current' | 'upcoming';
 /** The rail below the event: behind you, still ahead, or nothing (last event). */
@@ -106,11 +107,12 @@ export function TimelineEventRow({ title, detail, time, state, segment, icon, ac
  * Figma "Timeline": the grey card the events sit in. 20 on three sides; each event carries
  * its own 20 below. `footer`: a quiet action about these times (Fix a time), under the last
  * event, lined up with the event text so it reads as belonging to the rows above it.
- * `paid`: detention is running. In dark mode the card lights up in lime along its edges from
- * "Free time ends" (where paid time starts) down; see paidGlow in tokens.
+ * `glow`: in dark mode the card lights up in lime along its edges from "Free time ends" down,
+ * the pay part of the stop: where it's coming in free time, where it's running in detention.
+ * See paidGlow in tokens.
  */
-export function Timeline({ events, footer, paid }: { events: TimelineEvent[]; footer?: ReactNode; paid?: boolean }) {
-  const glow = paid && paidGlow ? paidGlow : null;
+export function Timeline({ events, footer, glow: lit }: { events: TimelineEvent[]; footer?: ReactNode; glow?: boolean }) {
+  const glow = lit && paidGlow ? paidGlow : null;
   const start = events.findIndex((e) => e.icon === 'hourglass');
   // Where the light starts: the top of "Free time ends", measured, as a share of the card.
   const [from, setFrom] = useState<number | null>(null);
@@ -118,7 +120,7 @@ export function Timeline({ events, footer, paid }: { events: TimelineEvent[]; fo
   const at = height && from !== null ? Math.min(0.95, from / height) : null;
   return (
     <View style={[styles.card, glow?.card]} onLayout={glow ? (e) => setHeight(e.nativeEvent.layout.height) : undefined}>
-      {glow && at !== null ? <PaidLight at={at} /> : null}
+      {glow && at !== null ? <EdgeLight at={at} /> : null}
       {events.map((e, i) => (
         <View key={e.title} onLayout={glow && i === start ? (ev) => setFrom(ev.nativeEvent.layout.y) : undefined}>
           <TimelineEventRow {...e} />
@@ -126,30 +128,6 @@ export function Timeline({ events, footer, paid }: { events: TimelineEvent[]; fo
       ))}
       {footer ? <View style={styles.footer}>{footer}</View> : null}
     </View>
-  );
-}
-
-/**
- * The lime light round the card's edges, faded out above `at` (a share of the card's height):
- * inner glows on a layer the card's shape, masked from clear at `at` to full a little lower.
- * Web draws it exactly; native, which has no CSS mask, gets the plain lime wash from `at` down.
- */
-function PaidLight({ at }: { at: number }) {
-  if (!paidGlow) return null;
-  const a = Math.round(at * 100);
-  const b = Math.round((at + (1 - at) * 0.55) * 100);
-  const fade = `linear-gradient(to bottom, transparent ${a}%, black ${b}%)`;
-  return (
-    <View
-      pointerEvents="none"
-      style={[
-        StyleSheet.absoluteFill,
-        styles.light,
-        web
-          ? ({ boxShadow: paidGlow.edge, maskImage: fade, WebkitMaskImage: fade } as object)
-          : { top: `${a}%`, backgroundColor: paidGlow.fill, borderTopLeftRadius: 0, borderTopRightRadius: 0 },
-      ]}
-    />
   );
 }
 
@@ -162,7 +140,6 @@ const styles = StyleSheet.create({
     paddingRight: 20,
     paddingLeft: 20,
   },
-  light: { borderRadius: 24 },
   ev: { flexDirection: 'row', gap: 12 },
   // Under the event text (rail 30 + gap 12), 20 from the card's bottom like every event.
   footer: { paddingLeft: 42, paddingBottom: 20, alignItems: 'flex-start' },

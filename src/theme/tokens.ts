@@ -96,15 +96,17 @@ export const colorDark = {
 } as const;
 
 /**
- * The timeline card while detention is running, dark mode only (Figma "v10 · cards restyled",
- * V1): a near-black card with a fine top highlight, and lime light along its edges from the
- * paid part of the stop down, as in the Total Exposure reference. Light mode keeps the glass
+ * Lime edge light, dark mode only (Figma "v10 · cards restyled", V1; the Total Exposure
+ * reference): a near-black card with a fine top highlight and lime light along its lower edges.
+ * On the timeline card at the dock (from "Free time ends" down: the pay part of the stop) and
+ * on "Your company" (the card every company below is compared with). Light mode keeps the glass
  * card: lime light round a white card washes out.
  */
 export const paidGlow = isDark
   ? {
       card: { backgroundColor: '#111112', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.14), inset 0 0 0 1px rgba(255,255,255,0.08)' },
       edge: 'inset 0 0 60px rgba(212,245,76,1), inset 0 0 4px rgba(212,245,76,0.9)',
+      edgeSmall: 'inset 0 0 40px rgba(212,245,76,1), inset 0 0 4px rgba(212,245,76,0.9)',
       fill: 'rgba(212,245,76,0.22)',
     }
   : null;

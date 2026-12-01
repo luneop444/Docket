@@ -226,7 +226,7 @@ function AtTheDock() {
       <Gap h={24} />
       {/* The times can be fixed (arrival, leaving, break), or a wrong stop cancelled from the same
           sheet: the way in sits with them, worded as the way out when Docket got it wrong. */}
-      <Timeline events={events} paid={inDetention} footer={<Link label={FIX_LABEL} onPress={a.openFix} />} />
+      <Timeline events={events} glow footer={<Link label={FIX_LABEL} onPress={a.openFix} />} />
       <Gap h={16} />
       {st.live ? (
         <>
