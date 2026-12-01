@@ -101,22 +101,23 @@ export function RailRow({
     <Tappable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} give={1} style={styles.railRow}>
       <View style={styles.thumb}>{pic}</View>
       <View style={styles.body}>
-        <Text numberOfLines={1} style={[type.bodyStrong, { color: color.ink }]}>{title}</Text>
-        {/* The figure sits on the status line, not the title's: facility names run long
-            ("Target RDC Chambersburg") and a name cut short is worse than a price moved down. */}
-        <View style={styles.titleLine}>
-          <Text
-            numberOfLines={1}
-            style={[type.bodySmall, styles.title, { color: lineTone === 'flag' ? color.flag : lineTone === 'ink' ? color.ink : color.sub }]}
-          >
-            {line ?? ''}
-          </Text>
-          {figure ? (
-            <Text numberOfLines={1} style={[type.numberS, styles.money, { color: figureTone === 'flag' ? color.flag : color.ink }]}>{figure}</Text>
-          ) : null}
-        </View>
-        {meta ? <Text numberOfLines={1} style={[type.bodyTiny, { color: color.sub }]}>{meta}</Text> : null}
+        {/* Names and dates can take a second line; cut short, "J.B. Hunt …" or "Load 482…" loses
+            the very thing you'd look for. */}
+        <Text numberOfLines={2} style={[type.bodyStrong, { color: color.ink }]}>{title}</Text>
+        <Text
+          numberOfLines={1}
+          style={[type.bodySmall, { color: lineTone === 'flag' ? color.flag : lineTone === 'ink' ? color.ink : color.sub }]}
+        >
+          {line ?? ''}
+        </Text>
+        {meta ? <Text numberOfLines={2} style={[type.bodyTiny, { color: color.sub }]}>{meta}</Text> : null}
       </View>
+      {/* The figure is its own right-hand column, centred on the row (Luna, 1 Dec): on the status
+          line it crowded the words next to it ("By customer $7.25–30/hr"). The text column gives
+          way with "…" instead; the figure never wraps or shrinks. */}
+      {figure ? (
+        <Text numberOfLines={1} style={[type.bodyStrong, styles.money, { color: figureTone === 'flag' ? color.flag : color.ink }]}>{figure}</Text>
+      ) : null}
       <Go size={30} />
     </Tappable>
   );
@@ -156,7 +157,5 @@ const styles = StyleSheet.create({
   rail: { borderRadius: 24, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab, paddingVertical: 6 },
   railRow: { flexDirection: 'row', alignItems: 'center', minHeight: 84, paddingRight: 14, paddingVertical: 8, gap: 10 },
   thumb: { width: RAIL, alignItems: 'center', justifyContent: 'center' },
-  titleLine: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
-  title: { flex: 1, minWidth: 0 },
-  money: { fontVariant: ['tabular-nums'] },
+  money: { fontVariant: ['tabular-nums'], fontSize: 17, flexShrink: 0, textAlign: 'right' },
 });
