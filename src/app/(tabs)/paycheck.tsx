@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
-import { Chip } from '../../components/Chip';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Image, StyleSheet, View } from 'react-native';
 import { PageHead, Screen } from '../../components/Chrome';
-import { ChevronRight } from '../../components/Icons';
-import { Button, Card, Gap, ListCard, ListRow, press, Row, T } from '../../components/ui';
+import { CAB } from '../../components/sampleCab';
+import { Figure, Go, SlabRow, slabGap } from '../../components/Slab';
+import { Button, Card, Gap, press, T } from '../../components/ui';
 import { isOpen, stageWords, type Claim } from '../../logic/claims';
 import { rulesLine, rulesShort } from '../../logic/detention';
 import { dur, money } from '../../logic/format';
@@ -49,44 +50,39 @@ export default function Claims() {
         </Card>
       ) : (
         <>
-          {/* Same rules as Home: one figure centered on the page, small grey lines under it,
-              then the one action that covers every open claim. */}
-          <View style={styles.centre}>
-            <Gap h={20} />
-            <T v="bodySmall" c={color.sub}>
-              Still owed to you
-            </T>
-            <Gap h={6} />
-            <Text
-              accessibilityRole="text"
-              style={[type.displayTimer, styles.figure, { fontSize: fit(money(owed)), lineHeight: Math.round(fit(money(owed)) * 0.92) }]}
-              numberOfLines={1}
-            >
-              {money(owed)}
-            </Text>
-            <Gap h={12} />
-            <T v="bodySmall" c={color.sub} style={styles.centreText}>
-              {open.length ? `${open.length} claim${open.length > 1 ? 's' : ''}${oldest > 1 ? ` · oldest ${oldest} days` : ''}` : 'Every claim is paid.'}
-            </T>
-            <Gap h={2} />
-            <View style={styles.rulesLine}>
-              <T v="bodySmall" c={color.sub}>{`${rulesShort(s.rules)} ·`}</T>
-              <Tappable highlight="fade" accessibilityRole="button" accessibilityLabel="Change rules" onPress={() => router.push('/rules')} hitSlop={10} give={1} style={press.hit}>
-                <T v="bodySmall" c={color.ink} style={styles.link}>
-                  Change
-                </T>
-              </Tappable>
-            </View>
-            <Gap h={28} />
+          {/* Figma v8: the figure leads, left-aligned, cents dimmer; one quiet line under it. */}
+          <Figure text={money(owed)} split={money(owed).length - 3} style={[type.displayTimer, styles.figure]} />
+          <T v="bodySmall" c={color.sub}>
+            {open.length
+              ? `Still owed to you · ${open.length} open claim${open.length > 1 ? 's' : ''}${oldest > 1 ? ` · oldest ${oldest} days` : ''}`
+              : 'Every claim is paid.'}
+          </T>
+          <View style={styles.rulesLine}>
+            <T v="bodyTiny">{rulesShort(s.rules)}</T>
+            <Tappable highlight="fade" accessibilityRole="button" accessibilityLabel="Change rules" onPress={() => router.push('/rules')} hitSlop={10} give={1} style={press.hit}>
+              <T v="bodyTiny" c={color.ink} style={styles.link}>Change</T>
+            </Tappable>
           </View>
           {open.length ? (
             <>
-              {/* One check covers the whole paycheck, so it sits with the total, and says so. */}
-              <Button label="Check your settlement" variant="white" onPress={() => router.push('/settlement')} />
-              <Gap h={8} />
-              <T v="bodySmall" c={color.sub} style={styles.centreText}>
-                {`Checks all ${open.length} claim${open.length > 1 ? 's' : ''} against your paycheck at once`}
-              </T>
+              <Gap h={20} />
+              {/* One check covers the whole paycheck: a photo card, the whole card is the tap. */}
+              <Tappable
+                accessibilityRole="button"
+                accessibilityLabel={`Check your settlement. Scan it and Docket checks all ${open.length} claim${open.length > 1 ? 's' : ''}.`}
+                onPress={() => router.push('/settlement')}
+                style={styles.photoCard}
+              >
+                <Image source={CAB} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors />
+                <LinearGradient colors={[color.photoClear, color.photoFade]} locations={[0.3, 1]} style={StyleSheet.absoluteFill} />
+                <View style={styles.photoText}>
+                  <View style={styles.flex}>
+                    <T v="h2" c={color.ink} style={styles.photoTitle}>Got your settlement?</T>
+                    <T v="bodySmall" c={color.ink}>{`Scan it and Docket checks ${open.length > 1 ? `all ${open.length} claims` : 'the claim'}`}</T>
+                  </View>
+                  <Go size={56} tone="white" />
+                </View>
+              </Tappable>
             </>
           ) : null}
         </>
@@ -107,10 +103,10 @@ export default function Claims() {
       ) : null}
       {open.length ? (
         <>
-          <Gap h={36} />
+          <Gap h={20} />
           <T v="labelSmall">Open</T>
           <Gap h={8} />
-          <ListCard>{open.map((c) => <ClaimRow key={c.id} c={c} />)}</ListCard>
+          <View style={slabGap}>{open.map((c) => <ClaimRow key={c.id} c={c} />)}</View>
         </>
       ) : null}
       {paid.length ? (
@@ -118,7 +114,7 @@ export default function Claims() {
           <Gap h={24} />
           <T v="labelSmall">Paid</T>
           <Gap h={8} />
-          <ListCard>{paid.map((c) => <ClaimRow key={c.id} c={c} />)}</ListCard>
+          <View style={slabGap}>{paid.map((c) => <ClaimRow key={c.id} c={c} />)}</View>
         </>
       ) : null}
       {s.history.length ? (
@@ -131,49 +127,35 @@ export default function Claims() {
   );
 }
 
-/** One claim in the list. Red is only on its chip, so the claims that need you stand out. */
+/** One claim: name, where it stands, the amount. Red only when it needs the driver. */
 function ClaimRow({ c }: { c: Claim }) {
   const w = stageWords(c);
   const no = loadNo(c.load);
+  const amount = money(c.stage === 'paid' ? c.owed : c.left);
+  const detail = [w.chip, w.note].filter(Boolean).join(' · ');
   return (
-    <ListRow onPress={() => router.push(`/claim?id=${encodeURIComponent(c.id)}`)}>
-      <View style={styles.flex}>
-        <Row base>
-          <T v="bodyStrong" style={styles.flex}>
-            {c.load.name}
-          </T>
-          <T v="numberS">{money(c.stage === 'paid' ? c.owed : c.left)}</T>
-        </Row>
-        <T v="bodyTiny">
-          {no ? `Load ${no} · ` : ''}
-          {c.load.day}
-        </T>
-        <Gap h={10} />
-        <Row style={styles.status}>
-          <Chip text={w.chip} tone={w.tone} />
-          <T v="bodyTiny" style={styles.flex} numberOfLines={1}>
-            {w.note}
-          </T>
-          <ChevronRight />
-        </Row>
-      </View>
-    </ListRow>
+    <SlabRow
+      accessibilityLabel={`${c.load.name}, ${amount}. ${detail}`}
+      onPress={() => router.push(`/claim?id=${encodeURIComponent(c.id)}`)}
+      trailing={<T v="numberS" c={w.tone === 'flag' ? color.flag : color.ink}>{amount}</T>}
+    >
+      <T v="bodyStrong" numberOfLines={1}>{c.load.name}</T>
+      <T v="bodySmall" c={w.tone === 'flag' ? color.flag : color.sub} numberOfLines={2}>
+        {detail || (no ? `Load ${no} · ${c.load.day}` : c.load.day)}
+      </T>
+    </SlabRow>
   );
 }
 
-/** The figure's size: Home's 84 up to seven characters ($132.50), smaller past that so a total like $1,132.50 still fits one line. */
-function fit(text: string) {
-  return Math.min(DISPLAY, Math.floor((DISPLAY * 7) / text.length));
-}
-const DISPLAY = 84;
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   centre: { alignItems: 'center' },
-  centreText: { textAlign: 'center' },
-  figure: { color: color.ink, fontVariant: ['tabular-nums'] },
-  rulesLine: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
+  figure: { color: color.ink, fontVariant: ['tabular-nums'], fontSize: 72, lineHeight: 80 },
+  rulesLine: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 },
+  photoCard: { height: 200, borderRadius: 36, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab },
+  photoText: { position: 'absolute', left: 22, right: 16, bottom: 18, flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
+  photoTitle: { fontSize: 22, lineHeight: 28 },
   rules: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   link: { textDecorationLine: 'underline' },
-  status: { alignItems: 'center', gap: 10 },
 });

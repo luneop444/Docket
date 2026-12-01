@@ -75,6 +75,21 @@ export const color = {
   tabOn: pick('#1C1C1C', '#D4F54C'),
   /** Behind a carrier logo: none in light; white in dark, where most logos (FedEx purple) vanish on black. */
   logoPlate: pick('transparent', '#FFFFFF'),
+  /**
+   * Figma "v8 · Docket dark" (Luna, 30 Nov). slab: the graphite pill behind a row you can open;
+   * slab2: the round go button on it. Text on slab: ink 17:1, sub 6.6:1.
+   */
+  slab: pick('#FFFFFF', '#1C1C1F'),
+  slab2: pick('#E7E8EA', '#2A2A2E'),
+  /** The one light tile a screen leads with (your company), and its text: 16.8:1 and 6:1. */
+  tile: pick('#1C1C1C', '#F2F2EF'),
+  onTile: pick('#FFFFFF', '#111111'),
+  onTileSub: pick('rgba(255,255,255,0.72)', '#5B5B5F'),
+  /** The dimmer unit in a big figure ($139.00, $30/hr). Large text only: 3.9:1 on the canvas. */
+  unit: pick('rgba(28,28,28,0.55)', '#77777C'),
+  /** Dark fade over a photo so white text on it stays above 4.5:1. */
+  photoFade: 'rgba(0,0,0,0.85)',
+  photoClear: 'rgba(0,0,0,0)',
 };
 
 export type ColorToken = keyof typeof color;

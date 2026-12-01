@@ -3,14 +3,14 @@ import { useState } from 'react';
 import { Image, Linking, StyleSheet, TextInput, View } from 'react-native';
 import { LOGOS } from '../../components/carrierLogos';
 import { PageHead, Screen } from '../../components/Chrome';
-import { EdgeLight } from '../../components/EdgeLight';
-import { ChevronRight, SearchIcon } from '../../components/Icons';
+import { SearchIcon } from '../../components/Icons';
+import { Figure, Go, SlabRow, slabGap } from '../../components/Slab';
 import { Tappable } from '../../components/Tappable';
-import { Card, Gap, ListCard, ListRow, noFocusRing, T } from '../../components/ui';
+import { Gap, noFocusRing, T } from '../../components/ui';
 import { rulesShort } from '../../logic/detention';
 import { NATIONAL, POLICIES, searchPolicies, splitPolicies, type CompanySort, type Policy, type Source } from '../../logic/policies';
 import { useStore } from '../../state/AppStore';
-import { color, isDark, paidGlow, type } from '../../theme/tokens';
+import { color, type } from '../../theme/tokens';
 
 /** A source as a small link: the label and when it's from, opening the page. */
 function SourceLink({ src }: { src: Source }) {
@@ -31,13 +31,10 @@ function SourceLink({ src }: { src: Source }) {
 function PolicyRow({ p }: { p: Policy }) {
   const none = p.kind === 'none';
   return (
-    <ListRow accessibilityLabel={`${p.company}, ${p.headline}`} onPress={() => router.push({ pathname: '/company-policy', params: { name: p.company } })}>
-      <View style={styles.body}>
-        <T v="bodyStrong">{p.company}</T>
-        <T v="bodySmall" c={none ? color.faint : color.ink}>{p.headline}</T>
-      </View>
-      <ChevronRight size={16} c={color.faint} />
-    </ListRow>
+    <SlabRow accessibilityLabel={`${p.company}, ${p.headline}`} onPress={() => router.push({ pathname: '/company-policy', params: { name: p.company } })}>
+      <T v="bodyStrong">{p.company}</T>
+      <T v="bodySmall" c={none ? color.sub : color.ink}>{p.headline}</T>
+    </SlabRow>
   );
 }
 
@@ -52,17 +49,17 @@ function Group({ title, list }: { title?: string; list: Policy[] }) {
           <Gap h={10} />
         </>
       ) : null}
-      <ListCard>
+      <View style={slabGap}>
         {list.map((p) => (
           <PolicyRow key={p.company} p={p} />
         ))}
-      </ListCard>
+      </View>
     </>
   );
 }
 
 /** Width of the logo slot on your company's card, in points. */
-const LOGO_SLOT = 64;
+const LOGO_SLOT = 96;
 
 const SORTS: { key: CompanySort; label: string }[] = [
   { key: 'rate', label: 'Top rate' },
@@ -97,7 +94,7 @@ function Chips({ value, onChange }: { value: CompanySort; onChange: (k: CompanyS
             onPress={() => onChange(o.key)}
             style={[styles.chip, on && styles.chipOn]}
           >
-            <T v="bodyStrong" c={on ? color.bg : color.ink} style={styles.chipText}>{o.label}</T>
+            <T v="bodyStrong" c={on ? color.onTile : color.ink} style={styles.chipText}>{o.label}</T>
           </Tappable>
         );
       })}
@@ -118,6 +115,10 @@ export default function Companies() {
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
   const logo = s.company ? LOGOS[s.company] : undefined;
+  // "$30/hr" and "2h free" from the rules, the parts rulesShort joins into one line.
+  const [rateWord, afterRate] = rulesShort(s.rules).split('/hr after ');
+  const rate = `${rateWord}/hr`;
+  const freeText = `${afterRate.split(',')[0]} free`;
   const found = searchPolicies(
     POLICIES.filter((p) => p.company !== s.company),
     query,
@@ -126,36 +127,33 @@ export default function Companies() {
 
   return (
     <Screen tabs header={<PageHead title="Companies" />}>
-      <T v="bodyStrong">Your company</T>
-      <Gap h={10} />
-      {/* The card every company below is compared with, so it's lit: lime light along its lower
-          edges in dark mode (light mode keeps the plain card). */}
-      <Card onPress={() => router.push('/rules')} style={paidGlow?.card}>
-        <EdgeLight at={0.05} to={0.75} small />
-        <View style={styles.row}>
-          {/* Logo on the left, shrunk into one fixed slot so the name starts in the same place for
-              every carrier (Edward, 25 Nov). It's only for recognition: the written name beside it
-              carries the meaning and grows with text size, so the logo can be small. Carriers with
-              no logo get no slot. */}
+      {/* Figma v8: the one light tile on the page, the card every company below is compared
+          with. The rate leads; the rest of your rules in one line under it. The whole tile opens
+          your rules. */}
+      <Tappable
+        accessibilityRole="button"
+        accessibilityLabel={`Your company, ${s.company ?? 'not set'}: ${rulesShort(s.rules)}. Opens your rules.`}
+        onPress={() => router.push('/rules')}
+        style={styles.tile}
+      >
+        <View style={styles.tileTop}>
           {logo ? (
-            <View style={[styles.logoSlot, styles.plate]}>
-              <Image
-                source={logo.src}
-                style={{ width: LOGO_SLOT, height: LOGO_SLOT * (logo.h / logo.w) }}
-                resizeMode="contain"
-                accessibilityIgnoresInvertColors
-              />
-            </View>
-          ) : null}
-          <View style={styles.body}>
-            <T v="bodyStrong">{s.company ?? 'Your company'}</T>
-            {/* Same form and weight as the other companies' rows, so yours compares at a glance.
-                No "The rules you entered" line: you entered them, and "Your company" says whose. */}
-            <T v="bodySmall" c={color.ink}>{rulesShort(s.rules)}</T>
-          </View>
-          <ChevronRight size={16} c={color.faint} />
+            <Image
+              source={logo.src}
+              style={{ width: LOGO_SLOT, height: LOGO_SLOT * (logo.h / logo.w) }}
+              resizeMode="contain"
+              accessibilityIgnoresInvertColors
+            />
+          ) : (
+            <T v="bodyStrong" c={color.onTile}>{s.company ?? 'Your company'}</T>
+          )}
+          <Go size={40} tone="ink" />
         </View>
-      </Card>
+        <Gap h={18} />
+        <Figure text={rate} split={rate.length - 3} dim={color.onTileSub} style={[type.numberL, styles.tileFigure]} />
+        <Gap h={4} />
+        <T v="bodySmall" c={color.onTileSub}>{`Your company · after ${freeText}, from ${s.rules.start === 'appt' ? 'appointment' : 'arrival'}`}</T>
+      </Tappable>
 
       <Gap h={32} />
       {/* The heading says what the rows are (pay for waiting), so no line under it explaining
@@ -197,10 +195,9 @@ export default function Companies() {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  logoSlot: { width: LOGO_SLOT + (isDark ? 12 : 0), alignItems: 'center' },
-  // White behind the logo in dark mode only (transparent in light): most logos vanish on black.
-  plate: { backgroundColor: color.logoPlate, borderRadius: 12, padding: isDark ? 6 : 0 },
+  tile: { padding: 20, borderRadius: 32, borderCurve: 'continuous', backgroundColor: color.tile },
+  tileTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 40 },
+  tileFigure: { color: color.onTile, fontVariant: ['tabular-nums'] },
   // The same field as the company picker's search: fill and a 1px edge, no lift.
   field: {
     flexDirection: 'row',
@@ -210,10 +207,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 25,
     borderCurve: 'continuous',
-    backgroundColor: color.glass,
-    boxShadow: `inset 0 0 0 1px ${color.track}`,
+    backgroundColor: color.slab,
   },
-  fieldFocus: { backgroundColor: color.bg, boxShadow: `inset 0 0 0 2px ${color.ink}` },
+  fieldFocus: { boxShadow: `inset 0 0 0 2px ${color.ink}` },
   input: { ...type.body, fontSize: 17, flex: 1, minWidth: 0, color: color.ink, ...noFocusRing },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
@@ -222,11 +218,9 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderCurve: 'continuous',
     justifyContent: 'center',
-    backgroundColor: color.glass,
-    boxShadow: `inset 0 0 0 1px ${color.track}`,
+    backgroundColor: color.slab2,
   },
-  chipOn: { backgroundColor: color.ink, boxShadow: 'none' },
+  chipOn: { backgroundColor: color.tile },
   chipText: { fontSize: 15, lineHeight: 20 },
-  body: { flex: 1, minWidth: 0, gap: 2, alignItems: 'flex-start' },
   link: { color: color.sub, textDecorationLine: 'underline' },
 });
