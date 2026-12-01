@@ -391,6 +391,8 @@ function Island() {
   const [h] = useState(() => new Animated.Value(ISLAND.idle.h));
   const [r] = useState(() => new Animated.Value(ISLAND.idle.r));
   const [showExp] = useState(() => new Animated.Value(0));
+  // Like the real island, it gives a little under the finger, so a tap reads as one.
+  const [down, setDown] = useState(false);
   const reduce = useReduceMotion();
   useEffect(() => {
     const t = ISLAND[mode];
@@ -426,10 +428,12 @@ function Island() {
   const width = !framed && mode === 'expanded' ? '94%' : w;
 
   return (
-    <Animated.View style={[styles.island, { top, width, height: h, borderRadius: r, borderCurve: 'continuous' }]}>
+    <Animated.View style={[styles.island, { top, width, height: h, borderRadius: r, borderCurve: 'continuous' }, down && styles.islandDown]}>
       <Pressable
         style={styles.islandPress}
         onPress={onPress}
+        onPressIn={() => setDown(true)}
+        onPressOut={() => setDown(false)}
         accessibilityRole="button"
         accessibilityLabel={content ? `Docket Live Activity: ${content.title}, ${content.value}. ${content.line}` : 'Live Activity'}
       >
@@ -731,6 +735,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   islandPress: { flex: 1 },
+  islandDown: { transform: [{ scale: 0.96 }] },
   compact: {
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
     flexDirection: 'row',
