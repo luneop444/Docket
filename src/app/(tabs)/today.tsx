@@ -7,10 +7,10 @@ import { FreeBar } from '../../components/FreeBar';
 import { RollText } from '../../components/RollText';
 import { Swap } from '../../components/Swap';
 import { Timeline } from '../../components/Timeline';
-import { ActionCard, Button, Gap, press, T } from '../../components/ui';
+import { ActionCard, Button, Card, Gap, press, T } from '../../components/ui';
 import { isDemoState } from '../../logic/demo';
 import { heads } from '../../logic/haptics';
-import { clock, dur, money, rateShort } from '../../logic/format';
+import { clock, dur, durShort, money, rateShort } from '../../logic/format';
 import { placeOf, watchedStop } from '../../logic/state';
 import { dockTimeline, stopCalc, stopTime } from '../../logic/stop';
 import { useStore } from '../../state/AppStore';
@@ -269,15 +269,13 @@ function AtStop() {
   const st = s.stop;
   const c = stopCalc(st, s.now, s.rules);
   const done = st.phase === 'left' || st.phase === 'logged';
-  const paid = done || s.now >= c.freeEnd;
-  const early = !done && s.now < c.start;
+  const paid = s.now >= c.freeEnd;
+  const early = s.now < c.start;
   const rate = rateShort(s.rules.rate);
   // Times carry the day once a stop runs past midnight ("Mon 1:18 PM"), as at the dock.
   const at = stopTime(st, s.now);
-  const leftAt = st.leave ?? s.now;
 
-  // Over, the figure is the stop's final amount, not a running total (Edward, 1 Dec).
-  const label = done ? 'Final detention for this stop' : paid ? 'Detention owed' : early ? 'Until free time starts' : 'Free time left';
+  const label = paid ? 'Detention owed' : early ? 'Until free time starts' : 'Free time left';
   const figure = paid ? money(c.owed) : early ? dur(c.start - s.now) : dur(c.freeEnd - s.now);
   const line = paid
     ? c.paidMin > 0
@@ -286,18 +284,16 @@ function AtStop() {
     : `Detention starts at ${clock(c.freeEnd)}, ${rate}`;
 
   const checkIn = st.phase === 'dock' && dockTimeline(st, s.now, s.rules).some((e) => e.canCheckIn);
-  const id = currentClaimId(s);
-  const claim = useClaims().find((x) => x.id === id);
-  const toClaim = () => router.push(`/claim-sheet?id=${encodeURIComponent(id ?? '')}`);
 
   // One spoken summary for the figure (from main's v2 accessibility pass), so VoiceOver
   // reads "Detention owed. $43.67. 2h 11m past free time, at $20/hr" in one go.
   const spoken = [label, figure, line].filter(Boolean).join('. ');
 
+  if (done) return <Finished />;
+
   return (
     <View>
-      {/* Over: the head says so, so the figure reads as final, not a clock still running (Edward, 1 Dec). */}
-      <Head name={placeOf(s.load).name} right={done ? `Left ${at(leftAt)}` : `since ${at(st.arrive ?? s.now)}`} />
+      <Head name={placeOf(s.load).name} right={`since ${at(st.arrive ?? s.now)}`} />
       <Gap h={12} />
       <View accessible accessibilityRole="timer" accessibilityLabel={spoken}>
         <T v="bodySmall" c={color.sub}>
@@ -315,35 +311,8 @@ function AtStop() {
         </T>
       </View>
       <Gap h={24} />
-      <FreeBar d={{ arrive: st.arrive ?? s.now, start: c.start, freeEnd: c.freeEnd, now: done ? leftAt : s.now }} time={at} ended={done} />
+      <FreeBar d={{ arrive: st.arrive ?? s.now, start: c.start, freeEnd: c.freeEnd, now: s.now }} time={at} />
       <Gap h={24} />
-      {st.phase === 'left' ? (
-        <>
-          {/* Why the BOL, in money: it's the proof the claim goes out with. */}
-          <Button label="Snap your signed BOL" onPress={() => router.push('/bol')} />
-          <Gap h={8} />
-          <T v="bodyTiny">{c.owed > 0 ? `Proof for your ${money(c.owed)} claim` : 'Proof of when you were there'}</T>
-          <Gap h={16} />
-        </>
-      ) : null}
-      {/* Done and owed detention: the claim goes to dispatch now, with the proof. */}
-      {st.phase === 'logged' && claim ? (
-        claim.stage === 'unsent' ? (
-          <>
-            <Button label="Send claim to dispatch" onPress={toClaim} />
-            <Gap h={8} />
-            <T v="bodyTiny">Many companies set a 24 to 48 hour deadline for detention claims.</T>
-            <Gap h={16} />
-          </>
-        ) : (
-          <>
-            <Tappable highlight="fade" accessibilityRole="button" onPress={() => router.push(`/claim?id=${encodeURIComponent(claim.id)}`)} give={1} style={press.hit}>
-              <T v="labelSmall">Claim sent · see it in Claims</T>
-            </Tappable>
-            <Gap h={16} />
-          </>
-        )
-      ) : null}
       {st.live && st.phase === 'dock' ? (
         <>
           <Button label="I left" onPress={() => a.leave()} />
@@ -351,9 +320,76 @@ function AtStop() {
         </>
       ) : null}
       <View style={styles.links}>
-        <Link label={done ? 'Wrong times? Fix them' : FIX_LABEL} onPress={a.openFix} />
+        <Link label={FIX_LABEL} onPress={a.openFix} />
         {checkIn ? <Link label="I checked in" onPress={a.checkIn} /> : null}
       </View>
+    </View>
+  );
+}
+
+/**
+ * A stop you've left. One strong line for the place, one for when, the amount, then what it's
+ * made of (Edward, 1 Dec: the running-clock layout read crowded once over, seven small grey
+ * lines at one size, and the same time twice).
+ */
+function Finished() {
+  const { s, a } = useStore();
+  const st = s.stop;
+  const c = stopCalc(st, s.now, s.rules);
+  const at = stopTime(st, s.now);
+  const arrive = st.arrive ?? s.now;
+  const leave = st.leave ?? s.now;
+  const id = currentClaimId(s);
+  const claim = useClaims().find((x) => x.id === id);
+  const freeUsed = Math.max(0, Math.min(leave, c.freeEnd) - c.start);
+
+  return (
+    <View>
+      <T v="h2">{placeOf(s.load).name}</T>
+      <Gap h={4} />
+      <T v="bodySmall" c={color.sub}>{`${at(arrive)} – ${at(leave)}`}</T>
+      <Gap h={28} />
+      <View accessible accessibilityLabel={`Detention owed, ${money(c.owed)}`}>
+        <View style={styles.optical}>
+          <Text style={[type.displayTimer, styles.tabular, { color: color.ink }]}>{money(c.owed)}</Text>
+        </View>
+        <Gap h={6} />
+        <T v="body" c={color.sub}>{c.owed > 0 ? 'Detention owed' : 'Done inside free time'}</T>
+      </View>
+      <Gap h={28} />
+      {/* What the amount is made of, as a breakdown: once you've left the only question is why
+          it's that much, and three labelled numbers answer it better than a bar (Edward, 1 Dec). */}
+      <Card>
+        <Line k="At the dock" v={dur(leave - arrive)} />
+        <View style={styles.divider} />
+        <Line k="Free time" v={durShort(freeUsed)} />
+        <View style={styles.divider} />
+        <Line k={`Detention at ${rateShort(s.rules.rate)}`} v={dur(c.paidMin)} strong />
+      </Card>
+      <Gap h={28} />
+      {st.phase === 'left' ? (
+        <Button label="Snap your signed BOL" onPress={() => router.push('/bol')} />
+      ) : claim?.stage === 'unsent' ? (
+        <>
+          <Button label="Send claim to dispatch" onPress={() => router.push(`/claim-sheet?id=${encodeURIComponent(claim.id)}`)} />
+          <Gap h={8} />
+          <T v="bodyTiny">Many companies set a 24 to 48 hour deadline for detention claims.</T>
+        </>
+      ) : claim ? (
+        <Button label="See the claim" variant="quiet" onPress={() => router.push(`/claim?id=${encodeURIComponent(claim.id)}`)} />
+      ) : null}
+      <Gap h={20} />
+      <Link label="Wrong times? Fix them" onPress={a.openFix} />
+    </View>
+  );
+}
+
+/** One row of the breakdown: what, and how long. */
+function Line({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
+  return (
+    <View style={styles.line}>
+      <T v="body" c={strong ? color.ink : color.sub} style={styles.flex}>{k}</T>
+      <T v={strong ? 'bodyStrong' : 'body'} c={color.ink}>{v}</T>
     </View>
   );
 }
@@ -462,6 +498,7 @@ const styles = StyleSheet.create({
   link: { textDecorationLine: 'underline' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16 },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: color.raise2 },
+  line: { flexDirection: 'row', alignItems: 'baseline', gap: 12, paddingVertical: 14 },
   // Number/M: the h and m after the digits.
   unit: { ...type.numberM, color: color.ink },
 });

@@ -53,8 +53,6 @@ export function FreeBar({ d, time = clock, ended }: { d: BarData; time?: (m: num
         {left > 0 ? <View style={[styles.seg, { flex: left, backgroundColor: color.raise2 }]} /> : null}
         {paid > 0 ? <View style={[styles.seg, styles.paid, { flex: paid }]} /> : null}
       </View>
-        {/* Over: a finish line at the end, so the bar reads as closed, not still filling (Edward, 1 Dec). */}
-        {ended ? <View style={styles.finish} /> : null}
       </View>
       <View style={styles.ticks}>
         {ticks.map((t) => (
@@ -85,5 +83,4 @@ const styles = StyleSheet.create({
   ticks: { height: 16, marginTop: 6, marginBottom: 4 },
   tick: { position: 'absolute', top: 0 },
   tickEnd: { position: 'absolute', top: 0, right: 0 },
-  finish: { position: 'absolute', right: 0, top: -4, width: 3, height: 16, borderRadius: 1.5, backgroundColor: color.ink },
 });
