@@ -311,8 +311,7 @@ export function Option({
     </View>
   );
   if (radio) {
-    // Radio on the left. Selected gets the same white row and ink ring as every
-    // other selected option, so the choice reads from across the row, not just the dot.
+    // No dot (Luna, 2 Dec): the picked row's ink ring already says which one it is.
     return (
       <Tappable
         accessibilityRole="radio"
@@ -325,7 +324,6 @@ export function Option({
         }}
         style={[styles.option, styles.optionRadio, selected && styles.optionRadioOn]}
       >
-        <View style={[styles.radio, selected && styles.radioOn]} />
         {text}
       </Tappable>
     );
@@ -778,8 +776,6 @@ const styles = StyleSheet.create({
   // A picked radio row keeps its surface and gains the 2pt ring (Luna, 2 Dec: the white fill read
   // as a different kind of button). The filled dot says the same thing up close.
   optionRadioOn: { boxShadow: `inset 0 0 0 2px ${color.ink}` },
-  radio: { width: 22, height: 22, borderRadius: 11, borderCurve: 'continuous', borderWidth: 2, borderColor: color.track },
-  radioOn: { borderWidth: 7, borderColor: color.ink },
   // One choice between options, so one surface (iOS's segmented control): a white glass track
   // that lifts off the page, and the picked pill slides inside it. As separate raised buttons
   // (23 Nov) the pill slid across the gap between them, a motion no surface explained. The

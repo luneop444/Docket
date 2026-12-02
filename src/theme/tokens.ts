@@ -69,6 +69,10 @@ export const color = {
   /** The tab bar's glass tint, and its selected pill. Dark is denser, so the page under it can't fight the labels. */
   bar: pick('rgba(255,255,255,0.62)', 'rgba(39,39,39,0.8)'),
   pill: pick('rgba(215,216,218,0.5)', 'rgba(255,255,255,0.12)'),
+  /** Behind an open picker (free-time wheels): the muted page's colour, so it reads as page, not a box. */
+  /** Over the rest of the page while a picker is open, so it steps back. */
+  mute: pick('rgba(255,255,255,0.6)', 'rgba(0,0,0,0.6)'),
+  veil: pick('rgba(250,250,250,0.94)', 'rgba(8,8,8,0.94)'),
   /**
    * The selected tab's icon. Lime only on the dark bar (13:1 there); on the light bar lime is
    * 1.04:1, so it stays ink.
