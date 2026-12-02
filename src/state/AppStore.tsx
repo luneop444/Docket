@@ -330,7 +330,7 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
         });
         done();
         setUi((u) => ({ ...u, sheet: null }));
-        toast(step === 'sent' ? (again ? 'Sent again.' : 'Claim sent') : step === 'asked' ? 'Asked. Docket checks the next settlement for it.' : 'Sent to payroll. Your dated record is saved.');
+        toast(step === 'sent' ? (again ? 'Sent again' : 'Claim sent') : step === 'asked' ? 'Asked. Docket checks the next settlement for it.' : 'Sent to payroll. Your dated record is saved.');
       },
       /** Take a logged stop out of the claims (a test tap, a stop that wasn't one). */
       // One tap, then Undo (Apple prefers undo to "are you sure"): the stop, its marks and its
