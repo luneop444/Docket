@@ -121,9 +121,9 @@ export function Timeline({ events, footer, glow: lit }: { events: TimelineEvent[
   const at = height && from !== null ? Math.min(0.95, from / height) : null;
   return (
     <View style={[styles.card, glow?.card]} onLayout={glow ? (e) => setHeight(e.nativeEvent.layout.height) : undefined}>
-      {/* No rim: the light means the paid part, from "Free time ends" down, so the top stays dark.
-          It ramps to full only at the bottom edge, so the last row stays readable. */}
-      {glow && at !== null ? <EdgeLight at={at} to={1} rim={false} /> : null}
+      {/* Rim on every edge, top included (Edward liked it there, 1 Dec). The light from "Free time
+          ends" down ramps to full only at the bottom edge, so the last row stays readable. */}
+      {glow && at !== null ? <EdgeLight at={at} to={1} /> : null}
       {events.map((e, i) => (
         <View key={e.title} onLayout={glow && i === start ? (ev) => setFrom(ev.nativeEvent.layout.y) : undefined}>
           <TimelineEventRow {...e} />
