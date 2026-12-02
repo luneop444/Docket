@@ -4,7 +4,7 @@ import { Image, Linking, StyleSheet, TextInput, View } from 'react-native';
 import { LOGOS } from '../../components/carrierLogos';
 import { PageHead, Screen } from '../../components/Chrome';
 import { EdgeLight } from '../../components/EdgeLight';
-import { SearchIcon } from '../../components/Icons';
+import { ChevronRight, SearchIcon } from '../../components/Icons';
 import { Figure, Go, RailList, RailRow } from '../../components/Slab';
 import { dialOf, PayDial } from '../../components/Thumbs';
 import { Tappable } from '../../components/Tappable';
@@ -80,6 +80,8 @@ function Group({ title, list }: { title?: string; list: Policy[] }) {
 
 /** Width of the logo slot on your company's card, in points. */
 const LOGO_SLOT = 84;
+/** TEMP: card layout to render, from ?card= on web. */
+const CARD: 'A' | 'B' | 'C' = typeof window !== 'undefined' && /card=([ABC])/.test(window.location?.search ?? '') ? (window.location.search.match(/card=([ABC])/)![1] as 'A' | 'B' | 'C') : 'A';
 
 const SORTS: { key: CompanySort; label: string }[] = [
   { key: 'rate', label: 'Top rate' },
@@ -139,6 +141,17 @@ export default function Companies() {
   const [rateWord, afterRate] = rulesShort(s.rules).split('/hr after ');
   const rate = `${rateWord}/hr`;
   const freeText = `${afterRate.split(',')[0]} free`;
+  const from = s.rules.start === 'appt' ? 'appointment' : 'arrival';
+  const logoEl = logo ? (
+    <View style={styles.plate}>
+      <Image
+        source={logo.src}
+        style={{ width: LOGO_SLOT, height: LOGO_SLOT * (logo.h / logo.w), transform: [{ translateX: ((logo.nudge ?? 0) * LOGO_SLOT) / logo.w }] }}
+        resizeMode="contain"
+        accessibilityIgnoresInvertColors
+      />
+    </View>
+  ) : null;
   const found = searchPolicies(
     POLICIES.filter((p) => p.company !== s.company),
     query,
@@ -157,25 +170,61 @@ export default function Companies() {
         style={[styles.tile, paidGlow?.card]}
       >
         <EdgeLight at={0.55} to={1} small />
-        <View style={styles.tileTop}>
-          {logo ? (
-            <View style={styles.plate}>
-              <Image
-                source={logo.src}
-                style={{ width: LOGO_SLOT, height: LOGO_SLOT * (logo.h / logo.w), transform: [{ translateX: ((logo.nudge ?? 0) * LOGO_SLOT) / logo.w }] }}
-                resizeMode="contain"
-                accessibilityIgnoresInvertColors
-              />
+        {CARD === 'A' ? (
+          <>
+            {/* A: says what it is first, then whose; the rate leads; a plain chevron. */}
+            <View style={styles.tileTop}>
+              <View style={styles.flex}>
+                <T v="labelSmall" c={color.sub}>Your company</T>
+                <Gap h={8} />
+                {logoEl ?? <T v="bodyStrong">{s.company ?? 'Not set'}</T>}
+              </View>
+              <ChevronRight size={18} c={color.sub} />
             </View>
-          ) : (
-            <T v="bodyStrong">{s.company ?? 'Your company'}</T>
-          )}
-          <Go size={40} />
-        </View>
-        <Gap h={18} />
-        <Figure text={rate} split={rate.length - 3} style={[type.numberL, styles.tileFigure]} />
-        <Gap h={4} />
-        <T v="bodySmall" c={color.sub}>{`Your company · after ${freeText}, from ${s.rules.start === 'appt' ? 'appointment' : 'arrival'}`}</T>
+            <Gap h={18} />
+            <Figure text={rate} split={rate.length - 3} style={[type.numberL, styles.tileFigure]} />
+            <Gap h={4} />
+            <T v="bodySmall" c={color.sub}>{`After ${freeText}, from ${from}`}</T>
+          </>
+        ) : CARD === 'B' ? (
+          <>
+            {/* B: both halves of the policy as equals, since the list below compares both. */}
+            <View style={styles.tileTop}>
+              {logoEl ?? <T v="bodyStrong">{s.company ?? 'Your company'}</T>}
+              <View style={styles.rowEnd}>
+                <T v="bodySmall" c={color.sub}>Your rules</T>
+                <ChevronRight size={16} c={color.sub} />
+              </View>
+            </View>
+            <Gap h={22} />
+            <View style={styles.stats}>
+              <View style={styles.flex}>
+                <Figure text={rate} split={rate.length - 3} style={[type.numberM, styles.tileFigure]} />
+                <Gap h={2} />
+                <T v="bodySmall" c={color.sub}>Detention rate</T>
+              </View>
+              <View style={styles.statRule} />
+              <View style={styles.flex}>
+                <T v="numberM" c={color.ink}>{freeText.replace(' free', '')}</T>
+                <Gap h={2} />
+                <T v="bodySmall" c={color.sub}>{`Free, from ${from}`}</T>
+              </View>
+            </View>
+          </>
+        ) : (
+          <>
+            {/* C: one row, like the company rows under it, so it reads as the first of them. */}
+            <View style={styles.compact}>
+              {logoEl ?? <T v="bodyStrong">{s.company ?? 'Your company'}</T>}
+              <View style={styles.flex}>
+                <T v="labelSmall" c={color.sub}>Your company</T>
+                <Figure text={rate} split={rate.length - 3} style={[type.numberM, styles.tileFigure]} />
+                <T v="bodySmall" c={color.sub}>{`After ${freeText}, from ${from}`}</T>
+              </View>
+              <ChevronRight size={18} c={color.sub} />
+            </View>
+          </>
+        )}
       </Tappable>
 
       <Gap h={32} />
@@ -221,7 +270,12 @@ const styles = StyleSheet.create({
   // Extra room at the bottom so the line under the rate sits clear of the lime light.
   tile: { padding: 20, paddingBottom: 30, borderRadius: 32, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab },
   // White behind the logo: most logos vanish on a dark card.
-  plate: { backgroundColor: color.logoPlate, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 },
+  plate: { backgroundColor: color.logoPlate, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6, alignSelf: 'flex-start' },
+  flex: { flex: 1 },
+  rowEnd: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  stats: { flexDirection: 'row', alignItems: 'flex-start', gap: 16 },
+  statRule: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: color.line },
+  compact: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   tileTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 40 },
   tileFigure: { color: color.ink, fontVariant: ['tabular-nums'] },
   // The same field as the company picker's search: fill and a 1px edge, no lift.
