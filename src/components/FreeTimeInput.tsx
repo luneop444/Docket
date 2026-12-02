@@ -1,4 +1,3 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -30,8 +29,22 @@ import { Button } from './ui';
  * contract with room to spare. Minutes in 15s: contracts say 1, 2, 2½ hours or 90 minutes.
  */
 const ROW = 52;
-const SHOWN = 5;
-const OPEN_H = ROW * SHOWN;
+/**
+ * The drum, measured off the iPhone Timer (Luna's screenshot, 2 Dec): rows sit 22° apart on a
+ * cylinder, so from the middle the gaps run 55 → 47 → 32 pt (sin 22°, 44°, 66° of the radius)
+ * and each row flattens by cos of its angle. Three rows show each side of the chosen one.
+ */
+const STEP_DEG = 22;
+const RADIUS = ROW / Math.sin((STEP_DEG * Math.PI) / 180);
+const OPEN_H = 2 * Math.round(RADIUS * Math.sin((3.4 * STEP_DEG * Math.PI) / 180) + ROW / 4);
+/** Places along the drum, in rows from the middle, that each row's look is worked out at. */
+const SPOTS = [4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5, 0, -0.5, -1, -1.5, -2, -2.5, -3, -3.5, -4];
+const rad = (d: number) => (Math.min(89, Math.abs(d) * STEP_DEG) * Math.PI) / 180;
+/** Screen offset from where the scroll list puts the row to where the drum shows it. */
+const DRUM_Y = SPOTS.map((d) => Math.sign(d) * RADIUS * Math.sin(rad(d)) - d * ROW);
+const DRUM_TILT = SPOTS.map((d) => `${-Math.sign(d) * Math.min(89, Math.abs(d) * STEP_DEG)}deg`);
+/** The chosen row is full white; the rest are grey and dim as they turn away, gone past three. */
+const DRUM_FADE = SPOTS.map((d) => (d === 0 ? 1 : Math.abs(d) > 3.6 ? 0 : 0.55 * Math.cos(rad(d)) + (Math.abs(d) < 1 ? 0.45 * (1 - Math.abs(d)) : 0)));
 const HOURS = [0, 1, 2, 3, 4];
 const MINUTES = [0, 15, 30, 45];
 const STEP = 15;
@@ -78,9 +91,6 @@ export function FreeTimeInput({ value, onChange }: { value: number | null; onCha
               <Wheel items={HOURS} value={Math.floor(draft / 60)} unit="hr" onChange={(nh) => setDraft((d) => nh * 60 + (d % 60))} onSet={set} />
               <Wheel items={MINUTES} value={draft % 60} unit="min" onChange={(nm) => setDraft((d) => Math.floor(d / 60) * 60 + nm)} onSet={set} />
             </Animated.View>
-            {/* The drum turns away into the page: its own colour at the top and bottom edges. */}
-            <LinearGradient pointerEvents="none" colors={[color.canvas, color.photoClear]} style={[styles.fade, styles.fadeTop]} />
-            <LinearGradient pointerEvents="none" colors={[color.photoClear, color.canvas]} style={[styles.fade, styles.fadeBottom]} />
           </Animated.View>
         ) : (
           <Pressable
@@ -204,16 +214,16 @@ function Wheel({
       >
         {items.map((n, i) => {
           // Where this row sits on the drum: 0 at the ring, ±1 a row away, ±2 at the edge.
-          const r = [(i - 2) * ROW, (i - 1) * ROW, i * ROW, (i + 1) * ROW, (i + 2) * ROW];
-          const tilt = y.interpolate({ inputRange: r, outputRange: ['-56deg', '-26deg', '0deg', '26deg', '56deg'], extrapolate: 'clamp' });
-          const squeeze = y.interpolate({ inputRange: r, outputRange: [-14, -4, 0, 4, 14], extrapolate: 'clamp' });
-          const size = y.interpolate({ inputRange: r, outputRange: [0.84, 0.94, 1, 0.94, 0.84], extrapolate: 'clamp' });
-          const fade = y.interpolate({ inputRange: r, outputRange: [0.18, 0.5, 1, 0.5, 0.18], extrapolate: 'clamp' });
+          // Where this row sits on the drum follows the scroll: d rows below the middle.
+          const r = SPOTS.map((d) => (i - d) * ROW);
+          const drumY = y.interpolate({ inputRange: r, outputRange: DRUM_Y, extrapolate: 'clamp' });
+          const tilt = y.interpolate({ inputRange: r, outputRange: DRUM_TILT, extrapolate: 'clamp' });
+          const fade = y.interpolate({ inputRange: r, outputRange: DRUM_FADE, extrapolate: 'clamp' });
           return (
             // Tap the chosen row to set it; tap another to turn to it.
             <Pressable key={n} onPress={() => (i === at ? onSet() : go(i))} style={web ? ({ scrollSnapAlign: 'center' } as object) : null}>
               <Animated.View
-                style={[styles.row, { opacity: fade, transform: [{ perspective: 420 }, { translateY: squeeze }, { rotateX: tilt }, { scale: size }] }]}
+                style={[styles.row, { opacity: fade, transform: [{ perspective: 1200 }, { translateY: drumY }, { rotateX: tilt }] }]}
               >
                 <Text style={styles.num}>{unit === 'min' ? pad(n) : n}</Text>
                 <Text style={[styles.unit, i !== at && styles.unitOff]}>{unit}</Text>
@@ -253,8 +263,5 @@ const styles = StyleSheet.create({
   numOff: { color: color.sub },
   unit: { ...type.bodyStrong, color: color.ink, minWidth: 34 },
   unitOff: { color: color.photoClear },
-  fade: { position: 'absolute', left: 0, right: 0, height: ROW * 1.1 },
-  fadeTop: { top: 0 },
-  fadeBottom: { bottom: 0 },
   doneRow: { marginTop: 8 },
 });
