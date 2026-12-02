@@ -276,7 +276,8 @@ function AtStop() {
   const at = stopTime(st, s.now);
   const leftAt = st.leave ?? s.now;
 
-  const label = paid ? 'Detention owed' : early ? 'Until free time starts' : 'Free time left';
+  // Over, the figure is the stop's final amount, not a running total (Edward, 1 Dec).
+  const label = done ? 'Final detention for this stop' : paid ? 'Detention owed' : early ? 'Until free time starts' : 'Free time left';
   const figure = paid ? money(c.owed) : early ? dur(c.start - s.now) : dur(c.freeEnd - s.now);
   const line = paid
     ? c.paidMin > 0
@@ -307,7 +308,9 @@ function AtStop() {
           <RollText text={figure} style={[type.displayTimer, styles.tabular, { color: color.ink }]} />
         </View>
         <Gap h={8} />
-        <T v="bodySmall" c={color.sub} style={styles.tabular}>
+        {/* Proportional digits in a sentence: tabular ones set "11h" as "1 1h". The ticking figure
+            above keeps tabular digits so it doesn't wobble. */}
+        <T v="bodySmall" c={color.sub}>
           {line}
         </T>
       </View>
@@ -316,7 +319,10 @@ function AtStop() {
       <Gap h={24} />
       {st.phase === 'left' ? (
         <>
-          <Button label="Snap your BOL" onPress={() => router.push('/bol')} />
+          {/* Why the BOL, in money: it's the proof the claim goes out with. */}
+          <Button label="Snap your signed BOL" onPress={() => router.push('/bol')} />
+          <Gap h={8} />
+          <T v="bodyTiny">{c.owed > 0 ? `Proof for your ${money(c.owed)} claim` : 'Proof of when you were there'}</T>
           <Gap h={16} />
         </>
       ) : null}
@@ -345,7 +351,7 @@ function AtStop() {
         </>
       ) : null}
       <View style={styles.links}>
-        <Link label={FIX_LABEL} onPress={a.openFix} />
+        <Link label={done ? 'Wrong times? Fix them' : FIX_LABEL} onPress={a.openFix} />
         {checkIn ? <Link label="I checked in" onPress={a.checkIn} /> : null}
       </View>
     </View>
@@ -395,6 +401,8 @@ function Stops() {
   const over = st.phase === 'left' || st.phase === 'logged';
   const time = stopTime(st, s.now);
   const currentIndex = current ? stops.indexOf(current) : -1;
+  // One stop, and you're at it or done: the list would only repeat the hero above ("Js" twice).
+  if (stops.length === 1 && at && currentIndex === 0) return null;
   // The current stop is the hero above, so its row only marks where it is, not repeat it.
   const rowOf = (i: number, at0: number, kind: string) => {
     if (i === currentIndex) {
