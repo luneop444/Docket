@@ -6,6 +6,8 @@ import { DemoDrawer, DemoTab } from '../../components/DemoDrawer';
 import { FreeBar } from '../../components/FreeBar';
 import { RollText } from '../../components/RollText';
 import { Swap } from '../../components/Swap';
+import { ClockIcon } from '../../components/Icons';
+import { CardAction } from '../../components/Slab';
 import { Timeline } from '../../components/Timeline';
 import { ActionCard, Button, Card, Gap, press, T } from '../../components/ui';
 import { isDemoState } from '../../logic/demo';
@@ -226,12 +228,13 @@ function AtTheDock() {
       <Gap h={56} />
       <Gap h={24} />
       {/* The action that ends the clock sits inside the card showing it. */}
-      <Timeline events={events} glow action={st.live ? <Button label="I left" onPress={() => a.leave()} /> : undefined} />
+      <Timeline
+        events={events}
+        glow
+        action={st.live ? <CardAction label="I left" onPress={() => a.leave()} side={{ icon: (c) => <ClockIcon c={c} size={20} />, label: FIX_LABEL, onPress: a.openFix }} /> : undefined}
+      />
       <Gap h={16} />
-      {/* The times can be fixed (arrival, leaving, break), or a wrong stop cancelled from the same
-          sheet. Under the card, not in it: inside, it sat in the brightest part of the glow and read
-          at about 4:1 (Edward, 1 Dec). Same place as on every other stop screen. */}
-      <Link label={FIX_LABEL} onPress={a.openFix} />
+      {st.live ? null : <Link label={FIX_LABEL} onPress={a.openFix} />}
     </View>
   );
 }
@@ -339,6 +342,8 @@ function Finished() {
   const id = currentClaimId(s);
   const claim = useClaims().find((x) => x.id === id);
   const freeUsed = Math.max(0, Math.min(leave, c.freeEnd) - c.start);
+  // The round button beside each action: fixing the times, as the link under the card did.
+  const fixSide = { icon: (k: string) => <ClockIcon c={k} size={20} />, label: 'Wrong times? Fix them', onPress: a.openFix };
 
   return (
     <View>
@@ -365,25 +370,27 @@ function Finished() {
         {/* The next step for this claim, inside the card it acts on. */}
         {st.phase === 'left' ? (
           <>
-            <Gap h={8} />
-            <Button label="Snap your signed BOL" onPress={() => router.push('/bol')} />
+            <Gap h={12} />
+            <CardAction label="Snap your signed BOL" onPress={() => router.push('/bol')} side={fixSide} />
           </>
         ) : claim?.stage === 'unsent' ? (
           <>
-            <Gap h={8} />
-            <Button label="Send claim to dispatch" onPress={() => router.push(`/claim-sheet?id=${encodeURIComponent(claim.id)}`)} />
-            <Gap h={8} />
-            <T v="bodyTiny">Many companies set a 24 to 48 hour deadline for detention claims.</T>
+            <Gap h={12} />
+            <CardAction label="Send claim to dispatch" onPress={() => router.push(`/claim-sheet?id=${encodeURIComponent(claim.id)}`)} side={fixSide} />
           </>
         ) : claim ? (
           <>
-            <Gap h={8} />
-            <Button label="See the claim" variant="quiet" onPress={() => router.push(`/claim?id=${encodeURIComponent(claim.id)}`)} />
+            <Gap h={12} />
+            <CardAction label="See the claim" onPress={() => router.push(`/claim?id=${encodeURIComponent(claim.id)}`)} side={fixSide} />
           </>
         ) : null}
       </Card>
-      <Gap h={20} />
-      <Link label="Wrong times? Fix them" onPress={a.openFix} />
+      {claim?.stage === 'unsent' && st.phase !== 'left' ? (
+        <>
+          <Gap h={12} />
+          <T v="bodyTiny">Many companies set a 24 to 48 hour deadline for detention claims.</T>
+        </>
+      ) : null}
     </View>
   );
 }

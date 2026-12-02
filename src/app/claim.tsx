@@ -2,7 +2,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BackBar, Screen } from '../components/Chrome';
-import { Figure, GlowCard, SlabRow, slabGap } from '../components/Slab';
+import { DocIcon } from '../components/Icons';
+import { CardAction, Figure, GlowCard, SlabRow, slabGap } from '../components/Slab';
 import { Button, Gap, press, T } from '../components/ui';
 import { followUpText, shortDate, stageWords, type Claim, type ClaimEvent } from '../logic/claims';
 import { dur, money } from '../logic/format';
@@ -81,7 +82,11 @@ export default function ClaimDetail() {
         {next.button ? (
           <>
             <Gap h={16} />
-            <Button label={next.button} onPress={act} />
+            <CardAction
+              label={next.button}
+              onPress={act}
+              side={{ icon: (k) => <DocIcon c={k} size={20} />, label: 'See the claim sheet', onPress: () => router.push(`/claim-sheet?id=${encodeURIComponent(c.id)}`) }}
+            />
           </>
         ) : null}
       </GlowCard>

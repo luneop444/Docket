@@ -21,6 +21,38 @@ export function Go({ size = 36, tone = 'slab' }: { size?: number; tone?: 'slab' 
   );
 }
 
+/**
+ * A card's own action, inside it at the bottom, as in Edward's reference (2 Dec), measured off it:
+ * a round button (43) for the secondary action, 3 apart from a pill (44 tall) holding the label
+ * and a white 27 circle inset 8 at its end; both a faint lighter fill on the card, the pair
+ * centred. The label sits centred in the pill's room left of the circle.
+ */
+export function CardAction({
+  label,
+  onPress,
+  side,
+}: {
+  label: string;
+  onPress: () => void;
+  side?: { icon: (c: string) => ReactNode; label: string; onPress: () => void };
+}) {
+  return (
+    <View style={styles.cardAction}>
+      {side ? (
+        <Tappable accessibilityRole="button" accessibilityLabel={side.label} onPress={side.onPress} style={styles.cardActionSide}>
+          {side.icon(color.ink)}
+        </Tappable>
+      ) : null}
+      <Tappable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.cardActionPill}>
+        <Text style={[type.body, styles.cardActionLabel]} numberOfLines={1}>
+          {label}
+        </Text>
+        <Go size={27} tone="white" />
+      </Tappable>
+    </View>
+  );
+}
+
 /** A row you can open: a graphite pill, the content, a round go button. */
 export function SlabRow({
   onPress,
@@ -141,6 +173,22 @@ export function GlowCard({ children, tone = 'lit', style }: { children: ReactNod
 
 const styles = StyleSheet.create({
   go: { alignItems: 'center', justifyContent: 'center' },
+  cardAction: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 3 },
+  // The reference's fill: about 8% white over the card.
+  cardActionSide: { width: 43, height: 43, borderRadius: 21.5, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)' },
+  cardActionPill: {
+    height: 44,
+    // The reference's pill width; a longer label grows it.
+    minWidth: 137,
+    borderRadius: 22,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingLeft: 22,
+    paddingRight: 8.5,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  cardActionLabel: { color: color.ink, flexGrow: 1, textAlign: 'center' },
   slab: {
     flexDirection: 'row',
     alignItems: 'center',

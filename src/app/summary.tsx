@@ -2,7 +2,8 @@ import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { BackBar, Screen } from '../components/Chrome';
-import { Figure, GlowCard } from '../components/Slab';
+import { ClockIcon } from '../components/Icons';
+import { CardAction, Figure, GlowCard } from '../components/Slab';
 import { Button, Card, Fake, Gap, Row, T } from '../components/ui';
 import { clock, dur, money, rateShort } from '../logic/format';
 import { placeOf } from '../logic/state';
@@ -88,10 +89,12 @@ export default function StopSummary() {
     <Screen
       header={<BackBar label="Today" onPress={() => router.navigate('/today')} />}
       footer={
-        <>
-          {sendable ? null : <Button label="Done" onPress={() => router.navigate('/today')} />}
-          <Button label="Fix a time" variant="text" onPress={a.openFix} />
-        </>
+        sendable ? undefined : (
+          <>
+            <Button label="Done" onPress={() => router.navigate('/today')} />
+            <Button label="Fix a time" variant="text" onPress={a.openFix} />
+          </>
+        )
       }
     >
       <T v="bodySmall">Stop logged{placeOf(s.load).load ? ` for load ${placeOf(s.load).load}` : ''}</T>
@@ -111,7 +114,11 @@ export default function StopSummary() {
         {sendable ? (
           <>
             <Gap h={16} />
-            <Button label="Send claim to dispatch" onPress={() => router.push(`/claim-sheet?id=${encodeURIComponent(claim.id)}`)} />
+            <CardAction
+              label="Send claim to dispatch"
+              onPress={() => router.push(`/claim-sheet?id=${encodeURIComponent(claim.id)}`)}
+              side={{ icon: (k) => <ClockIcon c={k} size={20} />, label: 'Fix a time', onPress: a.openFix }}
+            />
           </>
         ) : null}
       </GlowCard>
