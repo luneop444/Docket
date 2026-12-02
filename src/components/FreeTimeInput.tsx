@@ -1,9 +1,8 @@
-import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -13,8 +12,6 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ScrollViewInstance,
-  type ViewInstance,
-  type ViewStyle,
 } from 'react-native';
 import { durShort } from '../logic/format';
 import { tick } from '../logic/haptics';
@@ -22,90 +19,95 @@ import { color, type } from '../theme/tokens';
 
 /**
  * Free time (Luna, 2 Dec). The field is the wheel's chosen row: "2 hr 00 min", laid out exactly
- * as the wheels lay it out. Tap it and the other choices open above and below it while the chosen
- * row stays where it was, ringed while you edit. Tap anywhere else to set it; nothing is saved
- * while the wheels turn.
+ * as the wheels lay it out. Tap it and the field itself opens into the wheels, pushing the page
+ * down; tap the chosen row again (or another row, which turns to it first) to set it, and it
+ * closes back up. Nothing floats over the page, and nothing is saved while the wheels turn.
  *
- * The choices float on the same glass as the tab bar (Apple's Liquid Glass on iOS 26, frosted
- * elsewhere), and rows fade by distance from the chosen one, so the page shows through instead
- * of a grey block covering it.
- *
- * Range: 0–4 hours. Free time at a dock is a contract number, almost always 1–3 hours (2 is the
- * common one), so a taller wheel only adds scrolling. Minutes go in 5s: contracts say 2 hours or
- * 90 minutes, never 2h 07m.
+ * Range (researched, 2 Dec): detention free time on a live load is a contract number, 2 hours
+ * by far the most common, 1–3 hours the usual span. Dropped trailers get days, but that's the
+ * trailer waiting, not the driver, so it isn't timed here. Hours 0–4 covers every live-load
+ * contract with room to spare. Minutes in 15s: contracts say 1, 2, 2½ hours or 90 minutes.
  */
 const ROW = 52;
 const SHOWN = 5;
 const OPEN_H = ROW * SHOWN;
 const HOURS = [0, 1, 2, 3, 4];
-const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5);
-const MAX = 4 * 60 + 55;
+const MINUTES = [0, 15, 30, 45];
+const STEP = 15;
+const MAX = 4 * 60 + 45;
 const web = Platform.OS === 'web';
-const liquid = Platform.OS === 'ios' && isLiquidGlassAvailable();
-const Shell = liquid ? GlassView : View;
 /** How strongly a row shows, by its distance from the chosen row. */
-const FADE = [1, 0.45, 0.16];
+const FADE = [1, 0.5, 0.2];
 
-const snap = (m: number) => Math.min(MAX, Math.max(0, Math.round(m / 5) * 5));
+const snap = (m: number) => Math.min(MAX, Math.max(0, Math.round(m / STEP) * STEP));
 const pad = (n: number) => String(n).padStart(2, '0');
 
 export function FreeTimeInput({ value, onChange }: { value: number | null; onChange: (m: number) => void }) {
-  const field = useRef<ViewInstance>(null);
-  const [at, setAt] = useState<{ x: number; y: number; w: number } | null>(null);
+  const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(() => snap(value ?? 120));
   const [grow] = useState(() => new Animated.Value(0));
   const shown = value == null ? null : snap(value);
 
-  const open = () => {
+  const animate = (to: 0 | 1, done?: () => void) =>
+    Animated.timing(grow, { toValue: to, duration: to ? 260 : 200, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(done);
+
+  const start = () => {
     setDraft(snap(value ?? 120));
+    setOpen(true);
     tick();
-    field.current?.measureInWindow((x, y, w) => {
-      setAt({ x, y, w });
-      grow.setValue(0);
-      Animated.timing(grow, { toValue: 1, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
-    });
+    animate(1);
   };
-  const close = () => {
-    onChange(draft);
+  const set = (m = draft) => {
+    onChange(m);
     tick();
-    Animated.timing(grow, { toValue: 0, duration: 180, easing: Easing.in(Easing.cubic), useNativeDriver: false }).start(() => setAt(null));
+    animate(0, () => setOpen(false));
   };
 
-  // The glass grows from the field's height to the wheels' height, evenly up and down, so the
-  // chosen row never moves.
+  // The field grows to the wheels' height and pushes the page down; the chosen row slides to the
+  // middle as it opens, and back to the top as it closes.
   const height = grow.interpolate({ inputRange: [0, 1], outputRange: [ROW, OPEN_H] });
-  const lift = grow.interpolate({ inputRange: [0, 1], outputRange: [0, -(OPEN_H - ROW) / 2] });
   const inner = grow.interpolate({ inputRange: [0, 1], outputRange: [-(OPEN_H - ROW) / 2, 0] });
 
   return (
     <View>
-      <View ref={field} collapsable={false}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={shown == null ? 'Free time, not set. Set' : `Free time ${durShort(shown)}. Change`}
-          onPress={open}
-          style={[styles.field, at && styles.hidden]}
-        >
-          <Columns h={shown == null ? null : Math.floor(shown / 60)} m={shown == null ? null : shown % 60} />
-        </Pressable>
-      </View>
-      {shown == null && !at ? <Text style={styles.hint}>Tap to set</Text> : null}
-
-      {at ? (
-        <Modal transparent visible animationType="none" onRequestClose={close}>
-          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.mute, { opacity: grow }]} />
-          <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityRole="button" accessibilityLabel={`Set free time to ${durShort(draft)}`} />
-          <Animated.View style={[styles.pop, DISSOLVE, { left: at.x, top: Animated.add(at.y, lift), width: at.w, height }]}>
-            <Shell style={[StyleSheet.absoluteFill, styles.glass, liquid ? null : FROSTED]} {...(liquid ? { glassEffectStyle: 'regular' as const } : {})} />
-            <Animated.View style={[styles.popInner, { top: inner }]}>
-              <View pointerEvents="none" style={styles.band} />
-              <View style={styles.wheels}>
-                <Wheel items={HOURS} value={Math.floor(draft / 60)} unit="hr" onChange={(nh) => setDraft((d) => nh * 60 + (d % 60))} />
-                <Wheel items={MINUTES} value={draft % 60} unit="min" onChange={(nm) => setDraft((d) => Math.floor(d / 60) * 60 + nm)} />
-              </View>
-            </Animated.View>
+      <Animated.View style={[styles.field, open && styles.fieldOpen, { height }]}>
+        {open ? (
+          <Animated.View style={[styles.inner, { top: inner }]}>
+            <View pointerEvents="none" style={styles.band} />
+            <View style={styles.wheels}>
+              <Wheel
+                items={HOURS}
+                value={Math.floor(draft / 60)}
+                unit="hr"
+                onChange={(nh) => setDraft((d) => nh * 60 + (d % 60))}
+                onSet={() => set()}
+              />
+              <Wheel
+                items={MINUTES}
+                value={draft % 60}
+                unit="min"
+                onChange={(nm) => setDraft((d) => Math.floor(d / 60) * 60 + nm)}
+                onSet={() => set()}
+              />
+            </View>
+            <LinearGradient pointerEvents="none" colors={[color.slab, color.photoClear]} style={[styles.fade, styles.fadeTop]} />
+            <LinearGradient pointerEvents="none" colors={[color.photoClear, color.slab]} style={[styles.fade, styles.fadeBottom]} />
           </Animated.View>
-        </Modal>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={shown == null ? 'Free time, not set. Set' : `Free time ${durShort(shown)}. Change`}
+            onPress={start}
+            style={styles.closed}
+          >
+            <Columns h={shown == null ? null : Math.floor(shown / 60)} m={shown == null ? null : shown % 60} />
+          </Pressable>
+        )}
+      </Animated.View>
+      {open ? (
+        <Text style={styles.hint}>Tap the outlined time to set it</Text>
+      ) : shown == null ? (
+        <Text style={styles.hint}>Tap to set</Text>
       ) : null}
     </View>
   );
@@ -128,7 +130,19 @@ function Columns({ h, m }: { h: number | null; m: number | null }) {
   );
 }
 
-function Wheel({ items, value, unit, onChange }: { items: number[]; value: number; unit: string; onChange: (v: number) => void }) {
+function Wheel({
+  items,
+  value,
+  unit,
+  onChange,
+  onSet,
+}: {
+  items: number[];
+  value: number;
+  unit: string;
+  onChange: (v: number) => void;
+  onSet: () => void;
+}) {
   const ref = useRef<ScrollViewInstance>(null);
   const index = Math.max(0, items.indexOf(value));
   const [at, setAt] = useState(index);
@@ -160,12 +174,12 @@ function Wheel({ items, value, unit, onChange }: { items: number[]; value: numbe
       settle.current = setTimeout(() => pick(y), 120);
     }
   };
-  const step = (d: number) => {
-    const i = Math.max(0, Math.min(items.length - 1, index + d));
+  const go = (i: number) => {
     setAt(i);
     ref.current?.scrollTo({ y: i * ROW, animated: true });
     onChange(items[i]);
   };
+  const step = (d: number) => go(Math.max(0, Math.min(items.length - 1, index + d)));
 
   return (
     <View
@@ -174,8 +188,12 @@ function Wheel({ items, value, unit, onChange }: { items: number[]; value: numbe
       accessibilityRole="adjustable"
       accessibilityLabel={`Free time, ${unit === 'hr' ? 'hours' : 'minutes'}`}
       accessibilityValue={{ text: `${value} ${unit}` }}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-      onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, { name: 'activate', label: 'Set' }]}
+      onAccessibilityAction={(e) => {
+        const n = e.nativeEvent.actionName;
+        if (n === 'activate') onSet();
+        else step(n === 'increment' ? 1 : -1);
+      }}
     >
       <ScrollView
         ref={ref}
@@ -192,43 +210,29 @@ function Wheel({ items, value, unit, onChange }: { items: number[]; value: numbe
         contentContainerStyle={styles.pad}
       >
         {items.map((n, i) => (
-          <View
+          // Tap the chosen row to set it; tap another to turn to it.
+          <Pressable
             key={n}
+            onPress={() => (i === at ? onSet() : go(i))}
             style={[styles.row, { opacity: FADE[Math.abs(i - at)] ?? 0 }, web ? ({ scrollSnapAlign: 'center', transition: 'opacity 120ms' } as object) : null]}
           >
             <Text style={styles.num}>{unit === 'min' ? pad(n) : n}</Text>
-            {/* The unit only on the chosen row, as on the iPhone. */}
             <Text style={[styles.unit, i !== at && styles.unitOff]}>{unit}</Text>
-          </View>
+          </Pressable>
         ))}
       </ScrollView>
     </View>
   );
 }
 
-/**
- * Web and Android stand-in for Liquid Glass: the page's own colour, see-through, the page blurred
- * under it. No edge and no shadow; on the web the top and bottom dissolve into the page.
- */
-const FROSTED = {
-  backgroundColor: color.veil,
-  backdropFilter: 'blur(24px)',
-  WebkitBackdropFilter: 'blur(24px)',
-} as unknown as ViewStyle;
-const DISSOLVE = (web
-  ? { maskImage: 'linear-gradient(transparent, #000 28%, #000 72%, transparent)', WebkitMaskImage: 'linear-gradient(transparent, #000 28%, #000 72%, transparent)' }
-  : null) as unknown as ViewStyle;
-
 const styles = StyleSheet.create({
-  // Same squircle and height as the pay field.
-  field: { height: ROW, borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.slab },
-  hidden: { opacity: 0 },
-  mute: { backgroundColor: color.mute },
+  // Same squircle and height as the pay field; it grows in place when opened.
+  field: { borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.slab, overflow: 'hidden' },
+  fieldOpen: { borderRadius: 20 },
+  closed: { height: ROW },
+  inner: { position: 'absolute', left: 0, right: 0, height: OPEN_H },
   hint: { ...type.bodyTiny, color: color.sub, marginTop: 6 },
-  pop: { position: 'absolute', overflow: 'hidden', borderRadius: 20, borderCurve: 'continuous' },
-  glass: { borderRadius: 20, borderCurve: 'continuous' },
-  popInner: { position: 'absolute', left: 0, right: 0, height: OPEN_H },
-  // The chosen row: where the field was, the field's own surface with the editing ring.
+  // The chosen row, ringed while you edit.
   band: {
     position: 'absolute',
     left: 0,
@@ -237,7 +241,7 @@ const styles = StyleSheet.create({
     height: ROW,
     borderRadius: 16,
     borderCurve: 'continuous',
-    backgroundColor: color.slab,
+    backgroundColor: color.slab2,
     boxShadow: `inset 0 0 0 2px ${color.ink}`,
   },
   wheels: { flexDirection: 'row', height: '100%' },
@@ -249,4 +253,7 @@ const styles = StyleSheet.create({
   numOff: { color: color.sub },
   unit: { ...type.bodyStrong, color: color.ink, minWidth: 34 },
   unitOff: { color: color.photoClear },
+  fade: { position: 'absolute', left: 0, right: 0, height: ROW * 1.2 },
+  fadeTop: { top: 0 },
+  fadeBottom: { bottom: 0 },
 });
