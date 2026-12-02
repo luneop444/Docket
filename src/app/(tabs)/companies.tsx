@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Image, Linking, StyleSheet, TextInput, View } from 'react-native';
+import { Image, Linking, StyleSheet, Text, TextInput, View } from 'react-native';
 import { LOGOS } from '../../components/carrierLogos';
 import { PageHead, Screen } from '../../components/Chrome';
 import { EdgeLight } from '../../components/EdgeLight';
@@ -80,6 +80,8 @@ function Group({ title, list }: { title?: string; list: Policy[] }) {
 
 /** Width of the logo slot on your company's card, in points. */
 const LOGO_SLOT = 84;
+/** TEMP: text layout to render, from ?txt= on web. */
+const TXT = typeof window !== 'undefined' ? (window.location?.search.match(/txt=([GHIJ])/)?.[1] ?? 'now') : 'now';
 
 const SORTS: { key: CompanySort; label: string }[] = [
   { key: 'rate', label: 'Top rate' },
@@ -139,6 +141,20 @@ export default function Companies() {
   const [rateWord, afterRate] = rulesShort(s.rules).split('/hr after ');
   const rate = `${rateWord}/hr`;
   const freeText = `${afterRate.split(',')[0]} free`;
+  const from = s.rules.start === 'appt' ? 'appointment' : 'arrival';
+  const freeLong = s.rules.free % 60 === 0 ? `${s.rules.free / 60} hour${s.rules.free === 60 ? '' : 's'} free` : freeText;
+  const logoEl = logo ? (
+    <View style={styles.plate}>
+      <Image
+        source={logo.src}
+        style={{ width: LOGO_SLOT, height: LOGO_SLOT * (logo.h / logo.w), transform: [{ translateX: ((logo.nudge ?? 0) * LOGO_SLOT) / logo.w }] }}
+        resizeMode="contain"
+        accessibilityIgnoresInvertColors
+      />
+    </View>
+  ) : (
+    <T v="bodyStrong">{s.company ?? 'Your company'}</T>
+  );
   const found = searchPolicies(
     POLICIES.filter((p) => p.company !== s.company),
     query,
@@ -158,7 +174,12 @@ export default function Companies() {
       >
         <EdgeLight at={0.55} to={1} small />
         <View style={styles.tileTop}>
-          {logo ? (
+          {TXT === 'J' ? (
+            <View style={styles.logoRow}>
+              {logoEl}
+              <T v="bodySmall" c={color.sub}>Your company</T>
+            </View>
+          ) : logo ? (
             <View style={styles.plate}>
               <Image
                 source={logo.src}
@@ -175,9 +196,45 @@ export default function Companies() {
           <ChevronRight size={24} c={color.ink} />
         </View>
         <Gap h={18} />
-        <Figure text={rate} split={rate.length - 3} style={[type.numberL, styles.tileFigure]} />
-        <Gap h={4} />
-        <T v="bodySmall" c={color.sub}>{`Your company · after ${freeText}, from ${s.rules.start === 'appt' ? 'appointment' : 'arrival'}`}</T>
+        {TXT === 'G' ? (
+          <>
+            {/* G: digits large, unit small, as Today's timer; "Your company" leads the line. */}
+            <View style={styles.figureRow}>
+              <Text style={[type.numberL, styles.tileFigure]}>{rateWord}</Text>
+              <Text style={[type.numberS, styles.tileFigure]}>/hr</Text>
+            </View>
+            <Gap h={4} />
+            <T v="bodySmall" c={color.sub}>{`Your company · ${freeLong}, from ${from}`}</T>
+          </>
+        ) : TXT === 'H' ? (
+          <>
+            {/* H: the free time gets its own line in white, next in rank after the rate. */}
+            <Figure text={rate} split={rate.length - 3} style={[type.numberL, styles.tileFigure]} />
+            <Gap h={6} />
+            <T v="bodyStrong" c={color.ink}>{`After ${freeLong}`}</T>
+            <T v="bodySmall" c={color.sub}>{`Counted from ${from} · your company`}</T>
+          </>
+        ) : TXT === 'I' ? (
+          <>
+            {/* I: one plain sentence under the rate. */}
+            <Figure text={rate} split={rate.length - 3} style={[type.numberL, styles.tileFigure]} />
+            <Gap h={6} />
+            <T v="body" c={color.sub}>{`What your company pays after ${freeLong}, counted from ${from}.`}</T>
+          </>
+        ) : TXT === 'J' ? (
+          <>
+            {/* J: "Your company" goes up by the logo; the line under the rate is only the terms. */}
+            <Figure text={rate} split={rate.length - 3} style={[type.numberL, styles.tileFigure]} />
+            <Gap h={4} />
+            <T v="bodySmall" c={color.sub}>{`After ${freeLong} · from ${from}`}</T>
+          </>
+        ) : (
+          <>
+            <Figure text={rate} split={rate.length - 3} style={[type.numberL, styles.tileFigure]} />
+            <Gap h={4} />
+            <T v="bodySmall" c={color.sub}>{`Your company · after ${freeText}, from ${from}`}</T>
+          </>
+        )}
       </Tappable>
 
       <Gap h={32} />
@@ -224,6 +281,8 @@ const styles = StyleSheet.create({
   tile: { padding: 20, paddingBottom: 30, borderRadius: 32, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab },
   // White behind the logo: most logos vanish on a dark card.
   plate: { backgroundColor: color.logoPlate, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 },
+  logoRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  figureRow: { flexDirection: 'row', alignItems: 'baseline' },
   tileTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 40 },
   tileFigure: { color: color.ink, fontVariant: ['tabular-nums'] },
   // The same field as the company picker's search: fill and a 1px edge, no lift.
