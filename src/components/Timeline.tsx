@@ -153,8 +153,8 @@ const styles = StyleSheet.create({
   rail: { width: 30, alignItems: 'center' },
   node: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   done: { backgroundColor: color.ink },
-  // Figma: lime with a lime glow (60%, blur 12).
-  current: { backgroundColor: color.signal, boxShadow: '0 0 12px rgba(212,245,77,0.6)' },
+  // Lime, no glow (Edward, 2 Dec).
+  current: { backgroundColor: color.signal },
   // Figma: white, 1 line border, a soft shadow (the ink at 8%, blur 6).
   upcoming: { backgroundColor: color.bg, borderWidth: 1, borderColor: color.line, boxShadow: '0 0 6px rgba(28,28,28,0.08)' },
   segment: { flex: 1, width: 3 },
