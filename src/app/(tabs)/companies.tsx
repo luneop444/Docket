@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Image, Linking, StyleSheet, TextInput, View } from 'react-native';
+import { Image, Linking, StyleSheet, Text, TextInput, View } from 'react-native';
 import { LOGOS } from '../../components/carrierLogos';
 import { PageHead, Screen } from '../../components/Chrome';
 import { EdgeLight } from '../../components/EdgeLight';
@@ -81,7 +81,7 @@ function Group({ title, list }: { title?: string; list: Policy[] }) {
 /** Width of the logo slot on your company's card, in points. */
 const LOGO_SLOT = 84;
 /** TEMP: card layout to render, from ?card= on web. */
-const CARD: 'A' | 'B' | 'C' = typeof window !== 'undefined' && /card=([ABC])/.test(window.location?.search ?? '') ? (window.location.search.match(/card=([ABC])/)![1] as 'A' | 'B' | 'C') : 'A';
+const CARD: 'D' | 'E' | 'F' = typeof window !== 'undefined' && /card=([DEF])/.test(window.location?.search ?? '') ? (window.location.search.match(/card=([DEF])/)![1] as 'D' | 'E' | 'F') : 'D';
 
 const SORTS: { key: CompanySort; label: string }[] = [
   { key: 'rate', label: 'Top rate' },
@@ -142,6 +142,24 @@ export default function Companies() {
   const rate = `${rateWord}/hr`;
   const freeText = `${afterRate.split(',')[0]} free`;
   const from = s.rules.start === 'appt' ? 'appointment' : 'arrival';
+  const freeShort = afterRate.split(',')[0];
+  const freeMin = s.rules.free;
+  const freeLong = freeMin % 60 === 0 ? `${freeMin / 60} hour${freeMin === 60 ? '' : 's'} free` : `${freeShort} free`;
+  const rated = POLICIES.filter((p) => p.rate != null && p.company !== s.company);
+  const withRate = rated.length;
+  const below = rated.filter((p) => (p.rate ?? 0) < s.rules.rate).length;
+  const smallLogo = logo ? (
+    <View style={styles.plateSmall}>
+      <Image
+        source={logo.src}
+        style={{ width: 70, height: 70 * (logo.h / logo.w), transform: [{ translateX: ((logo.nudge ?? 0) * 70) / logo.w }] }}
+        resizeMode="contain"
+        accessibilityIgnoresInvertColors
+      />
+    </View>
+  ) : (
+    <T v="bodyStrong">{s.company ?? 'Your company'}</T>
+  );
   const logoEl = logo ? (
     <View style={styles.plate}>
       <Image
@@ -170,59 +188,56 @@ export default function Companies() {
         style={[styles.tile, paidGlow?.card]}
       >
         <EdgeLight at={0.55} to={1} small />
-        {CARD === 'A' ? (
+        {CARD === 'D' ? (
           <>
-            {/* A: says what it is first, then whose; the rate leads; a plain chevron. */}
+            {/* D: the rate set like Today's hero figure (digits large, unit small); one plain line
+                for the free time; the logo small, so the number leads. */}
             <View style={styles.tileTop}>
-              <View style={styles.flex}>
-                <T v="labelSmall" c={color.sub}>Your company</T>
-                <Gap h={8} />
-                {logoEl ?? <T v="bodyStrong">{s.company ?? 'Not set'}</T>}
-              </View>
-              <ChevronRight size={18} c={color.sub} />
+              {smallLogo}
+              <T v="bodySmall" c={color.sub}>Your company</T>
             </View>
-            <Gap h={18} />
-            <Figure text={rate} split={rate.length - 3} style={[type.numberL, styles.tileFigure]} />
-            <Gap h={4} />
-            <T v="bodySmall" c={color.sub}>{`After ${freeText}, from ${from}`}</T>
+            <Gap h={24} />
+            <View style={styles.figureRow} accessible accessibilityLabel={`${rate}`}>
+                <Text style={[type.displayTimer, styles.tileFigure, styles.optical]}>{rateWord}</Text>
+                <Text style={styles.unit}>/hr</Text>
+              </View>
+            <Gap h={6} />
+            <T v="body" c={color.sub}>{`${freeLong}, counted from ${from}`}</T>
           </>
-        ) : CARD === 'B' ? (
+        ) : CARD === 'E' ? (
           <>
-            {/* B: both halves of the policy as equals, since the list below compares both. */}
-            <View style={styles.tileTop}>
-              {logoEl ?? <T v="bodyStrong">{s.company ?? 'Your company'}</T>}
-              <View style={styles.rowEnd}>
-                <T v="bodySmall" c={color.sub}>Your rules</T>
-                <ChevronRight size={16} c={color.sub} />
+            {/* E: the two halves of the policy at opposite corners, on one baseline. */}
+            {smallLogo}
+            <Gap h={28} />
+            <View style={styles.split}>
+              <View style={styles.figureRow} accessible accessibilityLabel={`${rate}`}>
+                <Text style={[type.displayTimer, styles.tileFigure, styles.optical]}>{rateWord}</Text>
+                <Text style={styles.unit}>/hr</Text>
               </View>
-            </View>
-            <Gap h={22} />
-            <View style={styles.stats}>
-              <View style={styles.flex}>
-                <Figure text={rate} split={rate.length - 3} style={[type.numberM, styles.tileFigure]} />
-                <Gap h={2} />
-                <T v="bodySmall" c={color.sub}>Detention rate</T>
-              </View>
-              <View style={styles.statRule} />
-              <View style={styles.flex}>
-                <T v="numberM" c={color.ink}>{freeText.replace(' free', '')}</T>
-                <Gap h={2} />
-                <T v="bodySmall" c={color.sub}>{`Free, from ${from}`}</T>
+              <View style={styles.splitEnd}>
+                <T v="numberS" c={color.ink}>{freeShort} free</T>
+                <T v="bodySmall" c={color.sub}>{`from ${from}`}</T>
               </View>
             </View>
           </>
         ) : (
           <>
-            {/* C: one row, like the company rows under it, so it reads as the first of them. */}
-            <View style={styles.compact}>
-              {logoEl ?? <T v="bodyStrong">{s.company ?? 'Your company'}</T>}
-              <View style={styles.flex}>
-                <T v="labelSmall" c={color.sub}>Your company</T>
-                <Figure text={rate} split={rate.length - 3} style={[type.numberM, styles.tileFigure]} />
-                <T v="bodySmall" c={color.sub}>{`After ${freeText}, from ${from}`}</T>
-              </View>
-              <ChevronRight size={18} c={color.sub} />
+            {/* F: D, plus what the card is for: where your rate sits among the companies below. */}
+            <View style={styles.tileTop}>
+              {smallLogo}
+              <T v="bodySmall" c={color.sub}>Your company</T>
             </View>
+            <Gap h={24} />
+            <View style={styles.figureRow} accessible accessibilityLabel={`${rate}`}>
+                <Text style={[type.displayTimer, styles.tileFigure, styles.optical]}>{rateWord}</Text>
+                <Text style={styles.unit}>/hr</Text>
+              </View>
+            <Gap h={6} />
+            <T v="body" c={color.sub}>{`${freeLong}, counted from ${from}`}</T>
+            <Gap h={18} />
+            <View style={styles.hair} />
+            <Gap h={14} />
+            <T v="bodySmall" c={color.ink}>{`Pays more per hour of waiting than ${below} of the ${withRate} companies below with a published rate.`}</T>
           </>
         )}
       </Tappable>
@@ -272,6 +287,13 @@ const styles = StyleSheet.create({
   // White behind the logo: most logos vanish on a dark card.
   plate: { backgroundColor: color.logoPlate, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6, alignSelf: 'flex-start' },
   flex: { flex: 1 },
+  plateSmall: { backgroundColor: color.logoPlate, borderRadius: 9, paddingHorizontal: 7, paddingVertical: 4, alignSelf: 'flex-start' },
+  figureRow: { flexDirection: 'row', alignItems: 'baseline' },
+  optical: { marginLeft: -4 },
+  unit: { ...type.numberM, color: color.ink },
+  split: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  splitEnd: { alignItems: 'flex-end', paddingBottom: 6 },
+  hair: { height: StyleSheet.hairlineWidth, backgroundColor: color.line },
   rowEnd: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   stats: { flexDirection: 'row', alignItems: 'flex-start', gap: 16 },
   statRule: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: color.line },
