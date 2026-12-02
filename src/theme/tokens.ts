@@ -315,7 +315,8 @@ function figure(
 
 export const type = {
   displayTimer: figure('medium', 84, 0.92, -4.5),
-  h1: style('medium', 34, 1.05, -2.5),
+  // Welcome only. 1.12 and -1.5%: at 1.05 and -2.5% the three lines nearly touched and read squeezed (Edward, 2 Dec).
+  h1: style('medium', 34, 1.12, -1.5),
   h2: style('medium', 24, 1.12, -1.8),
   numberL: figure('medium', 48, 1, -3),
   numberM: figure('medium', 32, 1, -3),

@@ -36,7 +36,8 @@ export default function Welcome() {
       }
     >
       <Gap h={24} />
-      <T v="h1">Know what you’re owed for every hour at the dock.</T>
+      {/* Broken on the phrases: wrapping by width split "every / hour". */}
+      <T v="h1">{'Know what you’re\nowed for every hour\nat the dock.'}</T>
       <Gap h={32} />
       <View style={styles.steps}>
         {STEPS.map((s) => (
