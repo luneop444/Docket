@@ -7,10 +7,11 @@ import { Tappable } from '../components/Tappable';
 import { SearchIcon } from '../components/Icons';
 import { TruckArt } from '../components/Thumbs';
 import { INDEX_LETTERS, LetterIndex } from '../components/LetterIndex';
+import { LiquidGroup, LiquidPill } from '../components/LiquidGlass';
 import { Gap, noFocusRing, Option, T } from '../components/ui';
 import { COMPANIES, SUGGESTED } from '../logic/sampleData';
 import { useStore } from '../state/AppStore';
-import { color, glass, glassEdge, glassLift, glassRim, isDark, type } from '../theme/tokens';
+import { color, glass, isDark, type } from '../theme/tokens';
 
 /** Setup step 2: who the driver works for. Real carrier names only; no made-up stats beside them. */
 export default function PickCompany() {
@@ -20,6 +21,7 @@ export default function PickCompany() {
   const { top } = useInsets();
   const fieldY = useRef(0);
   const [docked, setDocked] = useState(false);
+  const [floatW, setFloatW] = useState(0);
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
   const field = useRef<TextInputInstance>(null);
@@ -109,25 +111,35 @@ export default function PickCompany() {
         <>
           <LetterIndex onLetter={jump} visible={showIndex && !q} />
           {docked ? (
-            <View style={[styles.float, { top: top + BAR_H + 6 }, focused && styles.fieldFocus]}>
-              <SearchIcon c={color.faint} />
-              <TextInput
-                value={query}
-                onChangeText={setQuery}
-                onFocus={() => setFocused(true)}
-                onBlur={() => {
-                  blurredAt.current = Date.now();
-                  setFocused(false);
-                }}
-                placeholder="Search or add your company"
-                placeholderTextColor={color.sub}
-                autoCorrect={false}
-                autoComplete="off"
-                style={styles.input}
-                accessibilityLabel="Company name"
-                returnKeyType="go"
-                onSubmitEditing={submit}
-              />
+            // The same liquid glass as the back and step pills above it (LiquidPill): lens,
+            // frost, tint, rims. It was a flat tint with the glass shadows (Edward, 2 Dec).
+            <View style={[styles.float, { top: top + BAR_H + 6 }]} pointerEvents="box-none" onLayout={(e) => setFloatW(Math.round(e.nativeEvent.layout.width))}>
+              {floatW ? (
+                <LiquidGroup>
+                  <LiquidPill w={floatW} h={50}>
+                    <View style={styles.floatRow}>
+                      <SearchIcon c={color.faint} />
+                      <TextInput
+                        value={query}
+                        onChangeText={setQuery}
+                        onFocus={() => setFocused(true)}
+                        onBlur={() => {
+                          blurredAt.current = Date.now();
+                          setFocused(false);
+                        }}
+                        placeholder="Search or add your company"
+                        placeholderTextColor={color.sub}
+                        autoCorrect={false}
+                        autoComplete="off"
+                        style={styles.input}
+                        accessibilityLabel="Company name"
+                        returnKeyType="go"
+                        onSubmitEditing={submit}
+                      />
+                    </View>
+                  </LiquidPill>
+                </LiquidGroup>
+              ) : null}
             </View>
           ) : null}
         </>
@@ -281,21 +293,9 @@ const styles = StyleSheet.create({
     backgroundColor: color.glass,
     boxShadow: `inset 0 0 0 1px ${color.track}`,
   },
-  // Docked under the bar, floating over the list like the tab bar: its tint and the glass edge, lift and rim.
-  float: {
-    position: 'absolute',
-    left: 20,
-    right: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    height: 50,
-    paddingHorizontal: 16,
-    borderRadius: 25,
-    borderCurve: 'continuous',
-    backgroundColor: color.bar,
-    boxShadow: `${glassEdge}, ${glassLift}, ${glassRim}`,
-  },
+  // Docked under the bar: where the glass pill sits; the pill is LiquidPill, 50 tall like the field.
+  float: { position: 'absolute', left: 20, right: 20, height: 50 },
+  floatRow: { flex: 1, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
   hidden: { opacity: 0 },
   fieldFocus: { backgroundColor: color.bg, boxShadow: `inset 0 0 0 2px ${color.ink}` },
   // One squircle per carrier: 16 padding, the logo then its name. The logos are transparent,
