@@ -146,7 +146,7 @@ export function RuleEditor({ unset, onSet }: { unset?: Set<keyof Rules>; onSet?:
                 if (v && Number.isFinite(n)) set('rate', n);
               }}
             />
-            <T v="bodyTiny">Dollars per hour, from your paperwork.</T>
+            <T v="bodyTiny">Dollars per hour.</T>
           </View>
         ) : (
           <Stepper
@@ -163,7 +163,7 @@ export function RuleEditor({ unset, onSet }: { unset?: Set<keyof Rules>; onSet?:
             <T v="bodyStrong">Off-duty breaks still count</T>
             {blank('breaksCount') ? null : (
               <T v="bodyTiny">
-                {r.breaksCount ? 'Breaks at the dock are paid as detention.' : 'Your company subtracts breaks from detention.'}
+                {r.breaksCount ? 'Breaks count toward detention.' : 'Breaks don’t count toward detention.'}
               </T>
             )}
           </View>

@@ -47,7 +47,7 @@ export default function EditRules() {
       <T v="h2">{named ? `${named}’s detention rules` : 'Your detention rules'}</T>
       <Gap h={8} />
       <T v="body" c={color.sub}>
-        From your onboarding paperwork or driver handbook. Dispatch can tell you if you’re not sure. You can change them later.
+        Enter the numbers from your company’s detention policy. You can change them later.
       </T>
       <Gap h={24} />
       <RuleEditor
