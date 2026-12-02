@@ -225,9 +225,7 @@ function AtTheDock() {
       </View>
       <Gap h={56} />
       <Gap h={24} />
-      {/* The times can be fixed (arrival, leaving, break), or a wrong stop cancelled from the same
-          sheet: the way in sits with them, worded as the way out when Docket got it wrong. */}
-      <Timeline events={events} glow footer={<Link label={FIX_LABEL} onPress={a.openFix} />} />
+      <Timeline events={events} glow />
       <Gap h={16} />
       {st.live ? (
         <>
@@ -235,6 +233,10 @@ function AtTheDock() {
           <Gap h={16} />
         </>
       ) : null}
+      {/* The times can be fixed (arrival, leaving, break), or a wrong stop cancelled from the same
+          sheet. Under the card, not in it: inside, it sat in the brightest part of the glow and read
+          at about 4:1 (Edward, 1 Dec). Same place as on every other stop screen. */}
+      <Link label={FIX_LABEL} onPress={a.openFix} />
     </View>
   );
 }

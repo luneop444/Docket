@@ -15,7 +15,7 @@ const web = Platform.OS === 'web';
  * then a gradient band along the bottom edge only, 1 Dec.)
  * Put it first inside the card, so the content sits on top.
  */
-export function EdgeLight({ at, to, small, tone = 'lime' }: { at: number; to?: number; small?: boolean; tone?: 'lime' | 'flag' }) {
+export function EdgeLight({ at, to, small, tone = 'lime', rim = true }: { at: number; to?: number; small?: boolean; tone?: 'lime' | 'flag'; rim?: boolean }) {
   const g = tone === 'flag' ? flagGlow : paidGlow;
   if (!g) return null;
   const a = Math.round(at * 100);
@@ -23,7 +23,7 @@ export function EdgeLight({ at, to, small, tone = 'lime' }: { at: number; to?: n
   const fade = `linear-gradient(to bottom, transparent ${a}%, black ${b}%)`;
   if (web) {
     return (
-      <Glow g={g} at={at}>
+      <Glow g={g} at={at} rim={rim}>
       <View
         pointerEvents="none"
         style={[
@@ -36,7 +36,7 @@ export function EdgeLight({ at, to, small, tone = 'lime' }: { at: number; to?: n
     );
   }
   return (
-    <Glow g={g} at={at}>
+    <Glow g={g} at={at} rim={rim}>
       <PhoneLight at={a / 100} to={b / 100} shadow={small ? g.edgeSmall : g.edge} />
     </Glow>
   );
@@ -45,12 +45,13 @@ export function EdgeLight({ at, to, small, tone = 'lime' }: { at: number; to?: n
 /**
  * The rest of the light, from Edward's reference (1 Dec), measured off it: a rim on every edge,
  * the top too; and a fill that rises from the bottom, slow then fast. Softer than the reference,
- * so text stays readable: faint (about 5–14%) where text sits, 45–75% only along the bottom edge.
+ * so text stays readable: faint (about 4–10%) where text sits, 26–45% along the bottom edge, since a card can have a
+ * link down there (the stop timeline's Fix it).
  * Same shape for lime and red. The fill starts no higher than the middle, so a card lit from near
  * its top (the flagged card) isn't flooded. Both are plain shadows and gradients, so the phone
  * draws them as the web does.
  */
-function Glow({ g, at, children }: { g: NonNullable<typeof paidGlow>; at: number; children: ReactNode }) {
+function Glow({ g, at, rim, children }: { g: NonNullable<typeof paidGlow>; at: number; rim: boolean; children: ReactNode }) {
   // Toned down (Edward, 1 Dec: "not THAT much glow, don't let it be distracting or unreadable"):
   // the fill starts lower and stays faint where text sits, and only the last strip, the card's
   // bottom padding, gets bright.
@@ -62,10 +63,10 @@ function Glow({ g, at, children }: { g: NonNullable<typeof paidGlow>; at: number
       {/* The card's corners clip a plain wrapper: the gradient itself has none, since the web's
           squircle corners clear the background image of anything rounded. */}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.light, styles.clip]}>
-        <LinearGradient colors={[c(0), c(0.05), c(0.14), c(0.45), c(0.75)]} locations={[from, p(0.4), p(0.7), p(0.92), 1]} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={[c(0), c(0.04), c(0.1), c(0.26), c(0.45)]} locations={[from, p(0.4), p(0.7), p(0.92), 1]} style={StyleSheet.absoluteFill} />
       </View>
       {children}
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.light, { boxShadow: g.rim } as object]} />
+      {rim ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.light, { boxShadow: g.rim } as object]} /> : null}
     </>
   );
 }
