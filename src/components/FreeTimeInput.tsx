@@ -5,7 +5,6 @@ import {
   Easing,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -16,12 +15,14 @@ import {
 import { durShort } from '../logic/format';
 import { tick } from '../logic/haptics';
 import { color, type } from '../theme/tokens';
+import { Button } from './ui';
 
 /**
  * Free time (Luna, 2 Dec). The field is the wheel's chosen row: "2 hr 00 min", laid out exactly
- * as the wheels lay it out. Tap it and the field itself opens into the wheels, pushing the page
- * down; tap the chosen row again (or another row, which turns to it first) to set it, and it
- * closes back up. Nothing floats over the page, and nothing is saved while the wheels turn.
+ * as the wheels lay it out. Tap it and it opens in place, pushing the page down: the field stays
+ * the one solid surface (ringed while you edit), and the other numbers turn on a drum above and
+ * below it, tilting and fading into the page like the iPhone's wheels. Done (or a tap on the
+ * ringed time) sets it and closes it. Nothing is saved while the wheels turn.
  *
  * Range (researched, 2 Dec): detention free time on a live load is a contract number, 2 hours
  * by far the most common, 1–3 hours the usual span. Dropped trailers get days, but that's the
@@ -36,8 +37,6 @@ const MINUTES = [0, 15, 30, 45];
 const STEP = 15;
 const MAX = 4 * 60 + 45;
 const web = Platform.OS === 'web';
-/** How strongly a row shows, by its distance from the chosen row. */
-const FADE = [1, 0.5, 0.2];
 
 const snap = (m: number) => Math.min(MAX, Math.max(0, Math.round(m / STEP) * STEP));
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -49,7 +48,7 @@ export function FreeTimeInput({ value, onChange }: { value: number | null; onCha
   const shown = value == null ? null : snap(value);
 
   const animate = (to: 0 | 1, done?: () => void) =>
-    Animated.timing(grow, { toValue: to, duration: to ? 260 : 200, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(done);
+    Animated.timing(grow, { toValue: to, duration: to ? 280 : 220, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(done);
 
   const start = () => {
     setDraft(snap(value ?? 120));
@@ -57,41 +56,31 @@ export function FreeTimeInput({ value, onChange }: { value: number | null; onCha
     tick();
     animate(1);
   };
-  const set = (m = draft) => {
-    onChange(m);
+  const set = () => {
+    onChange(draft);
     tick();
     animate(0, () => setOpen(false));
   };
 
-  // The field grows to the wheels' height and pushes the page down; the chosen row slides to the
-  // middle as it opens, and back to the top as it closes.
+  // The space grows to the wheels' height and pushes the page down; the chosen row slides to the
+  // middle as it opens and back as it closes, and the drum fades in around it.
   const height = grow.interpolate({ inputRange: [0, 1], outputRange: [ROW, OPEN_H] });
   const inner = grow.interpolate({ inputRange: [0, 1], outputRange: [-(OPEN_H - ROW) / 2, 0] });
+  const drum = grow.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 0.2, 1] });
 
   return (
     <View>
-      <Animated.View style={[styles.field, open && styles.fieldOpen, { height }]}>
+      <Animated.View style={[styles.space, { height }]}>
         {open ? (
           <Animated.View style={[styles.inner, { top: inner }]}>
             <View pointerEvents="none" style={styles.band} />
-            <View style={styles.wheels}>
-              <Wheel
-                items={HOURS}
-                value={Math.floor(draft / 60)}
-                unit="hr"
-                onChange={(nh) => setDraft((d) => nh * 60 + (d % 60))}
-                onSet={() => set()}
-              />
-              <Wheel
-                items={MINUTES}
-                value={draft % 60}
-                unit="min"
-                onChange={(nm) => setDraft((d) => Math.floor(d / 60) * 60 + nm)}
-                onSet={() => set()}
-              />
-            </View>
-            <LinearGradient pointerEvents="none" colors={[color.slab, color.photoClear]} style={[styles.fade, styles.fadeTop]} />
-            <LinearGradient pointerEvents="none" colors={[color.photoClear, color.slab]} style={[styles.fade, styles.fadeBottom]} />
+            <Animated.View style={[styles.wheels, { opacity: drum }]}>
+              <Wheel items={HOURS} value={Math.floor(draft / 60)} unit="hr" onChange={(nh) => setDraft((d) => nh * 60 + (d % 60))} onSet={set} />
+              <Wheel items={MINUTES} value={draft % 60} unit="min" onChange={(nm) => setDraft((d) => Math.floor(d / 60) * 60 + nm)} onSet={set} />
+            </Animated.View>
+            {/* The drum turns away into the page: its own colour at the top and bottom edges. */}
+            <LinearGradient pointerEvents="none" colors={[color.canvas, color.photoClear]} style={[styles.fade, styles.fadeTop]} />
+            <LinearGradient pointerEvents="none" colors={[color.photoClear, color.canvas]} style={[styles.fade, styles.fadeBottom]} />
           </Animated.View>
         ) : (
           <Pressable
@@ -105,7 +94,9 @@ export function FreeTimeInput({ value, onChange }: { value: number | null; onCha
         )}
       </Animated.View>
       {open ? (
-        <Text style={styles.hint}>Tap the outlined time to set it</Text>
+        <Animated.View style={[styles.doneRow, { opacity: drum }]}>
+          <Button label="Done" small onPress={set} />
+        </Animated.View>
       ) : shown == null ? (
         <Text style={styles.hint}>Tap to set</Text>
       ) : null}
@@ -146,6 +137,7 @@ function Wheel({
   const ref = useRef<ScrollViewInstance>(null);
   const index = Math.max(0, items.indexOf(value));
   const [at, setAt] = useState(index);
+  const [y] = useState(() => new Animated.Value(index * ROW));
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Open on the value; after that the finger leads and the value follows.
@@ -155,15 +147,16 @@ function Wheel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const clamp = (y: number) => Math.max(0, Math.min(items.length - 1, Math.round(y / ROW)));
-  const pick = (y: number) => {
-    const i = clamp(y);
+  const clamp = (v: number) => Math.max(0, Math.min(items.length - 1, Math.round(v / ROW)));
+  const pick = (v: number) => {
+    const i = clamp(v);
     ref.current?.scrollTo({ y: i * ROW, animated: true });
     if (items[i] !== value) onChange(items[i]);
   };
-  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const y = e.nativeEvent.contentOffset.y;
-    const i = clamp(y);
+  const follow = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const v = e.nativeEvent.contentOffset.y;
+    y.setValue(v);
+    const i = clamp(v);
     if (i !== at) {
       setAt(i);
       tick();
@@ -171,7 +164,7 @@ function Wheel({
     // The web has no momentum-end event: settle once the scrolling stops.
     if (web) {
       if (settle.current) clearTimeout(settle.current);
-      settle.current = setTimeout(() => pick(y), 120);
+      settle.current = setTimeout(() => pick(v), 120);
     }
   };
   const go = (i: number) => {
@@ -195,13 +188,13 @@ function Wheel({
         else step(n === 'increment' ? 1 : -1);
       }}
     >
-      <ScrollView
+      <Animated.ScrollView
         ref={ref}
         style={[styles.scroller, web ? ({ scrollSnapType: 'y mandatory' } as object) : null]}
         showsVerticalScrollIndicator={false}
         snapToInterval={ROW}
         decelerationRate="fast"
-        onScroll={onScroll}
+        onScroll={follow}
         scrollEventThrottle={16}
         onMomentumScrollEnd={(e) => pick(e.nativeEvent.contentOffset.y)}
         onScrollEndDrag={(e) => {
@@ -209,30 +202,37 @@ function Wheel({
         }}
         contentContainerStyle={styles.pad}
       >
-        {items.map((n, i) => (
-          // Tap the chosen row to set it; tap another to turn to it.
-          <Pressable
-            key={n}
-            onPress={() => (i === at ? onSet() : go(i))}
-            style={[styles.row, { opacity: FADE[Math.abs(i - at)] ?? 0 }, web ? ({ scrollSnapAlign: 'center', transition: 'opacity 120ms' } as object) : null]}
-          >
-            <Text style={styles.num}>{unit === 'min' ? pad(n) : n}</Text>
-            <Text style={[styles.unit, i !== at && styles.unitOff]}>{unit}</Text>
-          </Pressable>
-        ))}
-      </ScrollView>
+        {items.map((n, i) => {
+          // Where this row sits on the drum: 0 at the ring, ±1 a row away, ±2 at the edge.
+          const r = [(i - 2) * ROW, (i - 1) * ROW, i * ROW, (i + 1) * ROW, (i + 2) * ROW];
+          const tilt = y.interpolate({ inputRange: r, outputRange: ['-56deg', '-26deg', '0deg', '26deg', '56deg'], extrapolate: 'clamp' });
+          const squeeze = y.interpolate({ inputRange: r, outputRange: [-14, -4, 0, 4, 14], extrapolate: 'clamp' });
+          const size = y.interpolate({ inputRange: r, outputRange: [0.84, 0.94, 1, 0.94, 0.84], extrapolate: 'clamp' });
+          const fade = y.interpolate({ inputRange: r, outputRange: [0.18, 0.5, 1, 0.5, 0.18], extrapolate: 'clamp' });
+          return (
+            // Tap the chosen row to set it; tap another to turn to it.
+            <Pressable key={n} onPress={() => (i === at ? onSet() : go(i))} style={web ? ({ scrollSnapAlign: 'center' } as object) : null}>
+              <Animated.View
+                style={[styles.row, { opacity: fade, transform: [{ perspective: 420 }, { translateY: squeeze }, { rotateX: tilt }, { scale: size }] }]}
+              >
+                <Text style={styles.num}>{unit === 'min' ? pad(n) : n}</Text>
+                <Text style={[styles.unit, i !== at && styles.unitOff]}>{unit}</Text>
+              </Animated.View>
+            </Pressable>
+          );
+        })}
+      </Animated.ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  // Same squircle and height as the pay field; it grows in place when opened.
-  field: { borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.slab, overflow: 'hidden' },
-  fieldOpen: { borderRadius: 20 },
-  closed: { height: ROW },
+  space: { overflow: 'hidden' },
+  // Closed, it's the pay field's squircle.
+  closed: { height: ROW, borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.slab },
   inner: { position: 'absolute', left: 0, right: 0, height: OPEN_H },
   hint: { ...type.bodyTiny, color: color.sub, marginTop: 6 },
-  // The chosen row, ringed while you edit.
+  // The field, staying the one surface while it's open, ringed while you edit.
   band: {
     position: 'absolute',
     left: 0,
@@ -241,7 +241,7 @@ const styles = StyleSheet.create({
     height: ROW,
     borderRadius: 16,
     borderCurve: 'continuous',
-    backgroundColor: color.slab2,
+    backgroundColor: color.slab,
     boxShadow: `inset 0 0 0 2px ${color.ink}`,
   },
   wheels: { flexDirection: 'row', height: '100%' },
@@ -253,7 +253,8 @@ const styles = StyleSheet.create({
   numOff: { color: color.sub },
   unit: { ...type.bodyStrong, color: color.ink, minWidth: 34 },
   unitOff: { color: color.photoClear },
-  fade: { position: 'absolute', left: 0, right: 0, height: ROW * 1.2 },
+  fade: { position: 'absolute', left: 0, right: 0, height: ROW * 1.1 },
   fadeTop: { top: 0 },
   fadeBottom: { bottom: 0 },
+  doneRow: { marginTop: 8 },
 });
