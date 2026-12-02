@@ -8,13 +8,13 @@
  *
  * Decorative: the row beside the art carries the words, so the art is hidden from screen readers.
  */
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import Svg, { Circle, Defs, Ellipse, LinearGradient as SvgGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import type { Stage } from '../logic/claims';
 import type { Policy } from '../logic/policies';
 import { art, color } from '../theme/tokens';
-import { CheckIcon, EyeSlashIcon, HandTapIcon, HourglassIcon, LocationIcon, MailIcon, MinusIcon, PersonIcon, ShareIcon, ShieldIcon } from './Icons';
+import { CheckIcon, DocIcon, EyeSlashIcon, HandTapIcon, HourglassIcon, KeyboardIcon, LocationIcon, MailIcon, MinusIcon, PersonIcon, ShareIcon, ShieldIcon } from './Icons';
 
 const HIDDEN =
   Platform.OS === 'web'
@@ -31,20 +31,6 @@ const CUE_FG: Record<CueTone, string> = { flag: color.onFlag, lime: color.onSign
 function Cue({ tone, ring, at, children }: { tone: CueTone; ring: string; at: StyleProp<ViewStyle>; children: (c: string) => ReactNode }) {
   return <View style={[styles.cue, { backgroundColor: CUE_BG[tone], borderColor: ring }, at]}>{children(CUE_FG[tone])}</View>;
 }
-
-/** The lit-top, shaded-bottom fill every object shares. */
-function Body({ id }: { id: string }) {
-  return (
-    <Defs>
-      <SvgGradient id={id} x1="0" y1="0" x2="0" y2="1">
-        <Stop offset="0" stopColor={art.bodyHi} />
-        <Stop offset="1" stopColor={art.bodyLo} />
-      </SvgGradient>
-    </Defs>
-  );
-}
-
-const useGradId = () => `g${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
 
 type ArtProps = { size?: number; ring?: string };
 
@@ -74,101 +60,54 @@ export function ClaimCue({ stage, ring = color.canvas }: { stage: CueStage; ring
   );
 }
 
-export function ClaimArt({ stage, size = 56, ring = color.slab }: ArtProps & { stage: Stage }) {
-  const id = useGradId();
+export function ClaimArt({ stage, size = 48, ring = color.slab }: ArtProps & { stage: Stage }) {
   const k = CLAIM_CUE[stage];
   return (
-    <View {...HIDDEN} style={{ width: size, height: size }}>
-      <Svg width={size} height={size} viewBox="0 0 56 56">
-        <Body id={id} />
-        <Ellipse cx={26} cy={48} rx={14} ry={3} fill={art.shadow} />
-        <Rect x={12} y={6} width={28} height={39} rx={4} fill={`url(#${id})`} />
-        <Rect x={16} y={11} width={11} height={3.5} rx={1.75} fill={art.dark} />
-        <Rect x={16} y={19} width={20} height={2.2} rx={1.1} fill={art.print} />
-        <Rect x={16} y={24} width={15} height={2.2} rx={1.1} fill={art.print} />
-        <Rect x={16} y={29} width={18} height={2.2} rx={1.1} fill={art.print} />
-        {/* The amount line: lime once it's paid. */}
-        <Rect x={16} y={35} width={10} height={4.5} rx={2.25} fill={stage === 'paid' ? color.signal : art.darkHi} />
-      </Svg>
+    <Tile size={size} icon={(c, z) => <DocIcon c={c} size={z} />}>
       <Cue tone={k.tone} ring={ring} at={styles.cueBottom}>{k.icon}</Cue>
-    </View>
+    </Tile>
   );
 }
 
-/* ---------- truck: how Docket notices stops, and who you drive for ---------- */
+/* ---------- how Docket notices stops, and who you drive for: one symbol each, no badge ---------- */
 
 export type TruckCue = 'ping' | 'tap' | 'own' | 'hidden';
 
-const TRUCK_CUE: Record<TruckCue, { tone: CueTone; icon: (c: string) => ReactNode }> = {
-  ping: { tone: 'lime', icon: (c) => <LocationIcon c={c} size={11} filled /> },
-  tap: { tone: 'light', icon: (c) => <HandTapIcon c={c} size={13} /> },
-  own: { tone: 'light', icon: (c) => <PersonIcon c={c} size={13} /> },
-  hidden: { tone: 'light', icon: (c) => <EyeSlashIcon c={c} size={12} /> },
+const TRUCK_ICON: Record<TruckCue, (c: string, z: number) => ReactNode> = {
+  ping: (c, z) => <LocationIcon c={c} size={z} filled />,
+  tap: (c, z) => <HandTapIcon c={c} size={z} />,
+  own: (c, z) => <PersonIcon c={c} size={z} />,
+  hidden: (c, z) => <EyeSlashIcon c={c} size={z} />,
 };
 
-export function TruckArt({ cue, size = 56, ring = color.slab }: ArtProps & { cue: TruckCue }) {
-  const id = useGradId();
-  const k = TRUCK_CUE[cue];
+// `ring` is kept so callers don't change; a tile with no badge doesn't need it.
+export function TruckArt({ cue, size = 48 }: ArtProps & { cue: TruckCue }) {
+  return <Tile size={size} icon={TRUCK_ICON[cue]} />;
+}
+
+/* ---------- how a load comes in: share the rate con, or type it ---------- */
+
+export function PhoneArt({ screen, size = 48 }: ArtProps & { screen: 'doc' | 'keys' }) {
+  return <Tile size={size} icon={(c, z) => (screen === 'doc' ? <ShareIcon c={c} size={z} /> : <KeyboardIcon c={c} size={z} />)} />;
+}
+
+/**
+ * Figma "v9 · icons, cleaned" (Luna, 2 Dec): one Apple SF Symbol, white, centred in a flat
+ * graphite tile. No shading or little 3D props; state, where it matters, is a badge on the tile.
+ */
+function Tile({ size, icon, children }: { size: number; icon: (c: string, z: number) => ReactNode; children?: ReactNode }) {
   return (
+    // The badge sits on an outer, unrounded layer: on the web the squircle pass clips anything
+    // inside a rounded shape, which cut the badge in half.
     <View {...HIDDEN} style={{ width: size, height: size }}>
-      <Svg width={size} height={size} viewBox="0 0 56 56">
-        <Body id={id} />
-        <Ellipse cx={28} cy={44} rx={25} ry={3} fill={art.shadow} />
-        <Rect x={2} y={18} width={34} height={21} rx={3} fill={`url(#${id})`} />
-        <Rect x={2} y={34} width={34} height={1.6} fill={art.print} />
-        <Path d="M37.5 24H45.6C46.6 24 47.5 24.5 48.1 25.3L52.4 31.2C52.8 31.7 53 32.4 53 33.1V39H37.5Z" fill={`url(#${id})`} />
-        <Path d="M41 26.6H45.2L48.8 31.6H41Z" fill={art.dark} />
-        {[9.5, 19, 46].map((x) => (
-          <Circle key={x} cx={x} cy={40} r={4.3} fill={art.dark} />
-        ))}
-        {[9.5, 19, 46].map((x) => (
-          <Circle key={`h${x}`} cx={x} cy={40} r={1.6} fill={art.darkHi} />
-        ))}
-      </Svg>
-      <Cue tone={k.tone} ring={ring} at={styles.cueTop}>{k.icon}</Cue>
+      <View style={[styles.tile, { width: size, height: size, borderRadius: Math.round(size * 0.29) }]}>
+        {icon(color.ink, Math.round(size * 0.46))}
+      </View>
+      {children}
     </View>
   );
 }
 
-/* ---------- phone: how a load comes in. The plain way (typing) has no badge, like UberX ---------- */
-
-export function PhoneArt({ screen, size = 56, ring = color.slab }: ArtProps & { screen: 'doc' | 'keys' }) {
-  const id = useGradId();
-  return (
-    <View {...HIDDEN} style={{ width: size, height: size }}>
-      <Svg width={size} height={size} viewBox="0 0 56 56">
-        <Body id={id} />
-        <Ellipse cx={28} cy={50.5} rx={12} ry={2.5} fill={art.shadow} />
-        <Rect x={15} y={3} width={26} height={46} rx={6.5} fill={`url(#${id})`} />
-        <Rect x={17.2} y={5.6} width={21.6} height={40.8} rx={4.6} fill={art.dark} />
-        {screen === 'doc' ? (
-          <>
-            <Rect x={20.5} y={10} width={15} height={20} rx={1.6} fill={art.bodyHi} />
-            <Rect x={22.5} y={13} width={6} height={2} rx={1} fill={art.dark} />
-            <Rect x={22.5} y={17.5} width={11} height={1.4} rx={0.7} fill={art.print} />
-            <Rect x={22.5} y={21} width={8} height={1.4} rx={0.7} fill={art.print} />
-            <Rect x={22.5} y={24.5} width={10} height={1.4} rx={0.7} fill={art.print} />
-          </>
-        ) : (
-          <>
-            <Rect x={20} y={11} width={16} height={5} rx={2} fill={art.darkHi} />
-            <Rect x={22} y={12.6} width={1.4} height={1.8} fill={color.signal} />
-            {[0, 1, 2].map((r) =>
-              [0, 1, 2, 3].map((c) => <Rect key={`${r}${c}`} x={19.6 + c * 4.4} y={30 + r * 4.6} width={3.4} height={3.4} rx={0.9} fill={art.darkHi} />),
-            )}
-          </>
-        )}
-      </Svg>
-      {screen === 'doc' ? (
-        <Cue tone="lime" ring={ring} at={styles.cueBottom}>{(c) => <ShareIcon c={c} size={12} />}</Cue>
-      ) : null}
-    </View>
-  );
-}
-
-/* ---------- pay dial: how a company pays for waiting ---------- */
-
-/** Three kinds, not exact hours: a full ring is paid every hour, half is paid after free time, dashed is nothing published. */
 export type DialKind = 'every' | 'after' | 'unknown';
 
 export function dialOf(p: Pick<Policy, 'kind' | 'freeMin'>): DialKind {
@@ -204,16 +143,18 @@ export function PayDial({ kind, guaranteed, size = 56, ring = color.slab }: ArtP
 }
 
 const styles = StyleSheet.create({
+  // The badge: 20 across, cut out of the tile by a ring the colour of the surface behind it.
   cue: {
     position: 'absolute',
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     borderWidth: 2.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
   cueInline: { position: 'relative', width: 22, height: 22, borderRadius: 11, borderWidth: 0 },
-  cueBottom: { right: 3, bottom: 6 },
+  cueBottom: { right: -5, bottom: -5 },
+  tile: { alignItems: 'center', justifyContent: 'center', backgroundColor: color.slab2, borderCurve: 'continuous' },
   cueTop: { right: 0, top: 4 },
 });
