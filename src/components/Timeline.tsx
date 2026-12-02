@@ -112,7 +112,7 @@ export function TimelineEventRow({ title, detail, time, state, segment, icon, ac
  * the pay part of the stop: where it's coming in free time, where it's running in detention.
  * See paidGlow in tokens.
  */
-export function Timeline({ events, footer, glow: lit }: { events: TimelineEvent[]; footer?: ReactNode; glow?: boolean }) {
+export function Timeline({ events, footer, action, glow: lit }: { events: TimelineEvent[]; footer?: ReactNode; action?: ReactNode; glow?: boolean }) {
   const glow = lit && paidGlow ? paidGlow : null;
   const start = events.findIndex((e) => e.icon === 'hourglass');
   // Where the light starts: the top of "Free time ends", measured, as a share of the card.
@@ -132,7 +132,8 @@ export function Timeline({ events, footer, glow: lit }: { events: TimelineEvent[
       {footer ? <View style={styles.footer}>{footer}</View> : null}
       {/* Lit: empty room under the last row, so the brightest strip of the light falls there and
           not behind text, as on the company card (Edward, 1 Dec: the bottom was hard to read). */}
-      {glow ? <View style={styles.glowRoom} /> : null}
+      {/* The card's one action (I left) sits inside it, on the bright strip at the bottom. */}
+      {action ? <View style={styles.inside}>{action}</View> : glow ? <View style={styles.glowRoom} /> : null}
     </View>
   );
 }
@@ -149,6 +150,7 @@ const styles = StyleSheet.create({
   ev: { flexDirection: 'row', gap: 12 },
   // Under the event text (rail 30 + gap 12), 20 from the card's bottom like every event.
   glowRoom: { height: 32 },
+  inside: { paddingTop: 8, paddingBottom: 20 },
   footer: { paddingLeft: 42, paddingBottom: 20, alignItems: 'flex-start' },
   rail: { width: 30, alignItems: 'center' },
   node: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },

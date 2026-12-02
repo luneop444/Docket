@@ -77,14 +77,14 @@ export default function ClaimDetail() {
               ? `${money(c.paid)} of ${money(c.owed)} paid so far.`
               : `${dur(c.c.paidMin)} past free time · ${w.chip}`}
         </T>
+        {/* The next step for this money, in its card. */}
+        {next.button ? (
+          <>
+            <Gap h={16} />
+            <Button label={next.button} onPress={act} />
+          </>
+        ) : null}
       </GlowCard>
-
-      {next.button ? (
-        <>
-          <Gap h={16} />
-          <Button label={next.button} onPress={act} />
-        </>
-      ) : null}
 
       {/* The history is a record to read, so it sits flat on the page: no card. */}
       <Gap h={28} />

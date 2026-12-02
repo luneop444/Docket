@@ -225,14 +225,9 @@ function AtTheDock() {
       </View>
       <Gap h={56} />
       <Gap h={24} />
-      <Timeline events={events} glow />
+      {/* The action that ends the clock sits inside the card showing it. */}
+      <Timeline events={events} glow action={st.live ? <Button label="I left" onPress={() => a.leave()} /> : undefined} />
       <Gap h={16} />
-      {st.live ? (
-        <>
-          <Button label="I left" onPress={() => a.leave()} />
-          <Gap h={16} />
-        </>
-      ) : null}
       {/* The times can be fixed (arrival, leaving, break), or a wrong stop cancelled from the same
           sheet. Under the card, not in it: inside, it sat in the brightest part of the glow and read
           at about 4:1 (Edward, 1 Dec). Same place as on every other stop screen. */}
@@ -367,19 +362,26 @@ function Finished() {
         <Line k="Free time" v={durShort(freeUsed)} />
         <View style={styles.divider} />
         <Line k={`Detention at ${rateShort(s.rules.rate)}`} v={dur(c.paidMin)} strong />
+        {/* The next step for this claim, inside the card it acts on. */}
+        {st.phase === 'left' ? (
+          <>
+            <Gap h={8} />
+            <Button label="Snap your signed BOL" onPress={() => router.push('/bol')} />
+          </>
+        ) : claim?.stage === 'unsent' ? (
+          <>
+            <Gap h={8} />
+            <Button label="Send claim to dispatch" onPress={() => router.push(`/claim-sheet?id=${encodeURIComponent(claim.id)}`)} />
+            <Gap h={8} />
+            <T v="bodyTiny">Many companies set a 24 to 48 hour deadline for detention claims.</T>
+          </>
+        ) : claim ? (
+          <>
+            <Gap h={8} />
+            <Button label="See the claim" variant="quiet" onPress={() => router.push(`/claim?id=${encodeURIComponent(claim.id)}`)} />
+          </>
+        ) : null}
       </Card>
-      <Gap h={28} />
-      {st.phase === 'left' ? (
-        <Button label="Snap your signed BOL" onPress={() => router.push('/bol')} />
-      ) : claim?.stage === 'unsent' ? (
-        <>
-          <Button label="Send claim to dispatch" onPress={() => router.push(`/claim-sheet?id=${encodeURIComponent(claim.id)}`)} />
-          <Gap h={8} />
-          <T v="bodyTiny">Many companies set a 24 to 48 hour deadline for detention claims.</T>
-        </>
-      ) : claim ? (
-        <Button label="See the claim" variant="quiet" onPress={() => router.push(`/claim?id=${encodeURIComponent(claim.id)}`)} />
-      ) : null}
       <Gap h={20} />
       <Link label="Wrong times? Fix them" onPress={a.openFix} />
     </View>

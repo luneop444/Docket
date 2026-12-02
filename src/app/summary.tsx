@@ -89,11 +89,7 @@ export default function StopSummary() {
       header={<BackBar label="Today" onPress={() => router.navigate('/today')} />}
       footer={
         <>
-          {sendable ? (
-            <Button label="Send claim to dispatch" onPress={() => router.push(`/claim-sheet?id=${encodeURIComponent(claim.id)}`)} />
-          ) : (
-            <Button label="Done" onPress={() => router.navigate('/today')} />
-          )}
+          {sendable ? null : <Button label="Done" onPress={() => router.navigate('/today')} />}
           <Button label="Fix a time" variant="text" onPress={a.openFix} />
         </>
       }
@@ -111,6 +107,13 @@ export default function StopSummary() {
         <T v="bodySmall" c={color.sub}>
           {`${dur(c.paidMin)} past free time at ${rateShort(s.rules.rate)}${c.minus ? `, after a ${dur(c.minus)} break` : ''}`}
         </T>
+        {/* Sending is sending this amount, so the button sits in its card. */}
+        {sendable ? (
+          <>
+            <Gap h={16} />
+            <Button label="Send claim to dispatch" onPress={() => router.push(`/claim-sheet?id=${encodeURIComponent(claim.id)}`)} />
+          </>
+        ) : null}
       </GlowCard>
       <Gap h={16} />
       <Card>
