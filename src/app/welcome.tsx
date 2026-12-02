@@ -2,19 +2,22 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { Screen, TopBar } from '../components/Chrome';
 import { ChecklistIcon, DocIcon, LocationIcon } from '../components/Icons';
-import { Button, Card, Gap, T, type IconFn } from '../components/ui';
+import { Button, Gap, IconRow, T, type IconFn } from '../components/ui';
 import { color } from '../theme/tokens';
 
 /**
- * v1 01 Welcome. The headline, then what Docket does as three short rows, each one card (24 Nov:
- * the time bar, icon rows with subtitles and a privacy paragraph read as a wall of text, and the
- * paragraph ran under the button). The labels say it alone; "your company's rules", not "your
- * rules", since a driver doesn't set them. Privacy is one line under the button.
+ * v1 01 Welcome. The headline, then what Docket does as three short rows (24 Nov: the time bar,
+ * icon rows with subtitles and a privacy paragraph read as a wall of text, and the paragraph ran
+ * under the button). The labels say it alone; "your company's rules", not "your rules", since a
+ * driver doesn't set them. Privacy is one line under the button.
+ *
+ * Plain icon rows, not cards (Edward, 2 Dec: they looked tappable). A filled card is what the
+ * app's tappable rows look like; information is plain IconRow, as on the location screen.
  */
 const STEPS: { icon: IconFn; label: string }[] = [
-  { icon: (c) => <LocationIcon c={c} size={22} />, label: 'Times your stops' },
-  { icon: (c) => <ChecklistIcon c={c} size={22} />, label: 'Uses your company’s rules' },
-  { icon: (c) => <DocIcon c={c} size={22} />, label: 'Checks your pay' },
+  { icon: (c) => <LocationIcon c={c} />, label: 'Times your stops' },
+  { icon: (c) => <ChecklistIcon c={c} />, label: 'Uses your company’s rules' },
+  { icon: (c) => <DocIcon c={c} />, label: 'Checks your pay' },
 ];
 
 export default function Welcome() {
@@ -37,14 +40,7 @@ export default function Welcome() {
       <Gap h={32} />
       <View style={styles.steps}>
         {STEPS.map((s) => (
-          <Card key={s.label} style={styles.step}>
-            {/* No tile: the card already holds the row, and a white tile in it was a second box
-                around the icon at 1.1:1 (24 Nov). The 48 column keeps the labels lined up. */}
-            <View style={styles.iconCol}>{s.icon(color.ink)}</View>
-            <T v="bodyStrong" style={styles.label}>
-              {s.label}
-            </T>
-          </Card>
+          <IconRow key={s.label} icon={s.icon} label={s.label} />
         ))}
       </View>
     </Screen>
@@ -52,9 +48,7 @@ export default function Welcome() {
 }
 
 const styles = StyleSheet.create({
-  iconCol: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  steps: { gap: 10 },
-  step: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16 },
-  label: { flex: 1 },
+  // The location screen's spacing for the same kind of rows.
+  steps: { gap: 18 },
   privacy: { textAlign: 'center' },
 });
