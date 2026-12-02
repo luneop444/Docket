@@ -147,6 +147,12 @@ export const paidGlow = isDark
       edge: 'inset 0 0 60px rgba(212,245,76,1), inset 0 0 4px rgba(212,245,76,0.9)',
       edgeSmall: 'inset 0 0 40px rgba(212,245,76,1), inset 0 0 4px rgba(212,245,76,0.9)',
       fill: 'rgba(212,245,76,0.22)',
+      /** The glow's own light, as in Edward's reference (1 Dec): a rim on every edge (~40%, ~20px),
+       * a fill rising from the bottom half, and where it's brightest it washes toward white. */
+      rim: 'inset 0 0 20px rgba(212,245,76,0.4), inset 0 0 2px rgba(212,245,76,0.55)',
+      rgb: '212,245,76',
+      /** The lime 45% of the way to white: the hot bottom edge. */
+      hot: '#E9F99E',
     }
   : null;
 
@@ -162,6 +168,10 @@ export const flagGlow = isDark
       edge: 'inset 0 0 60px rgba(255,107,94,1), inset 0 0 4px rgba(255,107,94,0.9)',
       edgeSmall: 'inset 0 0 40px rgba(255,107,94,1), inset 0 0 4px rgba(255,107,94,0.9)',
       fill: 'rgba(255,107,94,0.22)',
+      rim: 'inset 0 0 20px rgba(255,107,94,0.4), inset 0 0 2px rgba(255,107,94,0.55)',
+      rgb: '255,107,94',
+      /** The red 45% of the way to white. */
+      hot: '#FFB2AB',
     }
   : null;
 

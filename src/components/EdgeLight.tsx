@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useState, type ReactNode } from 'react';
 import { PixelRatio, Platform, StyleSheet, View } from 'react-native';
 import { flagGlow, paidGlow, radius } from '../theme/tokens';
 
@@ -22,6 +23,7 @@ export function EdgeLight({ at, to, small, tone = 'lime' }: { at: number; to?: n
   const fade = `linear-gradient(to bottom, transparent ${a}%, black ${b}%)`;
   if (web) {
     return (
+      <Glow g={g} at={at}>
       <View
         pointerEvents="none"
         style={[
@@ -30,9 +32,39 @@ export function EdgeLight({ at, to, small, tone = 'lime' }: { at: number; to?: n
           { boxShadow: small ? g.edgeSmall : g.edge, maskImage: fade, WebkitMaskImage: fade } as object,
         ]}
       />
+      </Glow>
     );
   }
-  return <PhoneLight at={a / 100} to={b / 100} shadow={small ? g.edgeSmall : g.edge} />;
+  return (
+    <Glow g={g} at={at}>
+      <PhoneLight at={a / 100} to={b / 100} shadow={small ? g.edgeSmall : g.edge} />
+    </Glow>
+  );
+}
+
+/**
+ * The rest of the light, from Edward's reference (1 Dec), measured off it: a rim on every edge,
+ * the top too; a fill that rises from the bottom half, slow then fast (about 15% at two thirds
+ * down, 40% at four fifths, full near the bottom); and a hot bottom edge washing toward white.
+ * Same shape for lime and red. The fill starts no higher than the middle, so a card lit from near
+ * its top (the flagged card) isn't flooded. Both are plain shadows and gradients, so the phone
+ * draws them as the web does.
+ */
+function Glow({ g, at, children }: { g: NonNullable<typeof paidGlow>; at: number; children: ReactNode }) {
+  const from = Math.max(at, 0.45);
+  const p = (t: number) => from + (1 - from) * t;
+  const c = (o: number) => `rgba(${g.rgb},${o})`;
+  return (
+    <>
+      {/* The card's corners clip a plain wrapper: the gradient itself has none, since the web's
+          squircle corners clear the background image of anything rounded. */}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.light, styles.clip]}>
+        <LinearGradient colors={[c(0), c(0.15), c(0.4), c(1), g.hot]} locations={[from, p(0.36), p(0.62), p(0.86), 1]} style={StyleSheet.absoluteFill} />
+      </View>
+      {children}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.light, { boxShadow: g.rim } as object]} />
+    </>
+  );
 }
 
 /** Slices the fade is drawn in on the phone: each is ~4% more light than the one above, below what the eye sees as a step. */
