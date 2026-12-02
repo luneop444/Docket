@@ -2,8 +2,9 @@ import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { BackBar, Screen } from '../components/Chrome';
+import { Figure, GlowCard } from '../components/Slab';
 import { Button, Card, Fake, Gap, Row, T } from '../components/ui';
-import { clock, dur, money } from '../logic/format';
+import { clock, dur, money, rateShort } from '../logic/format';
 import { placeOf } from '../logic/state';
 import { bolGap, bolTimesOf, stopCalc } from '../logic/stop';
 import { useStore } from '../state/AppStore';
@@ -62,6 +63,26 @@ export default function StopSummary() {
   const id = currentClaimId(s);
   const claim = useClaims().find((c) => c.id === id);
   const sendable = claim && claim.stage === 'unsent';
+  // The BOL's own wait, when it has both times.
+  const bolWait = bol && bol.in != null && bol.out != null && bol.out >= bol.in ? bol.out - bol.in : null;
+  // The line under the table. While the check is asked, the question below says it instead.
+  const note = [
+    !st.bol
+      ? 'Location times only. No BOL photo.'
+      : check === 'no'
+        ? 'BOL times not used. Detention is figured from your location times.'
+        : aiRead && check === 'ask'
+          ? ''
+          : gap == null
+            ? `No times read off the BOL.${st.bolTimes?.note ? ` ${st.bolTimes.note}` : ''}`
+            : gap <= 15
+              ? `Location and BOL times agree within ${Math.max(1, Math.round(gap))} minute${Math.round(gap) > 1 ? 's' : ''}.`
+              : `Location and BOL times are ${dur(gap)} apart. Your company may go by the BOL; fix a time if location was off.`,
+    check === 'ok' ? 'You checked them against the paper.' : '',
+    orig ? 'You fixed a time; the original location record is kept.' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
     <Screen
@@ -80,32 +101,18 @@ export default function StopSummary() {
       <T v="bodySmall">Stop logged{placeOf(s.load).load ? ` for load ${placeOf(s.load).load}` : ''}</T>
       <Gap h={8} />
       <T v="h2">{placeOf(s.load).name}</T>
-      <Gap h={24} />
-      {aiRead && check === 'ask' ? (
-        <>
-          <Card>
-            <Row style={{ gap: 12, alignItems: 'flex-start' }}>
-              {ui.photoUri ? (
-                <Image source={{ uri: ui.photoUri }} style={styles.thumb} accessibilityLabel="Your BOL photo" />
-              ) : null}
-              <View style={{ flex: 1 }}>
-                <T v="bodyStrong">Check the BOL times</T>
-                <Gap h={4} />
-                <T v="bodySmall">
-                  Read by AI from your photo. AI can misread handwriting, so compare them with the paper before you use
-                  them.
-                </T>
-              </View>
-            </Row>
-            <Gap h={12} />
-            <Row style={{ gap: 8 }}>
-              <Button label="They match" small style={{ flex: 1 }} onPress={() => setCheck('ok')} />
-              <Button label="They’re wrong" variant="white" small style={{ flex: 1 }} onPress={() => setCheck('no')} />
-            </Row>
-          </Card>
-          <Gap h={12} />
-        </>
-      ) : null}
+      <Gap h={20} />
+      {/* The amount first, as on Today and the claim (Edward, 1 Dec). The glowing card, not solid
+          lime: solid lime means paid everywhere else, and this isn't paid yet. */}
+      <GlowCard tone="lit">
+        <T v="bodySmall" c={color.sub}>Detention owed</T>
+        <Figure text={money(c.owed)} style={[type.numberL, styles.figure, { color: color.ink }]} />
+        <Gap h={4} />
+        <T v="bodySmall" c={color.sub}>
+          {`${dur(c.paidMin)} past free time at ${rateShort(s.rules.rate)}${c.minus ? `, after a ${dur(c.minus)} break` : ''}`}
+        </T>
+      </GlowCard>
+      <Gap h={16} />
       <Card>
         <View style={styles.thead} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
           <Text style={[styles.th, styles.first]} />
@@ -118,46 +125,47 @@ export default function StopSummary() {
         <TRow label="Checked in" spoken={`location ${say(st.checkin)}`} loc={<TimeCell cur={st.checkin} />} bol={<None text="—" />} />
         {st.brk ? <TRow label="Off-duty break" spoken={dur(st.brk)} loc={<Text style={styles.td}>{dur(st.brk)}</Text>} bol={<None text="—" />} /> : null}
         <TRow label="Out" spoken={`location ${say(st.leave, orig?.leave)}, BOL ${bol && bol.out != null ? say(bol.out) : 'none'}`} loc={<TimeCell cur={st.leave} orig={orig?.leave} />} bol={bol && bol.out != null ? <TimeCell cur={bol.out} /> : <None />} />
-        <T v="bodyTiny" style={{ marginTop: 8 }}>
-          {!st.bol
-            ? 'Location times only. No BOL photo.'
-            : check === 'no'
-              ? 'BOL times not used. Detention is figured from your location times.'
-              : aiRead && check === 'ask'
-                ? 'BOL times not checked yet. Detention is figured from your location times either way.'
-            : gap == null
-              ? `No times read off the BOL.${st.bolTimes?.note ? ` ${st.bolTimes.note}` : ''}`
-              : gap <= 15
-                ? `Location and BOL times agree within ${Math.max(1, Math.round(gap))} minute${Math.round(gap) > 1 ? 's' : ''}.`
-                : `Location and BOL times are ${dur(gap)} apart. Your company may go by the BOL; fix a time if location was off.`}
-          {check === 'ok' ? ' You checked them against the paper.' : ''}
-          {orig ? ' You fixed a time; the original location record is kept.' : ''}
-        </T>
+        {/* Total wait as the table's last row: it was a card of its own for one number. */}
+        <TRow
+          label="Total wait"
+          spoken={`location ${dur(c.wait)}${bolWait != null ? `, BOL ${dur(bolWait)}` : ''}`}
+          loc={<Text style={styles.td}>{dur(c.wait)}</Text>}
+          bol={bolWait != null ? <Text style={styles.td}>{dur(bolWait)}</Text> : <None text="—" />}
+        />
+        {note ? (
+          <T v="bodyTiny" style={{ marginTop: 8 }}>
+            {note}
+          </T>
+        ) : null}
       </Card>
-      <Gap h={12} />
-      <Card>
-        <Row base>
-          <T v="bodySmall" c={color.ink}>Total wait</T>
-          <T v="numberS">{dur(c.wait)}</T>
-        </Row>
-      </Card>
-      <Gap h={12} />
-      <Card tone="signal">
-        <T v="bodyTiny" c={color.onSignal}>Detention expected</T>
-        <Gap h={4} />
-        <T v="numberL" c={color.onSignal}>{money(c.owed)}</T>
-        <Gap h={8} />
-        <T v="bodySmall" c={color.onSignal}>
-          {dur(c.paidMin)} past free time at {money(s.rules.rate)} an hour
-          {c.minus ? `, after ${dur(c.minus)} break subtracted` : ''}
-        </T>
-      </Card>
+      {/* The check right under the times it asks about; it was above them, so you read down and
+          came back up to answer. */}
+      {aiRead && check === 'ask' ? (
+        <>
+          <Gap h={12} />
+          <Card>
+            <Row style={{ gap: 12, alignItems: 'flex-start' }}>
+              {ui.photoUri ? <Image source={{ uri: ui.photoUri }} style={styles.thumb} accessibilityLabel="Your BOL photo" /> : null}
+              <View style={{ flex: 1 }}>
+                <T v="bodyStrong">Do the BOL times match the paper?</T>
+                <Gap h={4} />
+                <T v="bodySmall">AI read them from your photo and can misread handwriting. Detention uses your location times either way.</T>
+              </View>
+            </Row>
+            <Gap h={12} />
+            <Row style={{ gap: 8 }}>
+              <Button label="They match" small style={{ flex: 1 }} onPress={() => setCheck('ok')} />
+              <Button label="They’re wrong" variant="white" small style={{ flex: 1 }} onPress={() => setCheck('no')} />
+            </Row>
+          </Card>
+        </>
+      ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  thead: { flexDirection: 'row', paddingVertical: 6 },
+  thead: { flexDirection: 'row', paddingVertical: 6, gap: 12 },
   th: { ...type.bodyTiny, fontFamily: fontFamily.medium, color: color.sub, flex: 1, textAlign: 'right' },
   first: { textAlign: 'left' },
   tr: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: color.line, paddingVertical: 10 },
@@ -165,5 +173,6 @@ const styles = StyleSheet.create({
   td: { flex: 1, fontFamily: fontFamily.semibold, fontSize: 15, color: color.ink, fontVariant: ['tabular-nums'], textAlign: 'right' },
   none: { fontFamily: fontFamily.regular, color: color.sub },
   thumb: { width: 56, height: 72, borderRadius: 8, backgroundColor: color.raise2 },
+  figure: { fontVariant: ['tabular-nums'], marginTop: 2 },
   struck: { fontFamily: fontFamily.regular, color: color.sub, textDecorationLine: 'line-through' },
 });

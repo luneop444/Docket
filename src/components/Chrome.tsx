@@ -90,7 +90,14 @@ export function TopBar({ trailing, title }: { trailing?: ReactNode; title?: stri
     <>
       <TopSafe />
       <View style={styles.topbar}>
-        {title ? <T v="h2">{title}</T> : <Wordmark />}
+        {/* Same as every other tab's title (PageHead), so the title doesn't change size as you switch tabs. */}
+        {title ? (
+          <Text accessibilityRole="header" style={[type.bodyStrong, styles.pageTitle]}>
+            {title}
+          </Text>
+        ) : (
+          <Wordmark />
+        )}
         <View style={styles.trailing}>{trailing}</View>
       </View>
     </>

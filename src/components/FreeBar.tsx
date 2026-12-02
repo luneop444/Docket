@@ -11,8 +11,8 @@ export interface BarData {
   now: number;
 }
 
-/** Ticks closer than this share of the bar would overlap, so the earlier one is dropped. */
-const TICK_ROOM = 0.16;
+/** A label's width as a share of the bar ("Mon 12:25 AM" is about a fifth): closer ticks would overlap. */
+const TICK_ROOM = 0.22;
 
 /**
  * The stop from arrival to now, so the wait before free time started is
@@ -20,36 +20,45 @@ const TICK_ROOM = 0.16;
  * grey, free time left as the track, and paid detention in lime. One continuous bar. Ticks mark
  * the clock times the segments change at. Every colour is a token.
  */
-export function FreeBar({ d }: { d: BarData }) {
+export function FreeBar({ d, time = clock, ended }: { d: BarData; time?: (m: number) => string; ended?: boolean }) {
   const early = Math.max(0, d.start - d.arrive);
   const from = Math.min(d.arrive, d.start);
   const used = Math.max(0, Math.min(d.now, d.freeEnd) - d.start);
   const left = Math.max(0, d.freeEnd - Math.max(d.now, d.start));
   const paid = Math.max(0, d.now - d.freeEnd);
-  const span = Math.max(1, Math.max(d.now, d.freeEnd) - from);
+  const end = Math.max(d.now, d.freeEnd);
+  const span = Math.max(1, end - from);
   const share = (m: number) => (m - from) / span;
-  // A tick's label starts at its time; near the end it stops where it would still fit.
-  const pct = (m: number) => `${Math.min(share(m), 1 - TICK_ROOM) * 100}%` as const;
 
-  const ticks: { m: number; label: string }[] = [];
-  if (early > 0) ticks.push({ m: d.arrive, label: clock(d.arrive) });
-  ticks.push({ m: d.start, label: clock(d.start) }, { m: d.freeEnd, label: clock(d.freeEnd) });
-  const shown = ticks.filter((t, i) => i === ticks.length - 1 || share(ticks[i + 1].m) - share(t.m) >= TICK_ROOM);
+  // Both ends are labelled, so the bar says what it covers: on the left when it starts, on the
+  // right when you left (still there, when free time ends). A lone "2:18 PM" in the middle didn't
+  // say what the bar spans (Edward, 1 Dec). The times the colour changes at show between them
+  // when they have room; the line above the bar already says how long past free time it ran.
+  const last = ended ? d.now : end;
+  const ticks: { m: number; align: 'start' | 'mid' | 'end' }[] = [{ m: early > 0 ? d.arrive : d.start, align: 'start' }];
+  for (const m of [early > 0 ? d.start : null, d.freeEnd < last ? d.freeEnd : null]) {
+    if (m === null) continue;
+    const prev = share(ticks[ticks.length - 1].m);
+    if (share(m) - prev >= TICK_ROOM && share(m) <= 1 - 2 * TICK_ROOM) ticks.push({ m, align: 'mid' });
+  }
+  ticks.push({ m: last, align: 'end' });
 
   // The figure above is read out in full, so the bar is hidden from screen readers.
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
+      <View>
       <View style={styles.bar}>
         {early > 0 ? <View style={[styles.seg, styles.early, { flex: early }]} /> : null}
         {used > 0 ? <View style={[styles.seg, { flex: used, backgroundColor: color.free }]} /> : null}
         {left > 0 ? <View style={[styles.seg, { flex: left, backgroundColor: color.raise2 }]} /> : null}
         {paid > 0 ? <View style={[styles.seg, styles.paid, { flex: paid }]} /> : null}
       </View>
+      </View>
       <View style={styles.ticks}>
-        {shown.map((t) => (
-          <View key={t.m} style={[styles.tick, { left: pct(t.m) }]}>
+        {ticks.map((t) => (
+          <View key={`${t.align}-${t.m}`} style={[styles.tick, t.align === 'end' ? styles.tickEnd : { left: `${share(t.m) * 100}%` }]}>
             <T v="bodyTiny" c={color.sub} numberOfLines={1}>
-              {t.label}
+              {time(t.m)}
             </T>
           </View>
         ))}
@@ -73,4 +82,5 @@ const styles = StyleSheet.create({
   paid: { backgroundColor: color.signal },
   ticks: { height: 16, marginTop: 6, marginBottom: 4 },
   tick: { position: 'absolute', top: 0 },
+  tickEnd: { position: 'absolute', top: 0, right: 0 },
 });
