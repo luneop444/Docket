@@ -1,11 +1,13 @@
+import { useGlobalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { tick } from '../logic/haptics';
-import { dur, money } from '../logic/format';
+import { money } from '../logic/format';
 import { useStore } from '../state/AppStore';
 import type { Rules } from '../logic/detention';
 import { color, protoColor, type } from '../theme/tokens';
 import { AmountField } from './AmountField';
+import { asFreeTimeStyle, FreeTimeInput } from './FreeTimeInput';
 import { MinusIcon, PlusIcon } from './Icons';
 import { RollText } from './RollText';
 import { Tappable } from './Tappable';
@@ -92,6 +94,8 @@ export function RuleSection({ children, last }: { children: React.ReactNode; las
  */
 export function RuleEditor({ unset, onSet }: { unset?: Set<keyof Rules>; onSet?: (k: keyof Rules) => void } = {}) {
   const { s, a } = useStore();
+  // Prototype review: /edit-rules?ft=a|b|c|d switches how free time is entered.
+  const freeStyle = asFreeTimeStyle(useGlobalSearchParams<{ ft?: string }>().ft);
   const r = s.rules;
   const blank = (k: keyof Rules) => !!unset?.has(k);
   const set = <K extends keyof Rules>(k: K, v: Rules[K]) => {
@@ -102,23 +106,14 @@ export function RuleEditor({ unset, onSet }: { unset?: Set<keyof Rules>; onSet?:
   return (
     <View>
       <RuleSection>
-        <Row style={styles.ruleHead}>
-          <T v="bodyStrong">Free time</T>
-          {blank('free') ? null : <T v="numberS">{dur(r.free)}</T>}
-        </Row>
-        <Seg
-          style={styles.chips}
-          label="Free time"
-          options={[60, 90, 120, 180].map((v) => ({ key: String(v), label: dur(v) }))}
-          value={blank('free') ? null : String(r.free)}
-          onChange={(k) => set('free', Number(k))}
-        />
+        {/* The control shows the value; no copy of it beside the title. */}
+        <T v="bodyStrong">Free time</T>
+        <View style={styles.chips}>
+          <FreeTimeInput kind={freeStyle} value={blank('free') ? null : r.free} onChange={(m) => set('free', m)} />
+        </View>
       </RuleSection>
       <RuleSection>
-        <Row style={styles.ruleHead}>
-          <T v="bodyStrong">Clock starts at</T>
-          {blank('start') ? null : <T v="bodySmall">{r.start === 'appt' ? 'Appointment time' : 'Arrival'}</T>}
-        </Row>
+        <T v="bodyStrong">Clock starts at</T>
         <Seg
           style={styles.chips}
           label="Clock starts at"
@@ -132,7 +127,7 @@ export function RuleEditor({ unset, onSet }: { unset?: Set<keyof Rules>; onSet?:
       </RuleSection>
       <RuleSection>
         <Row style={styles.ruleHead}>
-          <T v="bodyStrong">Pay after free time</T>
+          <T v="bodyStrong">Pay per hour after free time</T>
         </Row>
         {blank('rate') || rateText ? (
           // Typed in during setup: there's no sensible rate to step from.
@@ -146,7 +141,6 @@ export function RuleEditor({ unset, onSet }: { unset?: Set<keyof Rules>; onSet?:
                 if (v && Number.isFinite(n)) set('rate', n);
               }}
             />
-            <T v="bodyTiny">Dollars per hour.</T>
           </View>
         ) : (
           <Stepper
@@ -161,11 +155,6 @@ export function RuleEditor({ unset, onSet }: { unset?: Set<keyof Rules>; onSet?:
         <Row style={styles.ruleHead}>
           <View style={{ flex: 1 }}>
             <T v="bodyStrong">Off-duty breaks still count</T>
-            {blank('breaksCount') ? null : (
-              <T v="bodyTiny">
-                {r.breaksCount ? 'Breaks count toward detention.' : 'Breaks don’t count toward detention.'}
-              </T>
-            )}
           </View>
           {unset ? null : (
             <Switch label="Off-duty breaks still count" on={r.breaksCount} onChange={(v) => a.setRule('breaksCount', v)} />
