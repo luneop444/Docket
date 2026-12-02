@@ -170,8 +170,9 @@ export default function Companies() {
           ) : (
             <T v="bodyStrong">{s.company ?? 'Your company'}</T>
           )}
-          {/* A plain chevron, as on the rows below: no circle around it (Edward, 2 Dec). */}
-          <ChevronRight size={20} />
+          {/* A plain chevron, no circle (Edward, 2 Dec). White, not the rows' grey: next to the
+              white logo and the 48pt rate a grey one read faint, and it's the card's only cue. */}
+          <ChevronRight size={24} c={color.ink} />
         </View>
         <Gap h={18} />
         <Figure text={rate} split={rate.length - 3} style={[type.numberL, styles.tileFigure]} />
