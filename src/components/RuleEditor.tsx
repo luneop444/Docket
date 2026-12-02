@@ -1,4 +1,3 @@
-import { useGlobalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { tick } from '../logic/haptics';
@@ -7,13 +6,13 @@ import { useStore } from '../state/AppStore';
 import type { Rules } from '../logic/detention';
 import { color, protoColor, type } from '../theme/tokens';
 import { AmountField } from './AmountField';
-import { asFreeTimeStyle, FreeTimeInput } from './FreeTimeInput';
+import { FreeTimeInput } from './FreeTimeInput';
 import { MinusIcon, PlusIcon } from './Icons';
 import { RollText } from './RollText';
 import { Tappable } from './Tappable';
 import { useReduceMotion } from './stepMotion';
 import { useRepeat } from './useRepeat';
-import { Row, Seg, T } from './ui';
+import { Option, Row, T } from './ui';
 
 /** − value + control (rules rate, Fix a time). */
 export function Stepper({
@@ -21,10 +20,15 @@ export function Stepper({
   onMinus,
   onPlus,
   label = 'value',
+  onValuePress,
+  valueHint,
 }: {
   value: string;
   onMinus: () => void;
   onPlus: () => void;
+  /** Tapping the value itself (free time: type an exact length). */
+  onValuePress?: () => void;
+  valueHint?: string;
   /** What the number is ("pay rate"), so the buttons say "Lower pay rate", not just "Less". */
   label?: string;
 }) {
@@ -41,9 +45,24 @@ export function Stepper({
       <Tappable accessibilityRole="button" accessibilityLabel={`Lower ${label}`} accessibilityHint={value} {...minus} instant style={styles.stepBtn}>
         <MinusIcon />
       </Tappable>
-      <View style={styles.stepValueBox} accessibilityLiveRegion="polite">
-        <RollText text={value} style={[type.numberS, styles.stepValue]} />
-      </View>
+      {onValuePress ? (
+        <Tappable
+          accessibilityRole="button"
+          accessibilityLabel={`${label}, ${value}`}
+          accessibilityHint={valueHint}
+          onPress={onValuePress}
+          highlight="fade"
+          give={1}
+          style={styles.stepValueBox}
+        >
+          <RollText text={value} style={[type.numberS, styles.stepValue]} />
+          {valueHint ? <T v="bodyTiny">{valueHint}</T> : null}
+        </Tappable>
+      ) : (
+        <View style={styles.stepValueBox} accessibilityLiveRegion="polite">
+          <RollText text={value} style={[type.numberS, styles.stepValue]} />
+        </View>
+      )}
       <Tappable accessibilityRole="button" accessibilityLabel={`Raise ${label}`} accessibilityHint={value} {...plus} instant style={styles.stepBtn}>
         <PlusIcon />
       </Tappable>
@@ -94,8 +113,6 @@ export function RuleSection({ children, last }: { children: React.ReactNode; las
  */
 export function RuleEditor({ unset, onSet }: { unset?: Set<keyof Rules>; onSet?: (k: keyof Rules) => void } = {}) {
   const { s, a } = useStore();
-  // Prototype review: /edit-rules?ft=a|b|c|d switches how free time is entered.
-  const freeStyle = asFreeTimeStyle(useGlobalSearchParams<{ ft?: string }>().ft);
   const r = s.rules;
   const blank = (k: keyof Rules) => !!unset?.has(k);
   const set = <K extends keyof Rules>(k: K, v: Rules[K]) => {
@@ -109,21 +126,17 @@ export function RuleEditor({ unset, onSet }: { unset?: Set<keyof Rules>; onSet?:
         {/* The control shows the value; no copy of it beside the title. */}
         <T v="bodyStrong">Free time</T>
         <View style={styles.chips}>
-          <FreeTimeInput kind={freeStyle} value={blank('free') ? null : r.free} onChange={(m) => set('free', m)} />
+          <FreeTimeInput value={blank('free') ? null : r.free} onChange={(m) => set('free', m)} />
         </View>
       </RuleSection>
       <RuleSection>
         <T v="bodyStrong">Clock starts at</T>
-        <Seg
-          style={styles.chips}
-          label="Clock starts at"
-          options={[
-            { key: 'arrival' as const, label: 'Arrival' },
-            { key: 'appt' as const, label: 'Appt time' },
-          ]}
-          value={blank('start') ? null : r.start}
-          onChange={(k) => set('start', k)}
-        />
+        {/* An either/or about the driver's policy: two rows to choose from, each saying when the
+            clock actually starts. */}
+        <View style={styles.choices} accessibilityRole="radiogroup" accessibilityLabel="Clock starts at">
+          <Option radio label="Arrival" sub="When you pull in" selected={!blank('start') && r.start === 'arrival'} onPress={() => set('start', 'arrival')} />
+          <Option radio label="Appointment time" sub="Arriving early doesn’t count" selected={!blank('start') && r.start === 'appt'} onPress={() => set('start', 'appt')} />
+        </View>
       </RuleSection>
       <RuleSection>
         <Row style={styles.ruleHead}>
@@ -162,16 +175,10 @@ export function RuleEditor({ unset, onSet }: { unset?: Set<keyof Rules>; onSet?:
         </Row>
         {unset ? (
           // In setup an answer is asked for, not assumed: a switch is always on or off.
-          <Seg
-            style={styles.chips}
-            label="Off-duty breaks still count"
-            options={[
-              { key: 'yes' as const, label: 'Yes, they count' },
-              { key: 'no' as const, label: 'No' },
-            ]}
-            value={blank('breaksCount') ? null : r.breaksCount ? 'yes' : 'no'}
-            onChange={(k) => set('breaksCount', k === 'yes')}
-          />
+          <View style={styles.choices} accessibilityRole="radiogroup" accessibilityLabel="Off-duty breaks still count">
+            <Option radio label="Yes" sub="Breaks are paid as detention" selected={!blank('breaksCount') && r.breaksCount} onPress={() => set('breaksCount', true)} />
+            <Option radio label="No" sub="Breaks are taken out" selected={!blank('breaksCount') && !r.breaksCount} onPress={() => set('breaksCount', false)} />
+          </View>
         ) : null}
       </RuleSection>
     </View>
@@ -183,6 +190,7 @@ const styles = StyleSheet.create({
   ruleLast: { borderBottomWidth: 0 },
   ruleHead: { minHeight: 28 },
   chips: { marginTop: 10 },
+  choices: { marginTop: 10, gap: 8 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
   stepBtn: {
     width: 52,

@@ -91,9 +91,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 14,
     borderCurve: 'continuous',
-    backgroundColor: color.bg,
-    // A field's edge at 3:1 (WCAG 1.4.11): white alone sat 1.1:1 off the glass card.
-    boxShadow: `inset 0 0 0 1px ${color.track}`,
+    // Solid graphite like the app's other fields (search, phone number), no outline at rest: the
+    // 1px ring was clipped unevenly by the web's squircle corners (bright on the left, faint on
+    // the right, 2 Dec). The $ and the 0.00 say what it is; focus draws a full ring.
+    backgroundColor: color.slab,
   },
   // The browser ring is off (noFocusRing), so focus draws its own, as the other fields do (WCAG 2.4.7).
   fieldFocus: { boxShadow: `inset 0 0 0 2px ${color.ink}` },
