@@ -4,8 +4,8 @@ import { Image, Linking, StyleSheet, TextInput, View } from 'react-native';
 import { LOGOS } from '../../components/carrierLogos';
 import { PageHead, Screen } from '../../components/Chrome';
 import { EdgeLight } from '../../components/EdgeLight';
-import { SearchIcon } from '../../components/Icons';
-import { Figure, Go, RailList, RailRow } from '../../components/Slab';
+import { ChevronRight, SearchIcon } from '../../components/Icons';
+import { Figure, RailList, RailRow } from '../../components/Slab';
 import { dialOf, PayDial } from '../../components/Thumbs';
 import { Tappable } from '../../components/Tappable';
 import { Gap, noFocusRing, T } from '../../components/ui';
@@ -170,7 +170,8 @@ export default function Companies() {
           ) : (
             <T v="bodyStrong">{s.company ?? 'Your company'}</T>
           )}
-          <Go size={40} />
+          {/* A plain chevron, as on the rows below: no circle around it (Edward, 2 Dec). */}
+          <ChevronRight size={20} />
         </View>
         <Gap h={18} />
         <Figure text={rate} split={rate.length - 3} style={[type.numberL, styles.tileFigure]} />
