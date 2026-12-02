@@ -147,6 +147,10 @@ export const paidGlow = isDark
       edge: 'inset 0 0 60px rgba(212,245,76,1), inset 0 0 4px rgba(212,245,76,0.9)',
       edgeSmall: 'inset 0 0 40px rgba(212,245,76,1), inset 0 0 4px rgba(212,245,76,0.9)',
       fill: 'rgba(212,245,76,0.22)',
+      /** The glow's own light, as in Edward's reference (1 Dec): a soft rim on every edge (~20px),
+       * and a fill rising from the bottom. */
+      rim: 'inset 0 0 20px rgba(212,245,76,0.22), inset 0 0 2px rgba(212,245,76,0.4)',
+      rgb: '212,245,76',
     }
   : null;
 
@@ -162,6 +166,8 @@ export const flagGlow = isDark
       edge: 'inset 0 0 60px rgba(255,107,94,1), inset 0 0 4px rgba(255,107,94,0.9)',
       edgeSmall: 'inset 0 0 40px rgba(255,107,94,1), inset 0 0 4px rgba(255,107,94,0.9)',
       fill: 'rgba(255,107,94,0.22)',
+      rim: 'inset 0 0 20px rgba(255,107,94,0.22), inset 0 0 2px rgba(255,107,94,0.4)',
+      rgb: '255,107,94',
     }
   : null;
 
@@ -309,7 +315,8 @@ function figure(
 
 export const type = {
   displayTimer: figure('medium', 84, 0.92, -4.5),
-  h1: style('medium', 34, 1.05, -2.5),
+  // Welcome only. 1.12 and -1.5%: at 1.05 and -2.5% the three lines nearly touched and read squeezed (Edward, 2 Dec).
+  h1: style('medium', 34, 1.12, -1.5),
   h2: style('medium', 24, 1.12, -1.8),
   numberL: figure('medium', 48, 1, -3),
   numberM: figure('medium', 32, 1, -3),

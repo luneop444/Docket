@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useState, type ReactNode } from 'react';
 import { PixelRatio, Platform, StyleSheet, View } from 'react-native';
 import { flagGlow, paidGlow, radius } from '../theme/tokens';
 
@@ -14,7 +15,7 @@ const web = Platform.OS === 'web';
  * then a gradient band along the bottom edge only, 1 Dec.)
  * Put it first inside the card, so the content sits on top.
  */
-export function EdgeLight({ at, to, small, tone = 'lime' }: { at: number; to?: number; small?: boolean; tone?: 'lime' | 'flag' }) {
+export function EdgeLight({ at, to, small, tone = 'lime', rim = true }: { at: number; to?: number; small?: boolean; tone?: 'lime' | 'flag'; rim?: boolean }) {
   const g = tone === 'flag' ? flagGlow : paidGlow;
   if (!g) return null;
   const a = Math.round(at * 100);
@@ -22,6 +23,7 @@ export function EdgeLight({ at, to, small, tone = 'lime' }: { at: number; to?: n
   const fade = `linear-gradient(to bottom, transparent ${a}%, black ${b}%)`;
   if (web) {
     return (
+      <Glow g={g} at={at} rim={rim}>
       <View
         pointerEvents="none"
         style={[
@@ -30,9 +32,43 @@ export function EdgeLight({ at, to, small, tone = 'lime' }: { at: number; to?: n
           { boxShadow: small ? g.edgeSmall : g.edge, maskImage: fade, WebkitMaskImage: fade } as object,
         ]}
       />
+      </Glow>
     );
   }
-  return <PhoneLight at={a / 100} to={b / 100} shadow={small ? g.edgeSmall : g.edge} />;
+  return (
+    <Glow g={g} at={at} rim={rim}>
+      <PhoneLight at={a / 100} to={b / 100} shadow={small ? g.edgeSmall : g.edge} />
+    </Glow>
+  );
+}
+
+/**
+ * The rest of the light, from Edward's reference (1 Dec), measured off it: a rim on every edge,
+ * the top too; and a fill that rises from the bottom, slow then fast. Softer than the reference,
+ * so text stays readable: faint (about 4–10%) where text sits, 26–45% along the bottom edge, since a card can have a
+ * link down there (the stop timeline's Fix it).
+ * Same shape for lime and red. The fill starts no higher than the middle, so a card lit from near
+ * its top (the flagged card) isn't flooded. Both are plain shadows and gradients, so the phone
+ * draws them as the web does.
+ */
+function Glow({ g, at, rim, children }: { g: NonNullable<typeof paidGlow>; at: number; rim: boolean; children: ReactNode }) {
+  // Toned down (Edward, 1 Dec: "not THAT much glow, don't let it be distracting or unreadable"):
+  // the fill starts lower and stays faint where text sits, and only the last strip, the card's
+  // bottom padding, gets bright.
+  const from = Math.max(at, 0.6);
+  const p = (t: number) => from + (1 - from) * t;
+  const c = (o: number) => `rgba(${g.rgb},${o})`;
+  return (
+    <>
+      {/* The card's corners clip a plain wrapper: the gradient itself has none, since the web's
+          squircle corners clear the background image of anything rounded. */}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.light, styles.clip]}>
+        <LinearGradient colors={[c(0), c(0.04), c(0.1), c(0.26), c(0.45)]} locations={[from, p(0.4), p(0.7), p(0.92), 1]} style={StyleSheet.absoluteFill} />
+      </View>
+      {children}
+      {rim ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.light, { boxShadow: g.rim } as object]} /> : null}
+    </>
+  );
 }
 
 /** Slices the fade is drawn in on the phone: each is ~4% more light than the one above, below what the eye sees as a step. */

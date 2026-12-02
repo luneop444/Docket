@@ -588,7 +588,9 @@ export function ChoiceTile({
 export function IconRow({ icon, label, sub }: { icon: IconFn; label: string; sub?: string }) {
   return (
     <View style={styles.iconRow}>
-      <IconTile icon={icon} />
+      {/* A bare icon in a fixed column, no tile: a rounded tile is the shape of a button, and
+          these rows are information (Edward, 2 Dec). The column keeps the labels lined up. */}
+      <View style={styles.iconCol}>{icon(color.ink)}</View>
       <View style={styles.flexGap1}>
         <T v="bodyStrong">{label}</T>
         {sub ? <T v="bodySmall">{sub}</T> : null}
@@ -699,6 +701,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  iconCol: { width: 28, alignItems: 'center' },
   action: {
     flexDirection: 'row',
     alignItems: 'center',

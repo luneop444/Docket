@@ -7,10 +7,10 @@ import { FreeBar } from '../../components/FreeBar';
 import { RollText } from '../../components/RollText';
 import { Swap } from '../../components/Swap';
 import { Timeline } from '../../components/Timeline';
-import { ActionCard, Button, Gap, press, T } from '../../components/ui';
+import { ActionCard, Button, Card, Gap, press, T } from '../../components/ui';
 import { isDemoState } from '../../logic/demo';
 import { heads } from '../../logic/haptics';
-import { clock, dur, money, rateShort } from '../../logic/format';
+import { clock, dur, durShort, money, rateShort } from '../../logic/format';
 import { placeOf, watchedStop } from '../../logic/state';
 import { dockTimeline, stopCalc, stopTime } from '../../logic/stop';
 import { useStore } from '../../state/AppStore';
@@ -120,7 +120,7 @@ function Parked() {
   const { s } = useStore();
   return (
     <View>
-      <Head name={placeOf(s.load).name} since={s.stop.arrive ?? s.now} />
+      <Head name={placeOf(s.load).name} right={`since ${clock(s.stop.arrive ?? s.now)}`} />
       <Gap h={8} />
       <T v="bodySmall" c={color.sub}>
         Parked 30 min. Answer the question to start counting from when you pulled in
@@ -129,14 +129,15 @@ function Parked() {
   );
 }
 
-function Head({ name, since }: { name: string; since: number }) {
+/** The place, and on the right where the stop stands: "since 1:18 PM", or "Left 12:25 AM" once it's over. */
+function Head({ name, right }: { name: string; right: string }) {
   return (
     <View style={styles.head}>
       <T v="bodyStrong" style={styles.flex}>
         {name}
       </T>
       <T v="bodySmall" c={color.sub}>
-        {`since ${clock(since)}`}
+        {right}
       </T>
     </View>
   );
@@ -224,9 +225,7 @@ function AtTheDock() {
       </View>
       <Gap h={56} />
       <Gap h={24} />
-      {/* The times can be fixed (arrival, leaving, break), or a wrong stop cancelled from the same
-          sheet: the way in sits with them, worded as the way out when Docket got it wrong. */}
-      <Timeline events={events} glow footer={<Link label={FIX_LABEL} onPress={a.openFix} />} />
+      <Timeline events={events} glow />
       <Gap h={16} />
       {st.live ? (
         <>
@@ -234,6 +233,10 @@ function AtTheDock() {
           <Gap h={16} />
         </>
       ) : null}
+      {/* The times can be fixed (arrival, leaving, break), or a wrong stop cancelled from the same
+          sheet. Under the card, not in it: inside, it sat in the brightest part of the glow and read
+          at about 4:1 (Edward, 1 Dec). Same place as on every other stop screen. */}
+      <Link label={FIX_LABEL} onPress={a.openFix} />
     </View>
   );
 }
@@ -268,9 +271,11 @@ function AtStop() {
   const st = s.stop;
   const c = stopCalc(st, s.now, s.rules);
   const done = st.phase === 'left' || st.phase === 'logged';
-  const paid = done || s.now >= c.freeEnd;
-  const early = !done && s.now < c.start;
+  const paid = s.now >= c.freeEnd;
+  const early = s.now < c.start;
   const rate = rateShort(s.rules.rate);
+  // Times carry the day once a stop runs past midnight ("Mon 1:18 PM"), as at the dock.
+  const at = stopTime(st, s.now);
 
   const label = paid ? 'Detention owed' : early ? 'Until free time starts' : 'Free time left';
   const figure = paid ? money(c.owed) : early ? dur(c.start - s.now) : dur(c.freeEnd - s.now);
@@ -281,17 +286,16 @@ function AtStop() {
     : `Detention starts at ${clock(c.freeEnd)}, ${rate}`;
 
   const checkIn = st.phase === 'dock' && dockTimeline(st, s.now, s.rules).some((e) => e.canCheckIn);
-  const id = currentClaimId(s);
-  const claim = useClaims().find((x) => x.id === id);
-  const toClaim = () => router.push(`/claim-sheet?id=${encodeURIComponent(id ?? '')}`);
 
   // One spoken summary for the figure (from main's v2 accessibility pass), so VoiceOver
   // reads "Detention owed. $43.67. 2h 11m past free time, at $20/hr" in one go.
   const spoken = [label, figure, line].filter(Boolean).join('. ');
 
+  if (done) return <Finished />;
+
   return (
     <View>
-      <Head name={placeOf(s.load).name} since={st.arrive ?? s.now} />
+      <Head name={placeOf(s.load).name} right={`since ${at(st.arrive ?? s.now)}`} />
       <Gap h={12} />
       <View accessible accessibilityRole="timer" accessibilityLabel={spoken}>
         <T v="bodySmall" c={color.sub}>
@@ -302,37 +306,15 @@ function AtStop() {
           <RollText text={figure} style={[type.displayTimer, styles.tabular, { color: color.ink }]} />
         </View>
         <Gap h={8} />
-        <T v="bodySmall" c={color.sub} style={styles.tabular}>
+        {/* Proportional digits in a sentence: tabular ones set "11h" as "1 1h". The ticking figure
+            above keeps tabular digits so it doesn't wobble. */}
+        <T v="bodySmall" c={color.sub}>
           {line}
         </T>
       </View>
       <Gap h={24} />
-      <FreeBar d={{ arrive: st.arrive ?? s.now, start: c.start, freeEnd: c.freeEnd, now: done ? (st.leave ?? s.now) : s.now }} />
+      <FreeBar d={{ arrive: st.arrive ?? s.now, start: c.start, freeEnd: c.freeEnd, now: s.now }} time={at} />
       <Gap h={24} />
-      {st.phase === 'left' ? (
-        <>
-          <Button label="Snap your BOL" onPress={() => router.push('/bol')} />
-          <Gap h={16} />
-        </>
-      ) : null}
-      {/* Done and owed detention: the claim goes to dispatch now, with the proof. */}
-      {st.phase === 'logged' && claim ? (
-        claim.stage === 'unsent' ? (
-          <>
-            <Button label="Send claim to dispatch" onPress={toClaim} />
-            <Gap h={8} />
-            <T v="bodyTiny">Many companies set a 24 to 48 hour deadline for detention claims.</T>
-            <Gap h={16} />
-          </>
-        ) : (
-          <>
-            <Tappable highlight="fade" accessibilityRole="button" onPress={() => router.push(`/claim?id=${encodeURIComponent(claim.id)}`)} give={1} style={press.hit}>
-              <T v="labelSmall">Claim sent · see it in Claims</T>
-            </Tappable>
-            <Gap h={16} />
-          </>
-        )
-      ) : null}
       {st.live && st.phase === 'dock' ? (
         <>
           <Button label="I left" onPress={() => a.leave()} />
@@ -343,6 +325,73 @@ function AtStop() {
         <Link label={FIX_LABEL} onPress={a.openFix} />
         {checkIn ? <Link label="I checked in" onPress={a.checkIn} /> : null}
       </View>
+    </View>
+  );
+}
+
+/**
+ * A stop you've left. One strong line for the place, one for when, the amount, then what it's
+ * made of (Edward, 1 Dec: the running-clock layout read crowded once over, seven small grey
+ * lines at one size, and the same time twice).
+ */
+function Finished() {
+  const { s, a } = useStore();
+  const st = s.stop;
+  const c = stopCalc(st, s.now, s.rules);
+  const at = stopTime(st, s.now);
+  const arrive = st.arrive ?? s.now;
+  const leave = st.leave ?? s.now;
+  const id = currentClaimId(s);
+  const claim = useClaims().find((x) => x.id === id);
+  const freeUsed = Math.max(0, Math.min(leave, c.freeEnd) - c.start);
+
+  return (
+    <View>
+      <T v="h2">{placeOf(s.load).name}</T>
+      <Gap h={4} />
+      <T v="bodySmall" c={color.sub}>{`${at(arrive)} – ${at(leave)}`}</T>
+      <Gap h={28} />
+      <View accessible accessibilityLabel={`Detention owed, ${money(c.owed)}`}>
+        <View style={styles.optical}>
+          <Text style={[type.displayTimer, styles.tabular, { color: color.ink }]}>{money(c.owed)}</Text>
+        </View>
+        <Gap h={6} />
+        <T v="body" c={color.sub}>{c.owed > 0 ? 'Detention owed' : 'Done inside free time'}</T>
+      </View>
+      <Gap h={28} />
+      {/* What the amount is made of, as a breakdown: once you've left the only question is why
+          it's that much, and three labelled numbers answer it better than a bar (Edward, 1 Dec). */}
+      <Card>
+        <Line k="At the dock" v={dur(leave - arrive)} />
+        <View style={styles.divider} />
+        <Line k="Free time" v={durShort(freeUsed)} />
+        <View style={styles.divider} />
+        <Line k={`Detention at ${rateShort(s.rules.rate)}`} v={dur(c.paidMin)} strong />
+      </Card>
+      <Gap h={28} />
+      {st.phase === 'left' ? (
+        <Button label="Snap your signed BOL" onPress={() => router.push('/bol')} />
+      ) : claim?.stage === 'unsent' ? (
+        <>
+          <Button label="Send claim to dispatch" onPress={() => router.push(`/claim-sheet?id=${encodeURIComponent(claim.id)}`)} />
+          <Gap h={8} />
+          <T v="bodyTiny">Many companies set a 24 to 48 hour deadline for detention claims.</T>
+        </>
+      ) : claim ? (
+        <Button label="See the claim" variant="quiet" onPress={() => router.push(`/claim?id=${encodeURIComponent(claim.id)}`)} />
+      ) : null}
+      <Gap h={20} />
+      <Link label="Wrong times? Fix them" onPress={a.openFix} />
+    </View>
+  );
+}
+
+/** One row of the breakdown: what, and how long. */
+function Line({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
+  return (
+    <View style={styles.line}>
+      <T v="body" c={strong ? color.ink : color.sub} style={styles.flex}>{k}</T>
+      <T v={strong ? 'bodyStrong' : 'body'} c={color.ink}>{v}</T>
     </View>
   );
 }
@@ -387,11 +436,15 @@ function Stops() {
   }
 
   const at = st.phase !== 'idle';
+  const over = st.phase === 'left' || st.phase === 'logged';
+  const time = stopTime(st, s.now);
   const currentIndex = current ? stops.indexOf(current) : -1;
+  // One stop, and you're at it or done: the list would only repeat the hero above ("Js" twice).
+  if (stops.length === 1 && at && currentIndex === 0) return null;
   // The current stop is the hero above, so its row only marks where it is, not repeat it.
   const rowOf = (i: number, at0: number, kind: string) => {
     if (i === currentIndex) {
-      if (st.phase === 'left' || st.phase === 'logged') return { sub: `${kind}, left ${clock(st.leave ?? s.now)}`, right: '' };
+      if (over) return { sub: `${kind}, left ${time(st.leave ?? s.now)}`, right: '' };
       if (at) return { sub: kind, right: 'Now' };
       return { sub: `${kind}, appointment ${clock(at0)}`, right: 'Next' };
     }
@@ -405,7 +458,8 @@ function Stops() {
       <Gap h={4} />
       {stops.map((stop, i) => {
         const r = rowOf(i, stop.at, stop.kind);
-        const quiet = at && currentIndex >= 0 && i < currentIndex;
+        // Every stop you're done with reads the same, the one you just left included.
+        const quiet = at && currentIndex >= 0 && (i < currentIndex || (i === currentIndex && over));
         return (
           <Fragment key={`${stop.name}-${i}`}>
             {i > 0 ? <View style={styles.divider} /> : null}
@@ -446,6 +500,7 @@ const styles = StyleSheet.create({
   link: { textDecorationLine: 'underline' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16 },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: color.raise2 },
+  line: { flexDirection: 'row', alignItems: 'baseline', gap: 12, paddingVertical: 14 },
   // Number/M: the h and m after the digits.
   unit: { ...type.numberM, color: color.ink },
 });
