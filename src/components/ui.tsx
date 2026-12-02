@@ -323,7 +323,7 @@ export function Option({
           if (!selected) tick();
           onPress();
         }}
-        style={[styles.option, styles.optionRadio, selected && styles.optionOn]}
+        style={[styles.option, styles.optionRadio, selected && styles.optionRadioOn]}
       >
         <View style={[styles.radio, selected && styles.radioOn]} />
         {text}
@@ -775,6 +775,9 @@ const styles = StyleSheet.create({
   },
   optionOn: { backgroundColor: color.bg, boxShadow: `inset 0 0 0 2px ${color.ink}` },
   optionRadio: { justifyContent: 'flex-start', gap: 14 },
+  // A picked radio row keeps its surface and gains the 2pt ring (Luna, 2 Dec: the white fill read
+  // as a different kind of button). The filled dot says the same thing up close.
+  optionRadioOn: { boxShadow: `inset 0 0 0 2px ${color.ink}` },
   radio: { width: 22, height: 22, borderRadius: 11, borderCurve: 'continuous', borderWidth: 2, borderColor: color.track },
   radioOn: { borderWidth: 7, borderColor: color.ink },
   // One choice between options, so one surface (iOS's segmented control): a white glass track

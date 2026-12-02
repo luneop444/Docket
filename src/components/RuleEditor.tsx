@@ -1,18 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { tick } from '../logic/haptics';
-import { money } from '../logic/format';
 import { useStore } from '../state/AppStore';
 import type { Rules } from '../logic/detention';
 import { color, protoColor, type } from '../theme/tokens';
-import { AmountField } from './AmountField';
 import { FreeTimeInput } from './FreeTimeInput';
 import { MinusIcon, PlusIcon } from './Icons';
 import { RollText } from './RollText';
 import { Tappable } from './Tappable';
 import { useReduceMotion } from './stepMotion';
 import { useRepeat } from './useRepeat';
-import { Option, Row, T } from './ui';
+import { noFocusRing, Option, Row, T } from './ui';
 
 /** − value + control (rules rate, Fix a time). */
 export function Stepper({
@@ -119,7 +117,6 @@ export function RuleEditor({ unset, onSet }: { unset?: Set<keyof Rules>; onSet?:
     a.setRule(k, v);
     onSet?.(k);
   };
-  const [rateText, setRateText] = useState('');
   return (
     <View>
       <RuleSection>
@@ -142,27 +139,9 @@ export function RuleEditor({ unset, onSet }: { unset?: Set<keyof Rules>; onSet?:
         <Row style={styles.ruleHead}>
           <T v="bodyStrong">Pay per hour after free time</T>
         </Row>
-        {blank('rate') || rateText ? (
-          // Typed in during setup: there's no sensible rate to step from.
-          <View style={styles.chips}>
-            <AmountField
-              label="Pay per hour after free time"
-              value={rateText}
-              onChange={(v) => {
-                setRateText(v);
-                const n = Number(v);
-                if (v && Number.isFinite(n)) set('rate', n);
-              }}
-            />
-          </View>
-        ) : (
-          <Stepper
-            label="pay rate"
-            value={`${money(r.rate)}/hr`}
-            onMinus={() => a.setRule('rate', Math.max(0, r.rate - 1))}
-            onPlus={() => a.setRule('rate', r.rate + 1)}
-          />
-        )}
+        {/* Typed, everywhere: a plain number with $ before and /hr after. Typing 30 means $30/hr
+            (it was a banking-style field, where 30 came out as $0.30). */}
+        <RateField value={blank('rate') ? null : r.rate} onChange={(n) => set('rate', n)} />
       </RuleSection>
       <RuleSection last>
         <Row style={styles.ruleHead}>
@@ -185,11 +164,47 @@ export function RuleEditor({ unset, onSet }: { unset?: Set<keyof Rules>; onSet?:
   );
 }
 
+/** Pay per hour, typed: digits and one decimal point, shown as $ __ /hr. */
+function RateField({ value, onChange }: { value: number | null; onChange: (n: number) => void }) {
+  const [text, setText] = useState(value == null ? '' : String(value));
+  const [focused, setFocused] = useState(false);
+  return (
+    <View style={[styles.rate, focused && styles.rateFocus]}>
+      <T v="body" c={color.sub}>$</T>
+      <TextInput
+        value={text}
+        onChangeText={(v) => {
+          const c = v.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1').replace(/^(\d*\.\d{0,2}).*$/, '$1');
+          setText(c);
+          const n = parseFloat(c);
+          if (Number.isFinite(n)) onChange(n);
+        }}
+        onFocus={() => setFocused(true)}
+        onBlur={() => {
+          setFocused(false);
+          // 28.5 reads as $28.50 once you leave the field; whole dollars stay whole (30).
+          if (text.includes('.')) setText(parseFloat(text || '0').toFixed(2));
+        }}
+        placeholder="0"
+        placeholderTextColor={color.sub}
+        keyboardType="decimal-pad"
+        inputMode="decimal"
+        accessibilityLabel="Pay per hour after free time, in dollars"
+        style={styles.rateInput}
+      />
+      <T v="body" c={color.sub}>/hr</T>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   rule: { paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: color.line },
   ruleLast: { borderBottomWidth: 0 },
   ruleHead: { minHeight: 28 },
   chips: { marginTop: 10 },
+  rate: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 52, marginTop: 10, paddingHorizontal: 16, borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.slab },
+  rateFocus: { boxShadow: `inset 0 0 0 2px ${color.ink}` },
+  rateInput: { ...type.numberS, flex: 1, minWidth: 0, color: color.ink, fontVariant: ['tabular-nums'], ...noFocusRing },
   choices: { marginTop: 10, gap: 8 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
   stepBtn: {
