@@ -130,6 +130,9 @@ export function Timeline({ events, footer, glow: lit }: { events: TimelineEvent[
         </View>
       ))}
       {footer ? <View style={styles.footer}>{footer}</View> : null}
+      {/* Lit: empty room under the last row, so the brightest strip of the light falls there and
+          not behind text, as on the company card (Edward, 1 Dec: the bottom was hard to read). */}
+      {glow ? <View style={styles.glowRoom} /> : null}
     </View>
   );
 }
@@ -145,6 +148,7 @@ const styles = StyleSheet.create({
   },
   ev: { flexDirection: 'row', gap: 12 },
   // Under the event text (rail 30 + gap 12), 20 from the card's bottom like every event.
+  glowRoom: { height: 32 },
   footer: { paddingLeft: 42, paddingBottom: 20, alignItems: 'flex-start' },
   rail: { width: 30, alignItems: 'center' },
   node: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
