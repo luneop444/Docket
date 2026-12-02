@@ -316,6 +316,9 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
         setUi((u) => ({ ...u, sheet: { kind: 'message', text, ids, step } })),
       /** The message went out: each claim it was about moves on a step. */
       claimMessageSent: (ids: string[], step: MessageStep) => {
+        // Sent before? Then this is a resend.
+        const before = claimsOf(sRef.current.history, sRef.current.rules, sRef.current.claims, demoClaimLoad(sRef.current));
+        const again = ids.some((id) => before.find((x) => x.id === id)?.events.some((e) => e.k === 'sent'));
         setS((s) => {
           const cs = claimsOf(s.history, s.rules, s.claims, demoClaimLoad(s));
           const claims = { ...s.claims };
@@ -327,7 +330,7 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
         });
         done();
         setUi((u) => ({ ...u, sheet: null }));
-        toast(step === 'sent' ? 'Claim sent. It’s in Claims until it’s paid.' : step === 'asked' ? 'Asked. Docket checks the next settlement for it.' : 'Sent to payroll. Your dated record is saved.');
+        toast(step === 'sent' ? (again ? 'Sent again.' : 'Claim sent') : step === 'asked' ? 'Asked. Docket checks the next settlement for it.' : 'Sent to payroll. Your dated record is saved.');
       },
       /** Take a logged stop out of the claims (a test tap, a stop that wasn't one). */
       // One tap, then Undo (Apple prefers undo to "are you sure"): the stop, its marks and its
