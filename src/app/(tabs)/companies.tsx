@@ -43,10 +43,11 @@ function splitHeadline(h: string): { rate?: string; rest: string } {
 }
 
 /** Plate for a row's logo, and the box the logo fits in, in points. */
-const MARK_W = 64;
+// 8pt of plate on every side at the most: wide wordmarks had 5 at the sides and 8 or more above.
+const MARK_W = 68;
 const MARK_H = 44;
-const INK_W = 54;
-const INK_H = 28;
+const INK_W = MARK_W - 16;
+const INK_H = MARK_H - 16;
 /** Every logo gets about this much area, so a wide thin wordmark and a squarish badge weigh the same. */
 const INK_AREA = 820;
 
@@ -78,6 +79,7 @@ function PolicyRow({ p }: { p: Policy }) {
   return (
     <RailRow
       art={<CompanyMark name={p.company} />}
+      plate
       title={p.company}
       figure={rate}
       line={rest || p.segment}
@@ -108,8 +110,12 @@ function Group({ title, list }: { title?: string; list: Policy[] }) {
   );
 }
 
-/** Width of the logo slot on your company's card, in points. */
-const LOGO_SLOT = 84;
+/**
+ * Your company's logo at its balanced size (carrierLogos: the same area for every logo), a little
+ * larger on this card. A fixed 84 width made a square logo (Old Dominion) 84 tall. FedEx stays the
+ * 84 by 36 it was.
+ */
+const LOGO_SCALE = 84 / 74;
 
 const SORTS: { key: CompanySort; label: string }[] = [
   { key: 'rate', label: 'Top rate' },
@@ -199,7 +205,7 @@ export default function Companies() {
             <View style={[styles.plate, logo.plate === 'dark' && styles.markDark]}>
               <Image
                 source={logo.src}
-                style={{ width: LOGO_SLOT, height: LOGO_SLOT * (logo.h / logo.w), transform: [{ translateX: ((logo.nudge ?? 0) * LOGO_SLOT) / logo.w }] }}
+                style={{ width: logo.w * LOGO_SCALE, height: logo.h * LOGO_SCALE, transform: [{ translateX: (logo.nudge ?? 0) * LOGO_SCALE }] }}
                 resizeMode="contain"
                 accessibilityIgnoresInvertColors
               />
