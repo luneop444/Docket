@@ -103,7 +103,7 @@ const REST: Record<CompanySort, string> = {
  * own control.
  */
 function Chips({ value, onChange }: { value: CompanySort; onChange: (k: CompanySort) => void }) {
-  // MOCKUP: ?chip=A (white) | B (lime) | C (ring) | D (white + check) | E (tinted)
+  // MOCKUP: ?chip=A (white) | B (lime) | C (ring) | D (white + check) | E (tinted) | F (white, lime stroke in) | G (white, lime ring out)
   const v = (useGlobalSearchParams<{ chip?: string }>().chip ?? 'A').toUpperCase();
   const onBg = v === 'B' ? color.signal : v === 'C' ? color.slab : v === 'E' ? 'rgba(255,255,255,0.16)' : color.ink;
   const onFg = v === 'B' ? color.onSignal : v === 'C' || v === 'E' ? color.ink : color.bg;
@@ -124,7 +124,7 @@ function Chips({ value, onChange }: { value: CompanySort; onChange: (k: CompanyS
               onChange(o.key);
             }}
             highlight="none"
-            style={[styles.chip, on && { backgroundColor: onBg }, on && v === 'C' && { boxShadow: `inset 0 0 0 2px ${color.ink}` }, v === 'D' && styles.chipRow]}
+            style={[styles.chip, on && { backgroundColor: onBg }, on && v === 'C' && { boxShadow: `inset 0 0 0 2px ${color.ink}` }, on && v === 'F' && { boxShadow: `inset 0 0 0 2px ${color.signal}` }, on && v === 'G' && { boxShadow: `0 0 0 2px ${color.canvas}, 0 0 0 4px ${color.signal}` }, v === 'D' && styles.chipRow]}
           >
             {on && v === 'D' ? <CheckIcon c={color.bg} size={13} /> : null}
             <T v="labelSmall" c={on ? onFg : v === 'E' ? color.sub : color.ink}>{o.label}</T>
