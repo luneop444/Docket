@@ -276,7 +276,7 @@ export function Button({
 
 export function Pill({ label, tone = 'quiet' }: { label: string; tone?: 'quiet' | 'signal' | 'flag' }) {
   const bg = tone === 'signal' ? color.signal : tone === 'flag' ? color.flagBg : color.raise2;
-  const fg = tone === 'signal' ? color.signalInk : tone === 'flag' ? color.flag : color.sub;
+  const fg = tone === 'signal' ? color.signalInk : tone === 'flag' ? color.flagInk : color.sub;
   return (
     <View style={[styles.pill, { backgroundColor: bg }]}>
       <Text style={[type.labelPill, { color: fg }]}>{label}</Text>

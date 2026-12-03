@@ -288,9 +288,12 @@ const styles = StyleSheet.create({
     height: 50,
     paddingHorizontal: 16,
     borderRadius: 25, borderCurve: 'continuous',
-    // A field like every other on the page (amount, phone, Companies' search): solid graphite,
-    // no edge at rest. The 1px ring was clipped unevenly by the web's squircle corners (2 Dec).
+    // A field like every other on the page (amount, phone, Companies' search): solid graphite
+    // with a 1pt edge at rest.
     backgroundColor: color.slab,
+    // A field's edge at 3:1 (WCAG 1.4.11: a field told apart only by its fill needs 3:1, and the
+    // fill was 1.3:1 on the page). Focus and error rings replace it.
+    boxShadow: `inset 0 0 0 1px ${color.track}`,
   },
   // Docked under the bar: where the glass pill sits; the pill is LiquidPill, 50 tall like the field.
   float: { position: 'absolute', left: 20, right: 20, height: 50 },

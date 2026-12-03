@@ -370,7 +370,8 @@ const styles = StyleSheet.create({
   keyDash: { width: 16, flexDirection: 'row', justifyContent: 'space-between' },
   dash: { width: 7, height: 3, borderRadius: 2 },
   figure: { color: color.ink, fontVariant: ['tabular-nums'] },
-  unit: { color: color.unit },
+  // Sub, not the unit grey: at 20px the unit grey was 4.10:1 on the page (WCAG 1.4.3 needs 4.5).
+  unit: { color: color.sub },
   details: { paddingVertical: 4 },
   detail: { paddingVertical: 12, gap: 2 },
   rule: { height: 1, backgroundColor: color.line },

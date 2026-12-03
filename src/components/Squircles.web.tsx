@@ -71,12 +71,16 @@ function px(v: string) {
 function ringOf(boxShadow: string) {
   // e.g. "rgb(0, 0, 0) 0px 0px 0px 2px inset", alone or in a list with a lift shadow
   // ("rgba(0, 0, 0, 0.095) 0px 8px 24px 0px, rgb(201, 49, 31) 0px 0px 0px 1.5px inset", a
-  // flagged card). The widest solid inset ring wins; the glass rims are 1px white hairlines.
+  // flagged card). The widest inset ring wins; the glass rims are 1px white hairlines.
   if (!boxShadow.includes('inset')) return null;
   let best: { color: string; width: number } | null = null;
   for (const part of boxShadow.split(/,(?![^(]*\))/)) {
     const m = part.trim().match(/^(rgba?\([^)]*\)|#[0-9a-f]+)\s+0px\s+0px\s+0px\s+([\d.]+)px\s+inset$/i);
-    if (!m || /rgba\(255,\s*255,\s*255/.test(m[1])) continue;
+    if (!m) continue;
+    // Skip only the glass rims (white at 25% or less); a field's 3:1 edge is white at 45% and
+    // must be redrawn, or the clip cuts it off at the corners (WCAG 1.4.11 edge, 3 Dec).
+    const a = m[1].match(/rgba\(255,\s*255,\s*255,\s*([\d.]+)\)/);
+    if (a && parseFloat(a[1]) <= 0.3) continue;
     const width = parseFloat(m[2]);
     if (!best || width > best.width) best = { color: m[1], width };
   }
