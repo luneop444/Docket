@@ -44,12 +44,9 @@ export default function Today() {
     <Screen
       tabs
       header={
-        // At the dock the place leads, so the header is Figma 09's: the wordmark and a small date.
-        s.stop.phase === 'dock' ? (
-          <TopBar trailing={<>{linked ? null : <DemoTab />}<ProfileTrailing /></>} />
-        ) : (
-          <TopBar title={TITLE} trailing={<>{linked ? null : <DemoTab />}<ProfileTrailing noDate /></>} />
-        )
+        // One header in every state, the date as the title like Claims and Companies: at the dock
+        // it was the wordmark and a small date, so the tab's title changed under you.
+        <TopBar title={TITLE} trailing={<>{linked ? null : <DemoTab />}<ProfileTrailing noDate /></>} />
       }
       overlay={linked ? null : <DemoDrawer />}
     >

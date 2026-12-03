@@ -11,6 +11,7 @@ import { Tappable } from '../../components/Tappable';
 import { Gap, noFocusRing, T } from '../../components/ui';
 import { rulesShort } from '../../logic/detention';
 import { NATIONAL, POLICIES, searchPolicies, splitPolicies, type CompanySort, type Policy, type Source } from '../../logic/policies';
+import { tick } from '../../logic/haptics';
 import { useStore } from '../../state/AppStore';
 import { color, paidGlow, type } from '../../theme/tokens';
 
@@ -65,8 +66,8 @@ function Group({ title, list }: { title?: string; list: Policy[] }) {
       <Gap h={title ? 24 : 16} />
       {title ? (
         <>
-          <T v="bodyStrong">{title}</T>
-          <Gap h={10} />
+          <T v="labelSmall">{title}</T>
+          <Gap h={8} />
         </>
       ) : null}
       <RailList>
@@ -107,14 +108,21 @@ function Chips({ value, onChange }: { value: CompanySort; onChange: (k: CompanyS
       {SORTS.map((o) => {
         const on = o.key === value;
         return (
+          // Picked like the segmented control (Seg): white with dark text, a tick, no lime, since
+          // the white chip is already the answer to the tap.
           <Tappable
             key={o.key}
             accessibilityRole="radio"
             accessibilityState={{ checked: on }}
-            onPress={() => onChange(o.key)}
+            aria-checked={on}
+            onPress={() => {
+              if (!on) tick();
+              onChange(o.key);
+            }}
+            highlight="none"
             style={[styles.chip, on && styles.chipOn]}
           >
-            <T v="bodyStrong" c={on ? color.onTile : color.ink} style={styles.chipText}>{o.label}</T>
+            <T v="labelSmall" c={on ? color.bg : color.ink}>{o.label}</T>
           </Tappable>
         );
       })}
@@ -183,8 +191,8 @@ export default function Companies() {
       <Gap h={32} />
       {/* The heading says what the rows are (pay for waiting), so no line under it explaining
           that; the chevrons already say a row opens (Edward, 25 Nov). */}
-      <T v="bodyStrong">How other companies pay for waiting</T>
-      <Gap h={12} />
+      <T v="labelSmall">How other companies pay for waiting</T>
+      <Gap h={8} />
       <View style={[styles.field, focused && styles.fieldFocus]}>
         <SearchIcon c={color.faint} />
         <TextInput
@@ -226,7 +234,8 @@ const styles = StyleSheet.create({
   plate: { backgroundColor: color.logoPlate, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 },
   tileTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 40 },
   tileFigure: { color: color.ink, fontVariant: ['tabular-nums'] },
-  // The same field as the company picker's search: fill and a 1px edge, no lift.
+  // The same field as every field on the page itself (amount, phone, the company picker's search):
+  // solid graphite, no edge at rest, a 2pt ring on focus.
   field: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -240,15 +249,16 @@ const styles = StyleSheet.create({
   fieldFocus: { boxShadow: `inset 0 0 0 2px ${color.ink}` },
   input: { ...type.body, fontSize: 17, flex: 1, minWidth: 0, color: color.ink, ...noFocusRing },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  // The segmented control's sizes and colors (44 tall, the HIG minimum), on the search field's
+  // grey: slab2 is the go button on a slab, and tile was the old light your-company card.
   chip: {
-    height: 40,
-    paddingHorizontal: 16,
-    borderRadius: 20,
+    height: 44,
+    paddingHorizontal: 18,
+    borderRadius: 22,
     borderCurve: 'continuous',
     justifyContent: 'center',
-    backgroundColor: color.slab2,
+    backgroundColor: color.slab,
   },
-  chipOn: { backgroundColor: color.tile },
-  chipText: { fontSize: 15, lineHeight: 20 },
+  chipOn: { backgroundColor: color.ink },
   link: { color: color.sub, textDecorationLine: 'underline' },
 });

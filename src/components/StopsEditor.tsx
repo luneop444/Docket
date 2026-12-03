@@ -190,11 +190,14 @@ const styles = StyleSheet.create({
   inputFocus: { boxShadow: `inset 0 0 0 2px ${color.ink}` },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   time: { width: 104, textAlign: 'center', paddingHorizontal: 6, fontVariant: ['tabular-nums'] },
+  // The rules page's stepper button (RuleEditor stepBtn): a 52 by 44 pill, since every button is
+  // a pill. It was a rounded square.
   step: {
-    width: 44,
+    width: 52,
     height: 44,
-    borderRadius: 12, borderCurve: 'continuous',
-    backgroundColor: color.bg,
+    borderRadius: 22,
+    borderCurve: 'continuous',
+    backgroundColor: color.raise2,
     alignItems: 'center',
     justifyContent: 'center',
   },

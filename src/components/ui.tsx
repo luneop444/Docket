@@ -230,16 +230,16 @@ export function Button({
       // A text button dims like an iOS text button; filled buttons give under the finger.
       give={variant === 'text' ? 1 : 0.97}
       // Lime press highlight: the whole button turns lime (an ink button's label and icon turn
-      // ink with it); a lime button takes a light veil; text buttons fill their own shape lime.
-      highlight={variant === 'signal' ? 'dim' : variant === 'text' ? 'none' : 'wash'}
-      style={({ pressed }) => [
+      // ink with it); a lime button takes a light veil. A text button has no container, so it
+      // only dims, no lime (Edward's rule).
+      highlight={variant === 'signal' ? 'dim' : variant === 'text' ? 'fade' : 'wash'}
+      style={[
         styles.btn,
         { backgroundColor: bg[variant] },
         variant === 'quiet' && styles.btnGlass,
         small && styles.btnSmall,
         variant === 'text' && styles.btnText,
         disabled && styles.disabled,
-        pressed && variant === 'text' && styles.linkPressed,
         style,
       ]}
     >

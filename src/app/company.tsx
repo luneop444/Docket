@@ -288,16 +288,15 @@ const styles = StyleSheet.create({
     height: 50,
     paddingHorizontal: 16,
     borderRadius: 25, borderCurve: 'continuous',
-    // A field like every other: fill and a 1px edge, no lift. Glass's drop shadow made it read
-    // as a floating card (24 Nov).
-    backgroundColor: color.glass,
-    boxShadow: `inset 0 0 0 1px ${color.track}`,
+    // A field like every other on the page (amount, phone, Companies' search): solid graphite,
+    // no edge at rest. The 1px ring was clipped unevenly by the web's squircle corners (2 Dec).
+    backgroundColor: color.slab,
   },
   // Docked under the bar: where the glass pill sits; the pill is LiquidPill, 50 tall like the field.
   float: { position: 'absolute', left: 20, right: 20, height: 50 },
   floatRow: { flex: 1, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
   hidden: { opacity: 0 },
-  fieldFocus: { backgroundColor: color.bg, boxShadow: `inset 0 0 0 2px ${color.ink}` },
+  fieldFocus: { boxShadow: `inset 0 0 0 2px ${color.ink}` },
   // One squircle per carrier: 16 padding, the logo then its name. The logos are transparent,
   // so no plate is needed. Centered: logos run 77 to 108 wide, and a short single-line name
   // under a centered logo reads as one unit in a two-column grid.
