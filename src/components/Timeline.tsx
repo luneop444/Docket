@@ -165,8 +165,9 @@ const styles = StyleSheet.create({
     paddingLeft: 20,
   },
   ev: { flexDirection: 'row', gap: 12 },
-  // Under the event text (rail 30 + gap 12), 20 from the card's bottom like every event.
-  glowRoom: { height: 32 },
+  // Room for the glow under the last event: with its own 20, 32 below the text, 20 above the
+  // card's first line (Edward, 3 Dec: 52 below made the card bottom-heavy).
+  glowRoom: { height: 12 },
   footer: { paddingLeft: 42, paddingBottom: 20, alignItems: 'flex-start' },
   rail: { width: 30, alignItems: 'center' },
   node: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },

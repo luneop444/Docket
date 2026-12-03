@@ -189,7 +189,7 @@ function AtTheDock() {
           </T>
         ) : null}
       </View>
-      <Gap h={44} />
+      <Gap h={40} />
       <View
         accessible
         accessibilityRole="timer"
@@ -215,7 +215,8 @@ function AtTheDock() {
               ) : (
                 <WaitFigure min={waited} />
               )}
-              <Gap h={32} />
+              {/* 24: the big figure's tall line already adds about 8 below its digits. */}
+              <Gap h={24} />
               <T v="bodySmall" c={color.sub}>
                 {ph === 'paid' ? 'Waited' : secondLabel}
               </T>
@@ -225,8 +226,9 @@ function AtTheDock() {
           )}
         />
       </View>
-      <Gap h={56} />
-      <Gap h={24} />
+      {/* 40 from the figures to the card, as from the place to the figures (Edward, 3 Dec: it was
+          80, twice any other gap, and the figures floated off the card). */}
+      <Gap h={40} />
       {/* The card is the way to fix a time (Edward, 3 Dec): tap it and it grows into Your times,
           where each time you can change is a pill. It replaced "Something wrong? Fix it" here. */}
       <Animated.View ref={card} collapsable={false} style={ui.times ? { opacity: handOff } : null}>
