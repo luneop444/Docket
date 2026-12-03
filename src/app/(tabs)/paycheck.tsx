@@ -8,7 +8,7 @@ import { ClaimArt } from '../../components/Thumbs';
 import { ActionCard, Button, Card, Gap, press, T } from '../../components/ui';
 import { CameraIcon } from '../../components/Icons';
 import { isOpen, needsYou, stageWords, type Claim } from '../../logic/claims';
-import { rulesLine, rulesShort } from '../../logic/detention';
+import { rulesShort } from '../../logic/detention';
 import { dur, money } from '../../logic/format';
 import { tooLong } from '../../logic/history';
 import { loadNo } from '../../logic/sampleData';
@@ -54,19 +54,21 @@ export default function Claims() {
   return (
     <Screen tabs header={<PageHead title="Claims" />} scrollRef={scroll}>
       {!claims.length ? (
-        // First run: nothing owed yet, so no big $0.00 standing in for a figure.
-        <Card>
-          <T v="bodyStrong">No claims yet</T>
-          <Gap h={4} />
-          <T v="bodySmall">When a stop runs past free time, its claim shows up here, ready to send to dispatch.</T>
+        // First run: nothing owed yet, so no big $0.00 standing in for a figure. Plain text, not a
+        // card: a card here read like a claim you could open. The rules line is the same short one
+        // the list shows once there are claims (Edward, 3 Dec: the long sentence was hard to scan).
+        <>
+          <T v="h2">No claims yet</T>
+          <Gap h={6} />
+          <T v="bodySmall">Stops that run past free time show up here, ready to send to dispatch.</T>
           <Gap h={12} />
-          <View style={styles.rules}>
-            <T v="bodyTiny" style={styles.flex}>Figured with {rulesLine(s.rules)}.</T>
+          <View style={styles.rulesLine}>
+            <T v="bodyTiny">{rulesShort(s.rules)}</T>
             <Tappable highlight="fade" accessibilityRole="button" accessibilityLabel="Change rules" onPress={() => router.push('/rules')} hitSlop={10} give={1} style={press.hit}>
               <T v="bodyTiny" c={color.ink} style={styles.link}>Change</T>
             </Tappable>
           </View>
-        </Card>
+        </>
       ) : (
         <>
           {/* Figma v8: the figure leads, left-aligned, cents dimmer; one quiet line under it. */}
@@ -201,6 +203,5 @@ const styles = StyleSheet.create({
   centre: { alignItems: 'center' },
   figure: { color: color.ink, fontVariant: ['tabular-nums'], fontSize: 72, lineHeight: 80 },
   rulesLine: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 },
-  rules: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   link: { textDecorationLine: 'underline' },
 });
