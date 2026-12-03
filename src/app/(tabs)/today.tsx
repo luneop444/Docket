@@ -373,7 +373,9 @@ function Finished() {
           <Button label="Snap your signed BOL" onPress={() => router.push('/bol?go=1')} />
           <Gap h={8} />
           <T v="bodyTiny">
-            {'Checks the facility’s times against yours. '}
+            {/* Two lines, one sentence each: on one line, "No BOL?" started where the first
+                sentence ended (Edward's rule, 3 Dec). */}
+            {'Checks the facility’s times against yours.\n'}
             <Text
               accessibilityRole="link"
               onPress={() => {

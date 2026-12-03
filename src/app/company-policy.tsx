@@ -218,9 +218,10 @@ function compare(p: Policy, r: Rules, yours: string): { figure: string; unit?: s
   if (p.rate == null || (p.kind !== 'hourly' && p.kind !== 'detention')) return null;
   const diff = Math.round((p.rate - r.rate) * 100) / 100;
   const free = p.kind === 'hourly' ? 0 : p.freeMin;
-  // A published range ("$7.25–$30/hr, by customer") compares at its top: say so.
-  const top = p.headline.includes('–') ? 'At its highest rate, m' : 'M';
-  const vs = diff > 0 ? `${top}ore than you get at ${yours}` : `${top === 'M' ? 'L' : 'At its highest rate, l'}ess than you get at ${yours}`;
+  // A published range ("$7.25–$30/hr, by customer") compares at its top: say so. Short, so the
+  // sentence fits one line (Edward's rule, 3 Dec: a sentence never ends on a new line).
+  const more = diff > 0 ? 'more' : 'less';
+  const vs = p.headline.includes('–') ? `At its top rate, ${more} than ${yours}` : `${diff > 0 ? 'More' : 'Less'} than ${yours} pays you`;
   let wait = 'Free time not published.';
   if (free != null) {
     const d = free - r.free;
