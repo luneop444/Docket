@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
   ruleLast: { borderBottomWidth: 0 },
   ruleHead: { minHeight: 28 },
   chips: { marginTop: 10 },
-  rate: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 52, marginTop: 10, paddingHorizontal: 16, borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.slab, boxShadow: `inset 0 0 0 1px ${color.track}` },
+  rate: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 52, marginTop: 10, paddingHorizontal: 16, borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.slab },
   rateFocus: { boxShadow: `inset 0 0 0 2px ${color.ink}` },
   rateInput: { ...type.numberS, flex: 1, minWidth: 0, color: color.ink, fontVariant: ['tabular-nums'], ...noFocusRing },
   choices: { marginTop: 10, gap: 8 },

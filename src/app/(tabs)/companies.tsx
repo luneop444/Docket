@@ -307,7 +307,7 @@ const styles = StyleSheet.create({
   tileTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 40 },
   tileFigure: { color: color.ink, fontVariant: ['tabular-nums'] },
   // The same field as every field on the page itself (amount, phone, the company picker's search):
-  // solid graphite with a 1pt edge at rest, a 2pt ring on focus.
+  // solid graphite with no edge at rest, a 2pt ring on focus.
   field: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -317,9 +317,6 @@ const styles = StyleSheet.create({
     borderRadius: 25,
     borderCurve: 'continuous',
     backgroundColor: color.slab,
-    // A field's edge at 3:1 (WCAG 1.4.11: a field told apart only by its fill needs 3:1, and the
-    // fill was 1.3:1 on the page). Focus and error rings replace it.
-    boxShadow: `inset 0 0 0 1px ${color.track}`,
   },
   fieldFocus: { boxShadow: `inset 0 0 0 2px ${color.ink}` },
   input: { ...type.body, fontSize: 17, flex: 1, minWidth: 0, color: color.ink, ...noFocusRing },
