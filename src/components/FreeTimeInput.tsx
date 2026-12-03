@@ -1,19 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   Animated,
   Easing,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
   View,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  type ScrollViewInstance,
 } from 'react-native';
 import { tick } from '../logic/haptics';
 import { color, type } from '../theme/tokens';
 import { Button } from './ui';
+import { DRUM_H, DRUM_ROW, DrumBand, DrumColumn } from './Drum';
 
 /**
  * Free time (Luna, 2 Dec). The field is the wheel's chosen row: "2 hr 00 min", laid out exactly
@@ -27,28 +24,13 @@ import { Button } from './ui';
  * trailer waiting, not the driver, so it isn't timed here. Hours 0–4 covers every live-load
  * contract with room to spare. Minutes in 15s: contracts say 1, 2, 2½ hours or 90 minutes.
  */
-const ROW = 52;
-/**
- * The drum, measured off the iPhone Timer (Luna's screenshot, 2 Dec): rows sit 22° apart on a
- * cylinder, so from the middle the gaps run 55 → 47 → 32 pt (sin 22°, 44°, 66° of the radius)
- * and each row flattens by cos of its angle. Three rows show each side of the chosen one.
- */
-const STEP_DEG = 22;
-const RADIUS = ROW / Math.sin((STEP_DEG * Math.PI) / 180);
-const OPEN_H = 2 * Math.round(RADIUS * Math.sin((3.4 * STEP_DEG * Math.PI) / 180) + ROW / 4);
-/** Places along the drum, in rows from the middle, that each row's look is worked out at. */
-const SPOTS = [4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5, 0, -0.5, -1, -1.5, -2, -2.5, -3, -3.5, -4];
-const rad = (d: number) => (Math.min(89, Math.abs(d) * STEP_DEG) * Math.PI) / 180;
-/** Screen offset from where the scroll list puts the row to where the drum shows it. */
-const DRUM_Y = SPOTS.map((d) => Math.sign(d) * RADIUS * Math.sin(rad(d)) - d * ROW);
-const DRUM_TILT = SPOTS.map((d) => `${-Math.sign(d) * Math.min(89, Math.abs(d) * STEP_DEG)}deg`);
-/** The chosen row is full white; the rest are grey and dim as they turn away, gone past three. */
-const DRUM_FADE = SPOTS.map((d) => (d === 0 ? 1 : Math.abs(d) > 3.6 ? 0 : 0.55 * Math.cos(rad(d)) + (Math.abs(d) < 1 ? 0.45 * (1 - Math.abs(d)) : 0)));
+const ROW = DRUM_ROW;
+const OPEN_H = DRUM_H;
+
 const HOURS = [0, 1, 2, 3, 4];
 const MINUTES = [0, 15, 30, 45];
 const STEP = 15;
 const MAX = 4 * 60 + 45;
-const web = Platform.OS === 'web';
 
 const snap = (m: number) => Math.min(MAX, Math.max(0, Math.round(m / STEP) * STEP));
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -85,10 +67,26 @@ export function FreeTimeInput({ value, onChange }: { value: number | null; onCha
       <Animated.View style={[styles.space, { height }]}>
         {open ? (
           <Animated.View style={[styles.inner, { top: inner }]}>
-            <View pointerEvents="none" style={styles.band} />
+            <DrumBand />
             <Animated.View style={[styles.wheels, { opacity: drum }]}>
-              <Wheel items={HOURS} value={Math.floor(draft / 60)} unit="hr" onChange={(nh) => setDraft((d) => nh * 60 + (d % 60))} onSet={set} />
-              <Wheel items={MINUTES} value={draft % 60} unit="min" onChange={(nm) => setDraft((d) => Math.floor(d / 60) * 60 + nm)} onSet={set} />
+              <DrumColumn
+                labels={HOURS.map(String)}
+                index={Math.max(0, HOURS.indexOf(Math.floor(draft / 60)))}
+                unit="hr"
+                label="Free time, hours"
+                valueText={`${Math.floor(draft / 60)} hr`}
+                onChange={(i) => setDraft((d) => HOURS[i] * 60 + (d % 60))}
+                onSet={set}
+              />
+              <DrumColumn
+                labels={MINUTES.map(pad)}
+                index={Math.max(0, MINUTES.indexOf(draft % 60))}
+                unit="min"
+                label="Free time, minutes"
+                valueText={`${draft % 60} min`}
+                onChange={(i) => setDraft((d) => Math.floor(d / 60) * 60 + MINUTES[i])}
+                onSet={set}
+              />
             </Animated.View>
           </Animated.View>
         ) : (
@@ -132,133 +130,14 @@ function Columns({ h, m }: { h: number | null; m: number | null }) {
   );
 }
 
-function Wheel({
-  items,
-  value,
-  unit,
-  onChange,
-  onSet,
-}: {
-  items: number[];
-  value: number;
-  unit: string;
-  onChange: (v: number) => void;
-  onSet: () => void;
-}) {
-  const ref = useRef<ScrollViewInstance>(null);
-  const index = Math.max(0, items.indexOf(value));
-  const [at, setAt] = useState(index);
-  const [y] = useState(() => new Animated.Value(index * ROW));
-  const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Open on the value; after that the finger leads and the value follows.
-  useEffect(() => {
-    const id = setTimeout(() => ref.current?.scrollTo({ y: index * ROW, animated: false }), 0);
-    return () => clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const clamp = (v: number) => Math.max(0, Math.min(items.length - 1, Math.round(v / ROW)));
-  const pick = (v: number) => {
-    const i = clamp(v);
-    ref.current?.scrollTo({ y: i * ROW, animated: true });
-    if (items[i] !== value) onChange(items[i]);
-  };
-  const follow = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const v = e.nativeEvent.contentOffset.y;
-    y.setValue(v);
-    const i = clamp(v);
-    if (i !== at) {
-      setAt(i);
-      tick();
-    }
-    // The web has no momentum-end event: settle once the scrolling stops.
-    if (web) {
-      if (settle.current) clearTimeout(settle.current);
-      settle.current = setTimeout(() => pick(v), 120);
-    }
-  };
-  const go = (i: number) => {
-    setAt(i);
-    ref.current?.scrollTo({ y: i * ROW, animated: true });
-    onChange(items[i]);
-  };
-  const step = (d: number) => go(Math.max(0, Math.min(items.length - 1, index + d)));
-
-  return (
-    <View
-      style={styles.col}
-      accessible
-      accessibilityRole="adjustable"
-      accessibilityLabel={`Free time, ${unit === 'hr' ? 'hours' : 'minutes'}`}
-      accessibilityValue={{ text: `${value} ${unit}` }}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, { name: 'activate', label: 'Set' }]}
-      onAccessibilityAction={(e) => {
-        const n = e.nativeEvent.actionName;
-        if (n === 'activate') onSet();
-        else step(n === 'increment' ? 1 : -1);
-      }}
-    >
-      <Animated.ScrollView
-        ref={ref}
-        style={[styles.scroller, web ? ({ scrollSnapType: 'y mandatory' } as object) : null]}
-        showsVerticalScrollIndicator={false}
-        snapToInterval={ROW}
-        decelerationRate="fast"
-        onScroll={follow}
-        scrollEventThrottle={16}
-        onMomentumScrollEnd={(e) => pick(e.nativeEvent.contentOffset.y)}
-        onScrollEndDrag={(e) => {
-          if (!e.nativeEvent.velocity || Math.abs(e.nativeEvent.velocity.y) < 0.05) pick(e.nativeEvent.contentOffset.y);
-        }}
-        contentContainerStyle={styles.pad}
-      >
-        {items.map((n, i) => {
-          // Where this row sits on the drum: 0 at the ring, ±1 a row away, ±2 at the edge.
-          // Where this row sits on the drum follows the scroll: d rows below the middle.
-          const r = SPOTS.map((d) => (i - d) * ROW);
-          const drumY = y.interpolate({ inputRange: r, outputRange: DRUM_Y, extrapolate: 'clamp' });
-          const tilt = y.interpolate({ inputRange: r, outputRange: DRUM_TILT, extrapolate: 'clamp' });
-          const fade = y.interpolate({ inputRange: r, outputRange: DRUM_FADE, extrapolate: 'clamp' });
-          return (
-            // Tap the chosen row to set it; tap another to turn to it.
-            <Pressable key={n} onPress={() => (i === at ? onSet() : go(i))} style={web ? ({ scrollSnapAlign: 'center' } as object) : null}>
-              <Animated.View
-                style={[styles.row, { opacity: fade, transform: [{ perspective: 1200 }, { translateY: drumY }, { rotateX: tilt }] }]}
-              >
-                <Text style={styles.num}>{unit === 'min' ? pad(n) : n}</Text>
-                <Text style={[styles.unit, i !== at && styles.unitOff]}>{unit}</Text>
-              </Animated.View>
-            </Pressable>
-          );
-        })}
-      </Animated.ScrollView>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   space: { overflow: 'hidden' },
   // Closed, it's the pay field's squircle.
   closed: { height: ROW, borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.slab },
   inner: { position: 'absolute', left: 0, right: 0, height: OPEN_H },
   hint: { ...type.bodyTiny, color: color.sub, marginTop: 6 },
-  // The field, staying the one surface while it's open, ringed while you edit.
-  band: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: (OPEN_H - ROW) / 2,
-    height: ROW,
-    borderRadius: 16,
-    borderCurve: 'continuous',
-    backgroundColor: color.slab,
-    boxShadow: `inset 0 0 0 2px ${color.ink}`,
-  },
   wheels: { flexDirection: 'row', height: '100%' },
   col: { flex: 1 },
-  scroller: { height: OPEN_H },
-  pad: { paddingVertical: (OPEN_H - ROW) / 2 },
   row: { height: ROW, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   num: { ...type.numberS, color: color.ink, fontVariant: ['tabular-nums'], minWidth: 30, textAlign: 'right' },
   numOff: { color: color.sub },

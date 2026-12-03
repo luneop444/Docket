@@ -40,6 +40,7 @@ import { CheckIcon, DollarIcon, HourglassIcon, MinusIcon, PinIcon, PlusIcon } fr
 import { AppIcon, LogoMark } from './Logo';
 import { LiquidGroup, LiquidPill } from './LiquidGlass';
 import { useReduceMotion } from './stepMotion';
+import { TimesEditor } from './TimesEditor';
 import { useRepeat } from './useRepeat';
 import { Button, Gap, press, Row, T } from './ui';
 
@@ -745,6 +746,7 @@ export function Overlays() {
       {ui.sheet?.kind === 'message' ? <MessageSheet text={ui.sheet.text} ids={ui.sheet.ids} step={ui.sheet.step} /> : null}
       {ui.sheet?.kind === 'fix' ? <FixSheet draft={ui.sheet.draft} id={ui.sheet.id} /> : null}
       {ui.sheet?.kind === 'left' && !ui.lock ? <LeftSheet at={ui.sheet.at} /> : null}
+      {ui.times && !ui.lock ? <TimesEditor from={ui.times.from} /> : null}
       {ui.undo && !ui.sheet && !ui.lock ? <UndoToast key={ui.undo} text={ui.undo} /> : null}
       {ui.toast ? <Toast key={ui.toast} text={ui.toast} atTop={!!ui.sheet} undo={ui.toastUndo ? a.undoRemove : undefined} /> : null}
       <Island />

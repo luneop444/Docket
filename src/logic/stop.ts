@@ -180,6 +180,12 @@ export function stopTime(stop: Stop, now: number): (m: number) => string {
   return (m) => `${WEEKDAYS[new Date(base + m * 60000).getDay()]} ${clock(m)}`;
 }
 
+/** The weekday a stop's minute falls on ("Wed"), for the day wheel in Your times. */
+export function weekdayOf(stop: Stop, now: number): (m: number) => string {
+  const base = stop.dayStart ?? localMidnight(Date.now()) - Math.floor(now / 1440) * 86400000;
+  return (m) => WEEKDAYS[new Date(base + m * 60000).getDay()];
+}
+
 /** 60 → "1 hour", 120 → "2 hours", 90 → "1h 30m" */
 function freeWords(m: number): string {
   if (m > 0 && m % 60 === 0) return `${m / 60} hour${m === 60 ? '' : 's'}`;
@@ -261,6 +267,8 @@ export interface FixDraft {
   arrive: number;
   leave: number | null;
   brk: number;
+  /** When you checked in, if you did (Your times can move it; the Fix sheet leaves it alone). */
+  checkin?: number | null;
 }
 
 export type FixKey = 'arrive' | 'leave' | 'leaveDay' | 'brk';
@@ -288,7 +296,29 @@ export function applyFix(st: Stop, d: FixDraft): Stop {
     !st.edited && changed && st.arrive != null
       ? { arrive: st.arrive, leave: st.leave ?? d.leave ?? st.arrive }
       : st.edited;
-  return { ...st, arrive: d.arrive, leave: d.leave ?? st.leave, brk: d.brk, edited };
+  return { ...st, arrive: d.arrive, leave: d.leave ?? st.leave, brk: d.brk, checkin: d.checkin === undefined ? st.checkin : d.checkin, edited };
+}
+
+/**
+ * Keep a draft in order after one time moves: you check in after you arrive and leave after
+ * both, and nothing is later than now. `moved` is the time just changed; the others give way.
+ */
+export function orderDraft(d: FixDraft, now: number, moved: 'arrive' | 'checkin' | 'leave'): FixDraft {
+  const n = { ...d };
+  const top = Math.floor(now);
+  n.arrive = Math.min(n.arrive, top);
+  if (n.checkin != null) {
+    n.checkin = Math.min(n.checkin, top);
+    if (moved === 'checkin') n.checkin = Math.max(n.checkin, n.arrive);
+    else n.arrive = Math.min(n.arrive, n.checkin);
+  }
+  if (n.leave != null) {
+    n.leave = Math.min(n.leave, top);
+    const floor = Math.max(n.arrive, n.checkin ?? n.arrive) + 1;
+    if (moved === 'leave') n.leave = Math.max(n.leave, floor);
+    else if (n.leave < floor) n.leave = floor;
+  }
+  return n;
 }
 
 /** Fix a stop: move one stop's appointment by 15 minutes, staying within the day. */

@@ -56,6 +56,11 @@ interface Ui {
   photoUri: string | null;
   /** "Still here" on the left-the-stop question: don't ask again before this time (epoch ms). */
   leftSnooze: number;
+  /**
+   * Your times, open: the timeline card grown to fill the screen. `from` is where the card was,
+   * in window points, so it can grow from there and go back to it.
+   */
+  times: { from: { x: number; y: number; w: number; h: number } } | null;
 }
 
 const UNDO_SECONDS = 10;
@@ -69,7 +74,7 @@ function saveToHistory(s: AppState): AppState {
 
 const remember = (places: string[], name: string) => (places.includes(name) ? places : [...places, name]);
 
-const freshUi = (): Ui => ({ expanded: false, lock: false, sheet: null, toast: null, toastUndo: false, undo: null, siri: false, photoUri: null, leftSnooze: 0 });
+const freshUi = (): Ui => ({ expanded: false, lock: false, sheet: null, toast: null, toastUndo: false, undo: null, siri: false, photoUri: null, leftSnooze: 0, times: null });
 
 function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (u: Ui) => Ui) => void, sRef: { current: AppState }) {
   const timers = useRef<{
@@ -256,6 +261,24 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
       restartStop: () => {
         setS((s) => ({ ...s, stop: freshStop(), now: START_NOW }));
         setUi((u) => ({ ...u, photoUri: null }));
+      },
+      /** Grow the timeline card into Your times, from where it sits (window points). */
+      openTimes: (from: { x: number; y: number; w: number; h: number }) => {
+        tick();
+        setUi((u) => ({ ...u, undo: null, sheet: null, times: { from } }));
+      },
+      closeTimes: () => setUi((u) => ({ ...u, times: null })),
+      /**
+       * Save Your times. Only what changed is written; the location's own times stay on record
+       * (applyFix keeps them the first time anything moves), as with Fix a time.
+       */
+      saveTimes: (d: FixDraft) => {
+        const st = sRef.current.stop;
+        const changed = d.arrive !== st.arrive || d.brk !== (st.brk || 0) || (d.checkin ?? null) !== (st.checkin ?? null) || (d.leave ?? null) !== (st.leave ?? null);
+        if (!changed) return;
+        setS((s) => saveToHistory({ ...s, stop: applyFix(s.stop, d) }));
+        done();
+        toast('Times saved. Your location’s times stay on record.');
       },
       openFix: () => {
         const st = sRef.current.stop;

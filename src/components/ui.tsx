@@ -219,9 +219,12 @@ export function Button({
   disabled,
   icon,
   style,
+  labelColor,
 }: {
   label: string;
   onPress?: () => void;
+  /** A label colour of its own: "Not a stop" in Your times is red, as removing things is. */
+  labelColor?: string;
   variant?: ButtonVariant;
   small?: boolean;
   disabled?: boolean;
@@ -237,7 +240,7 @@ export function Button({
     text: undefined,
     white: color.bg,
   };
-  const fg = variant === 'primary' ? color.bg : variant === 'text' ? color.sub : color.ink;
+  const fg = labelColor ?? (variant === 'primary' ? color.bg : variant === 'text' ? color.sub : color.ink);
   return (
     <Tappable
       accessibilityRole="button"
