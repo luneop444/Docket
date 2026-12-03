@@ -1,7 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useContext, useEffect, useState } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { RiseCtx } from '../components/backdrop';
 import { BackBar, Screen, useInsets } from '../components/Chrome';
 import { Chip } from '../components/Chip';
@@ -25,7 +25,7 @@ interface Page {
   preview: string | null;
 }
 
-const READING = ['Reading the page', 'Finding the times', 'Checking them', 'Checking them'];
+const READING = ['Reading the page', 'Finding the times', 'Checking them', 'Done'];
 
 /**
  * Snap the signed BOL, opened from the island when the geofence sees you leave. Optional. Built
@@ -44,6 +44,8 @@ export default function SnapBol() {
   const [page, setPage] = useState<Page | null>(null);
   const [done, setDone] = useState(0);
   const [times, setTimes] = useState<BolTimes | null>(null);
+  // A read that found nothing: the camera then offers the skip too, so it's not a dead end.
+  const [failed, setFailed] = useState(false);
   const shown = usePercent(step === 'reading' ? done : 3);
   const place = placeOf(s.load).short;
   const arrive = s.stop.arrive;
@@ -63,6 +65,7 @@ export default function SnapBol() {
       setDone(1);
       if (!r.found || (!r.in && !r.out)) {
         a.toast(r.note || 'No times found on that page. Try again, or skip.');
+        setFailed(true);
         setPage(null);
         setStep('capture');
         return;
@@ -80,6 +83,7 @@ export default function SnapBol() {
         return finish(true);
       }
       a.toast(e instanceof DocReadError ? e.message : 'Couldn’t read the BOL. Try again, or skip.');
+      setFailed(true);
       setPage(null);
       setStep('capture');
     }
@@ -136,9 +140,14 @@ export default function SnapBol() {
                 setStep('capture');
               }}
               onConfirm={() => finish(true, times)}
+              onFix={() => {
+                finish(true, times);
+                a.openFix();
+              }}
             />
           ) : null
         }
+        skip={failed && step === 'capture' ? { label: 'Skip, use my location times', onPress: () => finish(false) } : undefined}
         onShot={(shot: Shot | 'sample') => shot !== 'sample' && read(shot)}
         onFallback={takePhoto}
         onFile={chooseFile}
@@ -182,19 +191,25 @@ export default function SnapBol() {
   );
 }
 
-/** The times read, on a light sheet over the photo, each next to your location time. */
+/**
+ * The times read, on a sheet over the photo, each next to your location time. One check, here:
+ * do they match the paper? It said "Use these times", but detention always runs on location
+ * times, and the summary then asked the same question again.
+ */
 function Found({
   times,
   arrive,
   leave,
   onRetake,
   onConfirm,
+  onFix,
 }: {
   times: BolTimes;
   arrive: number | null | undefined;
   leave: number;
   onRetake: () => void;
   onConfirm: () => void;
+  onFix: () => void;
 }) {
   const ready = useContext(RiseCtx) ?? undefined;
   const { footerBottom } = useInsets();
@@ -204,6 +219,15 @@ function Found({
     times.out != null ? Math.abs(times.out - leave) : null,
   ].filter((g): g is number => g != null);
   const off = gaps.length ? Math.max(...gaps) : null;
+  // When they disagree, say what that means for the pay, for the time that's furthest apart.
+  const inGap = times.in != null && arrive != null ? Math.abs(times.in - arrive) : -1;
+  const outGap = times.out != null ? Math.abs(times.out - leave) : -1;
+  const apart =
+    off == null || off <= AGREE_MIN
+      ? null
+      : inGap >= outGap
+        ? { verb: 'arrived', bol: times.in as number, mine: arrive as number }
+        : { verb: 'left', bol: times.out as number, mine: leave };
   const rows: { label: string; bol: number | null; mine: number | null | undefined }[] = [
     { label: 'In', bol: times.in, mine: arrive },
     { label: 'Out', bol: times.out, mine: leave },
@@ -211,8 +235,8 @@ function Found({
   return (
     // Solid white like the settlement's result sheet: it's numbers to check, not chrome.
     <View style={[styles.sheet, { paddingBottom: footerBottom + 8, maxHeight: height * 0.78 }]} onLayout={() => ready?.()}>
-      <T v="bodyStrong">Bill of lading</T>
-      <T v="bodyTiny">Times read from the page</T>
+      <T v="bodyStrong">Do these match your paper?</T>
+      <T v="bodyTiny">Times read from your photo</T>
       <Gap h={16} />
       {off == null ? null : off <= AGREE_MIN ? (
         <Chip text="Matches your times" tone="lime" />
@@ -232,10 +256,21 @@ function Found({
           </Row>
         </View>
       ))}
+      {apart ? (
+        <>
+          <Gap h={8} />
+          <T v="bodySmall">
+            {`The BOL says you ${apart.verb} at ${clock(apart.bol)}. Detention still uses your ${clock(apart.mine)}. `}
+            <Text accessibilityRole="link" onPress={onFix} style={styles.link}>
+              Fix my time
+            </Text>
+          </T>
+        </>
+      ) : null}
       <Gap h={16} />
       <Row style={styles.pair}>
         <Button label="Retake" variant="quiet" style={styles.flex} onPress={onRetake} />
-        <Button label="Use these times" style={styles.flex} onPress={onConfirm} />
+        <Button label="Yes, save" style={styles.flex} onPress={onConfirm} />
       </Row>
     </View>
   );
@@ -260,6 +295,7 @@ const styles = StyleSheet.create({
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.line },
   timeRow: { paddingVertical: 12 },
   pair: { gap: 8 },
+  link: { color: color.ink, textDecorationLine: 'underline' },
   sheet: {
     backgroundColor: color.bg,
     borderTopLeftRadius: radius.sheet,
