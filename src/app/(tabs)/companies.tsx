@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useGlobalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Image, Linking, StyleSheet, TextInput, View } from 'react-native';
 import { LOGOS } from '../../components/carrierLogos';
@@ -43,12 +43,29 @@ function splitHeadline(h: string): { rate?: string; rest: string } {
   return { rate: m[1].replace('–$', '–'), rest: rest ? rest[0].toUpperCase() + rest.slice(1) : '' };
 }
 
+/** MOCKUP: the company's logo on a white plate, or its initials where Docket has no logo yet. */
+function CompanyMark({ name }: { name: string }) {
+  const l = LOGOS[name];
+  const initials = name.replace(/[^A-Za-z ]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+  return (
+    <View style={[styles.mark, !l && styles.markNone]}>
+      {l ? (
+        <Image source={l.src} style={{ width: 46, height: 46 * (l.h / l.w) }} resizeMode="contain" accessibilityIgnoresInvertColors />
+      ) : (
+        <T v="labelSmall" c={color.ink}>{initials}</T>
+      )}
+    </View>
+  );
+}
+
 function PolicyRow({ p }: { p: Policy }) {
   const none = p.kind === 'none';
   const { rate, rest } = splitHeadline(p.headline);
+  // MOCKUP: ?row=A (no picture) | B (logo or initials); anything else is today's dial.
+  const v = (useGlobalSearchParams<{ row?: string }>().row ?? '').toUpperCase();
   return (
     <RailRow
-      art={<PayDial kind={dialOf(p)} guaranteed={p.guaranteed} />}
+      art={v === 'A' ? null : v === 'B' ? <CompanyMark name={p.company} /> : <PayDial kind={dialOf(p)} guaranteed={p.guaranteed} />}
       title={p.company}
       figure={rate}
       line={rest || p.segment}
@@ -260,5 +277,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.slab,
   },
   chipOn: { backgroundColor: color.ink },
+  mark: { width: 56, height: 56, borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.logoPlate, alignItems: 'center', justifyContent: 'center' },
+  markNone: { backgroundColor: color.slab2 },
   link: { color: color.sub, textDecorationLine: 'underline' },
 });

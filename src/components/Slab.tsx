@@ -98,8 +98,8 @@ export function RailRow({
 }) {
   const label = accessibilityLabel ?? [title, figure, line, meta].filter(Boolean).join('. ');
   return (
-    <Tappable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} give={1} style={styles.railRow}>
-      <View style={styles.thumb}>{pic}</View>
+    <Tappable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} give={1} style={[styles.railRow, !pic && styles.railRowBare]}>
+      {pic ? <View style={styles.thumb}>{pic}</View> : null}
       <View style={styles.body}>
         {/* Names and dates can take a second line; cut short, "J.B. Hunt …" or "Load 482…" loses
             the very thing you'd look for. */}
@@ -158,6 +158,8 @@ const styles = StyleSheet.create({
   paid: { backgroundColor: color.signal, paddingBottom: 20 },
   rail: { borderRadius: 24, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab, paddingVertical: 6 },
   railRow: { flexDirection: 'row', alignItems: 'center', minHeight: 84, paddingRight: 14, paddingVertical: 8, gap: 10 },
+  // No picture: the text starts at the card's own 20 inset, like the cards' other text.
+  railRowBare: { paddingLeft: 20, minHeight: 72 },
   thumb: { width: RAIL, alignItems: 'center', justifyContent: 'center' },
   money: { fontVariant: ['tabular-nums'], fontSize: 17, flexShrink: 0, textAlign: 'right' },
 });
