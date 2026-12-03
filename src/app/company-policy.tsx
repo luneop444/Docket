@@ -351,15 +351,14 @@ function compare(p: Policy, r: Rules, yours: string): { figure: string; unit?: s
   if (p.rate == null || (p.kind !== 'hourly' && p.kind !== 'detention')) return null;
   const diff = Math.round((p.rate - r.rate) * 100) / 100;
   const free = p.kind === 'hourly' ? 0 : p.freeMin;
-  let wait = 'Free time not published.';
-  if (free != null) {
-    const d = free - r.free;
-    wait = d < 0 ? (free === 0 ? 'No free time to wait out.' : `${hours(-d)} less free time to wait out.`) : d > 0 ? `But ${hours(d)} more free time to wait out.` : 'The same free time.';
-  }
-  if (diff === 0) return { figure: 'Same rate as yours', line: wait };
-  const more = diff > 0 ? 'more' : 'less';
-  const vs = p.headline.includes('–') ? `At its top rate, ${more} than ${yours}` : `${diff > 0 ? 'More' : 'Less'} than ${yours} pays you`;
-  return { figure: `${diff > 0 ? '+' : '−'}${price(Math.abs(diff))}`, unit: '/hr', tone: diff > 0 ? 'up' : 'down', line: `${vs}. ${wait}` };
+  // One line: what the figure is against, with your rate so the sum checks at a glance. "More"
+  // and the free time went (Edward, 3 Dec): the sign and colour say more, the chart shows the
+  // free time. Only with no chart (their free time unpublished) does the free time stay here.
+  const top = p.headline.includes('–') ? ', at its top rate' : '';
+  const base = `vs. your ${price(r.rate)}/hr at ${yours}${top}`;
+  const unknown = free == null ? '. Free time not published.' : '';
+  if (diff === 0) return { figure: 'Same rate as yours', line: `${price(r.rate)}/hr at ${yours}${top}${unknown}` };
+  return { figure: `${diff > 0 ? '+' : '−'}${price(Math.abs(diff))}`, unit: '/hr', tone: diff > 0 ? 'up' : 'down', line: `${base}${unknown}` };
 }
 
 const styles = StyleSheet.create({
