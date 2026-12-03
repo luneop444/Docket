@@ -36,6 +36,9 @@ export default function CompanyPolicy() {
   // No figure to lead with (nothing published, a listing with no rate, pay that names no wait):
   // the headline leads and their own words go under it, so the details don't repeat them.
   const wordsLead = !answer && (p.rate == null || !pay.when);
+  // Under a "not published" title, only what their words add: "Line haul pays $0.78 a mile", not
+  // the "Nothing published on waiting" the title already says.
+  const wordsLine = p.kind === 'none' ? p.line.replace(/\s*Nothing (published )?on [^.]*\./g, '').trim() : p.line;
   // What the page doesn't already say above: how the pay works in their words, the free time and
   // rate when there's no comparison to show them, and what happens when the customer won't pay.
   // When their words lead, the sentence under the headline already says all of it.
@@ -81,8 +84,14 @@ export default function CompanyPolicy() {
       ) : (
         <View>
           <T v="h2">{p.kind === 'none' ? 'Waiting pay not published' : p.headline}</T>
-          <Gap h={8} />
-          <T v="body" c={color.sub}>{p.kind === 'none' ? `${p.company} hasn’t published what it pays company drivers to wait.` : p.line}</T>
+          {/* Nothing published: the title is the answer. A line under it saying so again with the
+              name, then "No source found", said it three times (Edward, 3 Dec). */}
+          {wordsLine ? (
+            <>
+              <Gap h={8} />
+              <T v="body" c={color.sub}>{wordsLine}</T>
+            </>
+          ) : null}
         </View>
       )}
       {old ? (
@@ -125,33 +134,39 @@ export default function CompanyPolicy() {
         </>
       ) : null}
 
-      <Gap h={24} />
-      {/* Sources as lines, not a card: a whole card for one link was more box than content. */}
+      {/* Sources as lines, not a card: a whole card for one link was more box than content. No
+          source and nothing published: the title already says so, so nothing more here. */}
       {p.sources.length ? (
-        p.sources.map((src) => (
-          <Tappable
-            key={src.url}
-            accessibilityRole="link"
-            accessibilityLabel={`Source: ${src.label}, ${src.when}. Opens the page.`}
-            onPress={() => Linking.openURL(src.url)}
-            highlight="fade"
-            give={1}
-            style={styles.source}
-          >
-            <T v="bodySmall">
-              {'Source: '}
-              <T v="bodySmall" c={color.ink} style={styles.link}>{src.label}</T>
-              {`, ${src.when.charAt(0).toLowerCase()}${src.when.slice(1)}`}
-            </T>
-          </Tappable>
-        ))
-      ) : (
-        <T v="bodySmall">No source found.</T>
-      )}
-      <Gap h={8} />
+        <>
+          <Gap h={24} />
+          {p.sources.map((src) => (
+            <Tappable
+              key={src.url}
+              accessibilityRole="link"
+              accessibilityLabel={`Source: ${src.label}, ${src.when}. Opens the page.`}
+              onPress={() => Linking.openURL(src.url)}
+              highlight="fade"
+              give={1}
+              style={styles.source}
+            >
+              <T v="bodySmall">
+                {'Source: '}
+                <T v="bodySmall" c={color.ink} style={styles.link}>{src.label}</T>
+                {`, ${src.when.charAt(0).toLowerCase()}${src.when.slice(1)}`}
+              </T>
+            </Tappable>
+          ))}
+        </>
+      ) : null}
       {/* What the sources can't say: pay can change with the customer a driver hauls for (J.B. Hunt
-          and Ryder do). "Account" is the trade word, but read as an app account (Edward, 25 Nov). */}
-      <T v="bodyTiny">Pay can change with the customer you haul for, so yours may be different.</T>
+          and Ryder do). Only where there's pay to vary. "Account" is the trade word, but read as an
+          app account (Edward, 25 Nov). */}
+      {p.kind === 'none' ? null : (
+        <>
+          <Gap h={8} />
+          <T v="bodyTiny">Pay can change with the customer you haul for, so yours may be different.</T>
+        </>
+      )}
     </Screen>
   );
 }
