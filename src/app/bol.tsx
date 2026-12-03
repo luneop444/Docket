@@ -1,5 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useContext, useEffect, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { RiseCtx } from '../components/backdrop';
@@ -37,7 +37,10 @@ const READING = ['Reading the page', 'Finding the times', 'Checking them', 'Chec
  */
 export default function SnapBol() {
   const { s, a } = useStore();
-  const [step, setStep] = useState<Step>('start');
+  // ?go=1: opened from Today's "Snap your signed BOL", which already asked, so straight to the
+  // camera; closing it goes back to Today, not to this page's ask.
+  const go = useLocalSearchParams<{ go?: string }>().go === '1';
+  const [step, setStep] = useState<Step>(go ? 'capture' : 'start');
   const [page, setPage] = useState<Page | null>(null);
   const [done, setDone] = useState(0);
   const [times, setTimes] = useState<BolTimes | null>(null);
@@ -143,7 +146,8 @@ export default function SnapBol() {
         onClose={() => {
           setPage(null);
           setTimes(null);
-          setStep(step === 'capture' ? 'start' : 'capture');
+          if (step === 'capture' && go) router.navigate('/today');
+          else setStep(step === 'capture' ? 'start' : 'capture');
         }}
       />
     );

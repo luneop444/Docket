@@ -370,7 +370,25 @@ function Finished() {
       </Card>
       <Gap h={28} />
       {st.phase === 'left' ? (
-        <Button label="Snap your signed BOL" onPress={() => router.push('/bol')} />
+        <>
+          {/* Straight to the camera: this button is the ask, so the BOL page's own "Scan the
+              BOL" was asking twice (Edward, 2 Dec). Its why and its skip come here instead. */}
+          <Button label="Snap your signed BOL" onPress={() => router.push('/bol?go=1')} />
+          <Gap h={8} />
+          <T v="bodyTiny">
+            {'Checks the facility’s times against yours. '}
+            <Text
+              accessibilityRole="link"
+              onPress={() => {
+                a.logStop(false);
+                router.push('/summary');
+              }}
+              style={[styles.link, { color: color.ink }]}
+            >
+              No BOL? Use my location times
+            </Text>
+          </T>
+        </>
       ) : claim?.stage === 'unsent' ? (
         <>
           <Button label="Send claim to dispatch" onPress={() => router.push(`/claim-sheet?id=${encodeURIComponent(claim.id)}`)} />
