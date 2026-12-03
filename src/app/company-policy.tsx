@@ -265,12 +265,12 @@ function Over({
   const line = (r: number, f: number) => `M0 ${y(0)} L${x(f)} ${y(0)} L${x(span)} ${y(payFor(r, f, span))}`;
   const theirs = payFor(rate, free, wait);
   const mine = payFor(myRate, myFree, wait);
-  // The one that pays more for your usual wait turns lime; the other keeps its own colour (Edward,
-  // 3 Dec). One accent, no red: paying less isn't something to fix, and lime against white or grey,
-  // solid against dashed, reads for colour-blind eyes where red against green doesn't.
+  // Their line carries the verdict for your usual wait, like the big number: lime when they'd pay
+  // you more, red when less (Edward, 3 Dec). Yours stays the dashed grey baseline, so solid
+  // against dashed still tells them apart for colour-blind eyes.
   const best = Math.round(theirs) > Math.round(mine) ? 'theirs' : Math.round(mine) > Math.round(theirs) ? 'mine' : null;
-  const theirC = best === 'theirs' ? color.signal : color.ink;
-  const mineC = best === 'mine' ? color.signal : MINE;
+  const theirC = best === 'theirs' ? color.signal : best === 'mine' ? color.flag : color.ink;
+  const mineC = MINE;
   const waitWords = `${example ? 'an example' : 'your usual'} ${durShort(Math.round(wait))} wait`;
   const later = cross != null ? (rate > myRate ? name : 'yours') : null;
   return (
@@ -302,7 +302,7 @@ function Over({
       <View style={styles.legend}>
         <View style={[styles.key, { backgroundColor: theirC }]} />
         <T v="bodyTiny" c={color.ink} style={styles.flex}>{`${name} · ${rateText}, ${when}`}</T>
-        <T v="labelSmall" c={best === 'theirs' ? color.signal : color.ink}>{money0(theirs)}</T>
+        <T v="labelSmall" c={theirC}>{money0(theirs)}</T>
       </View>
       <Gap h={8} />
       <View style={styles.legend}>
@@ -311,7 +311,7 @@ function Over({
           <View style={[styles.dash, { backgroundColor: mineC }]} />
         </View>
         <T v="bodyTiny" style={styles.flex}>{`Yours · ${price(myRate)}/hr, after ${hours(myFree)} free`}</T>
-        <T v="labelSmall" c={best === 'mine' ? color.signal : color.sub}>{money0(mine)}</T>
+        <T v="labelSmall" c={color.sub}>{money0(mine)}</T>
       </View>
       {cross != null ? (
         <>
