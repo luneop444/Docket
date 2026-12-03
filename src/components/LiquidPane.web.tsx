@@ -7,21 +7,23 @@ import { BAR_TINT_GL, GLASS_RIM } from './glassLook';
  *
  * Frosted like the system's full-height sheets, not clear like the bar: a pane over the whole
  * page would otherwise show the figures under it through its own text. At 24 and 72% the big
- * amount still ghosted through on the iPhone (Edward's recording, 3 Dec), so 40 and 82%. The bar's bent-picture
+ * amount ghosted through on the iPhone (Edward's recording, 3 Dec): that was the frost fading in,
+ * which Your times no longer does, so it can be lighter and read as glass: 30 and 60%. The bar's bent-picture
  * glass was tried first: photographing and frosting the page cost about 0.6 s of main thread
  * each time it opened (3 Dec), and at this frost the bend at the screen's edge can't be seen.
  *
  * The blur only reaches what's behind it if no ancestor clips, fades or filters: Your times sets
  * its window and its fade on these [data-frost] layers themselves (see TimesEditor).
  */
-const PANE_FROST = 40;
-const TINT = `rgba(${Math.round(BAR_TINT_GL[0] * 255)},${Math.round(BAR_TINT_GL[1] * 255)},${Math.round(BAR_TINT_GL[2] * 255)},0.82)`;
+const PANE_FROST = 30;
+const TINT = `rgba(${Math.round(BAR_TINT_GL[0] * 255)},${Math.round(BAR_TINT_GL[1] * 255)},${Math.round(BAR_TINT_GL[2] * 255)},0.6)`;
 
-export function LiquidPane(_: { radius?: number; build?: boolean }) {
+export function LiquidPane({ radius = 0 }: { radius?: number; build?: boolean }) {
   return (
     <div style={S.fill} aria-hidden>
-      <div data-frost="1" style={{ ...S.fill, ...S.frost }} />
-      <div data-frost="1" style={{ ...S.fill, boxShadow: GLASS_RIM }} />
+      <div data-frost="1" style={{ ...S.fill, ...S.frost, borderRadius: radius }} />
+      {/* The rim, and light along the top edge as glass catches it. */}
+      <div data-frost="1" style={{ ...S.fill, borderRadius: radius, boxShadow: `${GLASS_RIM}, inset 0 1px 0 rgba(255,255,255,0.32), inset 0 0 0 0.5px rgba(255,255,255,0.18)` }} />
     </div>
   );
 }
@@ -30,7 +32,7 @@ const S: Record<string, CSSProperties> = {
   fill: { position: 'absolute', inset: 0, pointerEvents: 'none' },
   frost: {
     background: TINT,
-    backdropFilter: `blur(${PANE_FROST}px) saturate(1.4)`,
-    WebkitBackdropFilter: `blur(${PANE_FROST}px) saturate(1.4)`,
+    backdropFilter: `blur(${PANE_FROST}px) saturate(1.8)`,
+    WebkitBackdropFilter: `blur(${PANE_FROST}px) saturate(1.8)`,
   },
 };

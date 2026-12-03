@@ -34,6 +34,19 @@ const web = Platform.OS === 'web';
 // The resting card: 20 inside, its "Your times" line 32 tall and 8 above the first event.
 const REST_TOP = 20 + 32 + 8;
 const CARD_RADIUS = 24;
+/**
+ * Where it ends: an inset glass sheet, not the whole screen (Edward, 3 Dec: full screen it read
+ * flat, since glass shows at its edges and those were the screen's). 8 in from the sides and
+ * bottom, just under the status bar, with the dimmed page showing round it.
+ */
+const SHEET_INSET = 8;
+const SHEET_R = 38;
+const sheetOf = (W: number, H: number, top: number) => {
+  const y = Math.max(SHEET_INSET, top - 12);
+  return { x: SHEET_INSET, y, w: W - SHEET_INSET * 2, h: H - y - SHEET_INSET };
+};
+/** The content's left and right edge in the sheet: 20 inside it. */
+const CX = SHEET_INSET + 20;
 // The foot: its note (18), 12, the buttons (46), 8 under them, and 16 of air above it all.
 const FOOT_H = 8 + 46 + 12 + 18 + 16;
 
@@ -129,8 +142,9 @@ export function TimesEditor({ from }: { from: Rect }) {
   // The rows start in the card's column, 20 in from the card, and end in the screen's: the whole
   // list slides left by the card's inset and each time slides right by the rest, both transforms.
   const bw = box ? box.W : 0, bx = box ? box.rect.x : 0, bwid = box ? box.rect.w : 0;
-  const bodyX = p.interpolate({ inputRange: [0, 1], outputRange: [bx, 0] });
-  const timeX = p.interpolate({ inputRange: [0, 1], outputRange: [-(bw - bwid), 0] });
+  const x0 = bx + 20 - CX;
+  const bodyX = p.interpolate({ inputRange: [0, 1], outputRange: [x0, 0] });
+  const timeX = p.interpolate({ inputRange: [0, 1], outputRange: [bx + bwid - 20 - (bw - CX) - x0, 0] });
   const slide = (node: ReactNode) => <Animated.View style={{ transform: [{ translateX: timeX }] }}>{node}</Animated.View>;
   const plainTime = (e: { time?: string; state: string }, moved?: boolean) =>
     e.time
@@ -229,6 +243,7 @@ export function TimesEditor({ from }: { from: Rect }) {
   // once it's up (and out before it goes back). Natively an outer view moves its edges.
   const g = box;
   const W = g?.W ?? 0, H = g?.H ?? 0, R = g?.rect ?? { x: 0, y: 0, w: 0, h: 0 };
+  const T = sheetOf(W, H, top);
   const fullTop = top + 8 + 46 + 6 + 22 + 18;
   const rowsY = p.interpolate({ inputRange: [0, 1], outputRange: [R.y + REST_TOP - fullTop, 0] });
   const restHead = p.interpolate({ inputRange: [0, 0.25], outputRange: [1, 0], extrapolate: 'clamp' });
@@ -238,24 +253,25 @@ export function TimesEditor({ from }: { from: Rect }) {
   const glass = p.interpolate({ inputRange: [0.1, 0.6], outputRange: [0, 1], extrapolate: 'clamp' });
   const slab = p.interpolate({ inputRange: [0, 0.1, 0.6], outputRange: [1, 1, 0], extrapolate: 'clamp' });
   // Web: the card shape, scaled from the card's rect (top-left origin) to the screen.
-  const sx0 = W ? R.w / W : 1, sy0 = H ? R.h / H : 1;
+  const sx0 = W ? R.w / W : 1, sy0 = H ? R.h / H : 1, sx1 = W ? T.w / W : 1, sy1 = H ? T.h / H : 1;
   const shape = web && g
     ? {
         transform: [
-          { translateX: p.interpolate({ inputRange: [0, 1], outputRange: [R.x, 0] }) },
-          { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [R.y, 0] }) },
-          { scaleX: p.interpolate({ inputRange: [0, 1], outputRange: [sx0, 1] }) },
-          { scaleY: p.interpolate({ inputRange: [0, 1], outputRange: [sy0, 1] }) },
+          { translateX: p.interpolate({ inputRange: [0, 1], outputRange: [R.x, T.x] }) },
+          { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [R.y, T.y] }) },
+          { scaleX: p.interpolate({ inputRange: [0, 1], outputRange: [sx0, sx1] }) },
+          { scaleY: p.interpolate({ inputRange: [0, 1], outputRange: [sy0, sy1] }) },
         ],
         opacity: glassIn.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
       }
     : null;
   const glowBox = web && g
     ? {
-        left: p.interpolate({ inputRange: [0, 1], outputRange: [R.x, 0] }),
-        top: p.interpolate({ inputRange: [0, 1], outputRange: [R.y, 0] }),
-        width: p.interpolate({ inputRange: [0, 1], outputRange: [R.w, W] }),
-        height: p.interpolate({ inputRange: [0, 1], outputRange: [R.h, H] }),
+        left: p.interpolate({ inputRange: [0, 1], outputRange: [R.x, T.x] }),
+        top: p.interpolate({ inputRange: [0, 1], outputRange: [R.y, T.y] }),
+        width: p.interpolate({ inputRange: [0, 1], outputRange: [R.w, T.w] }),
+        height: p.interpolate({ inputRange: [0, 1], outputRange: [R.h, T.h] }),
+        borderRadius: p.interpolate({ inputRange: [0, 1], outputRange: [CARD_RADIUS, SHEET_R] }),
       }
     : null;
   const shapeRef = useRef<ViewInstance>(null);
@@ -263,8 +279,10 @@ export function TimesEditor({ from }: { from: Rect }) {
   useLayoutEffect(() => {
     if (!web || !g) return;
     const layers = Array.from((frostRef.current as unknown as HTMLElement | null)?.querySelectorAll<HTMLElement>('[data-frost]') ?? []);
+    // Never part-way: the frost switches on fully blurred under the solid shape, which then
+    // fades off it. A frost fading in showed the page sharp through it (Edward's recording).
     const fade = (v: number) => {
-      for (const el of layers) el.style.opacity = String(v);
+      for (const el of layers) el.style.opacity = v > 0 ? '1' : '0';
     };
     fade(0);
     const id = glassIn.addListener(({ value }) => fade(value));
@@ -277,7 +295,7 @@ export function TimesEditor({ from }: { from: Rect }) {
     const el = shapeRef.current as unknown as HTMLElement | null;
     if (!el) return;
     const round = (v: number) => {
-      const sx = sx0 + (1 - sx0) * v, sy = sy0 + (1 - sy0) * v, r = CARD_RADIUS * (1 - v);
+      const sx = sx0 + (sx1 - sx0) * v, sy = sy0 + (sy1 - sy0) * v, r = CARD_RADIUS + (SHEET_R - CARD_RADIUS) * v;
       el.style.borderRadius = `${r / sx}px / ${r / sy}px`;
     };
     round((p as unknown as { _value: number })._value ?? 0);
@@ -287,17 +305,17 @@ export function TimesEditor({ from }: { from: Rect }) {
   }, [g != null]);
   const nativeWin = !web && g
     ? {
-        left: p.interpolate({ inputRange: [0, 1], outputRange: [R.x, 0] }),
-        top: p.interpolate({ inputRange: [0, 1], outputRange: [R.y, 0] }),
-        width: p.interpolate({ inputRange: [0, 1], outputRange: [R.w, W] }),
-        height: p.interpolate({ inputRange: [0, 1], outputRange: [R.h, H] }),
-        borderRadius: p.interpolate({ inputRange: [0, 1], outputRange: [CARD_RADIUS, 0] }),
+        left: p.interpolate({ inputRange: [0, 1], outputRange: [R.x, T.x] }),
+        top: p.interpolate({ inputRange: [0, 1], outputRange: [R.y, T.y] }),
+        width: p.interpolate({ inputRange: [0, 1], outputRange: [R.w, T.w] }),
+        height: p.interpolate({ inputRange: [0, 1], outputRange: [R.h, T.h] }),
+        borderRadius: p.interpolate({ inputRange: [0, 1], outputRange: [CARD_RADIUS, SHEET_R] }),
       }
     : null;
   const nativeInner = !web && g
     ? {
-        left: p.interpolate({ inputRange: [0, 1], outputRange: [-R.x, 0] }),
-        top: p.interpolate({ inputRange: [0, 1], outputRange: [-R.y, 0] }),
+        left: p.interpolate({ inputRange: [0, 1], outputRange: [-R.x, -T.x] }),
+        top: p.interpolate({ inputRange: [0, 1], outputRange: [-R.y, -T.y] }),
       }
     : null;
 
@@ -309,13 +327,13 @@ export function TimesEditor({ from }: { from: Rect }) {
       accessibilityViewIsModal
     >
       {/* The page behind goes dark as the card grows over it. */}
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim, { opacity: p.interpolate({ inputRange: [0, 1], outputRange: [0, 0.3] }) }]} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim, { opacity: p.interpolate({ inputRange: [0, 1], outputRange: [0, 0.45] }) }]} />
       {web ? (
         <>
           {/* The frosted glass, still and full screen: it fades in once the card is up. */}
           {/* Its fade is set on the frost's own layers: on a parent it would stop the blur. */}
-          <View ref={frostRef} pointerEvents="none" style={g ? styles.fullWin : styles.hidden}>
-            <LiquidPane build={up} />
+          <View ref={frostRef} pointerEvents="none" style={g ? [styles.frost, { left: T.x, top: T.y, width: T.w, height: T.h }] : styles.hidden}>
+            <LiquidPane build={up} radius={SHEET_R} />
           </View>
 
           {/* The card shape that grows: flat, as the card is, until the glass takes over. */}
@@ -522,19 +540,20 @@ const styles = StyleSheet.create({
   win: { position: 'absolute', overflow: 'hidden', zIndex: 48 },
   hidden: { position: 'absolute', opacity: 0 },
   inner: { position: 'absolute', left: 0, top: 0 },
+  frost: { position: 'absolute', zIndex: 48 },
   shape: { position: 'absolute', left: 0, top: 0, backgroundColor: color.slab, transformOrigin: 'top left', willChange: 'transform' } as object,
   slab: { backgroundColor: color.slab },
   glowBox: { position: 'absolute', zIndex: 48, overflow: 'hidden', borderRadius: CARD_RADIUS },
   restHead: { position: 'absolute', height: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   editPill: { height: 32, paddingHorizontal: 14, borderRadius: 16, backgroundColor: color.slab2, justifyContent: 'center' },
-  fullHead: { position: 'absolute', left: 20, right: 20 },
+  fullHead: { position: 'absolute', left: CX, right: CX },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 46 },
   done: { width: 'auto', paddingHorizontal: 24, alignSelf: 'center' },
   delta: { color: color.signal, fontFamily: type.labelSmall.fontFamily },
-  body: { position: 'absolute', left: 20, right: 20, bottom: 0 },
+  body: { position: 'absolute', left: CX, right: CX, bottom: 0 },
   // 6 of room above the first row: its pill sits 3 above the row and the list clipped its top.
   list: { paddingTop: 6, paddingBottom: 16 },
-  foot: { position: 'absolute', left: 20, right: 20, bottom: 0 },
+  foot: { position: 'absolute', left: CX, right: CX, bottom: 0 },
   pair: { flexDirection: 'row', gap: 8 },
   // Right edge on the 20 margin with Done; the pill reaches 12 left into the gap by the text.
   pill: { height: 34, paddingHorizontal: 12, marginLeft: -12, borderRadius: 17, justifyContent: 'center', alignItems: 'center' },
