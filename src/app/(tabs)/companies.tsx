@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Image, Linking, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Image, Linking, Platform, StyleSheet, TextInput, View } from 'react-native';
 import { LOGOS } from '../../components/carrierLogos';
 import { PageHead, Screen } from '../../components/Chrome';
 import { CompanyMark } from '../../components/CompanyMark';
 import { EdgeLight } from '../../components/EdgeLight';
+import { useReduceMotion } from '../../components/stepMotion';
 import { ChevronRight, SearchIcon } from '../../components/Icons';
 import { Figure, RailList, RailRow } from '../../components/Slab';
 import { Tappable } from '../../components/Tappable';
@@ -102,37 +103,86 @@ const REST: Record<CompanySort, string> = {
   guaranteed: 'Not guaranteed or unknown',
 };
 
+const NATIVE = Platform.OS !== 'web';
+/** The white crossfading between chips, and the list going out and coming back. */
+const CHIP_MS = 160;
+const OUT_MS = 90;
+const IN_MS = 220;
+
 /**
  * One choice at a time, as chips under the search (Edward, 25 Nov, layout A): both show at
- * once and the dark one says which is on. Chips, not the segmented bar, so they read as their
- * own control.
+ * once and the white one says which is on. Chips, not the segmented bar, so they read as their
+ * own control. Switching, the white crossfades from one chip to the other and the labels turn
+ * with it (Edward, 3 Dec). Not a pill sliding between them: the chips are separate shapes, and a
+ * pill crossing the gap is the motion the segmented control dropped for the same reason.
  */
 function Chips({ value, onChange }: { value: CompanySort; onChange: (k: CompanySort) => void }) {
   return (
     <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Order other companies">
-      {SORTS.map((o) => {
-        const on = o.key === value;
-        return (
-          // Picked like the segmented control (Seg): white with dark text, a tick, no lime, since
-          // the white chip is already the answer to the tap.
-          <Tappable
-            key={o.key}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: on }}
-            aria-checked={on}
-            onPress={() => {
-              if (!on) tick();
-              onChange(o.key);
-            }}
-            highlight="none"
-            style={[styles.chip, on && styles.chipOn]}
-          >
-            <T v="labelSmall" c={on ? color.bg : color.ink}>{o.label}</T>
-          </Tappable>
-        );
-      })}
+      {SORTS.map((o) => (
+        <Chip key={o.key} label={o.label} on={o.key === value} onPress={() => onChange(o.key)} />
+      ))}
     </View>
   );
+}
+
+function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  const reduce = useReduceMotion();
+  const [lit] = useState(() => new Animated.Value(on ? 1 : 0));
+  useEffect(() => {
+    if (reduce) return lit.setValue(on ? 1 : 0);
+    Animated.timing(lit, { toValue: on ? 1 : 0, duration: CHIP_MS, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }).start();
+  }, [on, reduce, lit]);
+  return (
+    // Picked like the segmented control (Seg): white with dark text, a tick, no lime, since the
+    // white chip is already the answer to the tap.
+    <Tappable
+      accessibilityRole="radio"
+      accessibilityState={{ checked: on }}
+      aria-checked={on}
+      onPress={() => {
+        if (!on) tick();
+        onPress();
+      }}
+      highlight="none"
+      style={styles.chip}
+    >
+      <Animated.View pointerEvents="none" style={[styles.chipFill, { opacity: lit }]} />
+      {/* Two labels, the dark one over the white: each fades with the fill, so the label is never
+          white on white or dark on grey mid-fade. */}
+      <T v="labelSmall" c={color.ink}>{label}</T>
+      <Animated.View pointerEvents="none" style={[styles.chipInk, { opacity: lit }]}>
+        <T v="labelSmall" c={color.bg}>{label}</T>
+      </Animated.View>
+    </Tappable>
+  );
+}
+
+/**
+ * The list under the chips changing order: it fades out, swaps, and comes back rising 8pt, so
+ * you see the order change instead of rows jumping. A glide per row (reorderGlide) doesn't fit
+ * here: switching moves companies between the two cards while both cards change height.
+ */
+function useSwap<K>(value: K): { shown: K; style: object } {
+  const reduce = useReduceMotion();
+  const [shown, setShown] = useState(value);
+  const [o] = useState(() => new Animated.Value(1));
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (reduce) return;
+    Animated.timing(o, { toValue: 0, duration: OUT_MS, easing: Easing.in(Easing.quad), useNativeDriver: NATIVE }).start(({ finished }) => {
+      // A newer tap stopped this fade: that tap's own fade swaps in its order.
+      if (!finished) return;
+      setShown(value);
+      Animated.timing(o, { toValue: 1, duration: IN_MS, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start();
+    });
+  }, [value, reduce, o]);
+  // Reduce Motion: the new order at once, no fade.
+  return { shown: reduce ? value : shown, style: reduce ? {} : { opacity: o, transform: [{ translateY: o.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] } };
 }
 
 /**
@@ -156,7 +206,8 @@ export default function Companies() {
     POLICIES.filter((p) => p.company !== s.company),
     query,
   );
-  const { top, rest } = splitPolicies(found, sort);
+  const swap = useSwap(sort);
+  const { top, rest } = splitPolicies(found, swap.shown);
 
   return (
     <Screen tabs header={<PageHead title="Companies" />}>
@@ -222,8 +273,10 @@ export default function Companies() {
           <T v="bodySmall">{`No company called “${query.trim()}” in Docket’s list yet.`}</T>
         </>
       )}
-      <Group list={top} />
-      <Group title={REST[sort]} list={rest} />
+      <Animated.View style={swap.style}>
+        <Group list={top} />
+        <Group title={REST[swap.shown]} list={rest} />
+      </Animated.View>
       <Gap h={12} />
       <T v="bodyTiny">{`Across the country: ${NATIONAL.line}`}</T>
       <SourceLink src={NATIONAL.source} />
@@ -264,7 +317,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: color.slab,
   },
-  chipOn: { backgroundColor: color.ink },
+  chipFill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 22, borderCurve: 'continuous', backgroundColor: color.ink },
+  chipInk: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   markDark: { backgroundColor: color.logoPlateDark },
   link: { color: color.sub, textDecorationLine: 'underline' },
 });
