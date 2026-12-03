@@ -30,7 +30,7 @@ const TITLE = new Date().toLocaleDateString('en-US', { weekday: 'long', month: '
  * save/home-v1-black-card.
  */
 export default function Today() {
-  const { s, a } = useStore();
+  const { a } = useStore();
   const { state } = useLocalSearchParams<{ state?: string }>();
   const linked = isDemoState(state);
 
