@@ -177,15 +177,6 @@ export default function CompanyPolicy() {
           ))}
         </>
       ) : null}
-      {/* What the sources can't say: pay can change with the customer a driver hauls for (J.B. Hunt
-          and Ryder do). Only where there's pay to vary. "Account" is the trade word, but read as an
-          app account (Edward, 25 Nov). */}
-      {p.kind === 'none' ? null : (
-        <>
-          <Gap h={8} />
-          <T v="bodyTiny">Pay can change with the customer you haul for, so yours may be different.</T>
-        </>
-      )}
     </Screen>
   );
 }

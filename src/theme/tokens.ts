@@ -252,6 +252,15 @@ export const glassDense = {
   ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(1px)', WebkitBackdropFilter: 'blur(1px)' } as object) : null),
 } as const;
 
+/**
+ * A content card: the flat slab, no edge, lift or rim (Edward, 3 Dec). Glass is kept for the
+ * floating controls layer (tab bar, sheets, search pill, header buttons, A–Z bubble), as in
+ * Apple's Liquid Glass guidance, so content and the controls over it read as two layers.
+ */
+export const flat = { backgroundColor: color.slab } as const;
+/** A flat card with its own ring (flagged red, selected black). */
+export const flatRing = (c: string, w = 1.5) => ({ boxShadow: `inset 0 0 0 ${w}px ${c}` });
+
 /** A glass card with its own ring (flagged red, selected black): Figma drops the thin edge and keeps the lift. */
 export const glassRing = (c: string, w = 1.5) => ({ boxShadow: `${glassLift}, inset 0 0 0 ${w}px ${c}` });
 
