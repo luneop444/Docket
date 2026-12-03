@@ -108,7 +108,7 @@ export default function Claims() {
                 </T>
                 <Gap h={4} />
                 <T v="bodySmall">
-                  {`Did you forget to tap “I left”? ${toFix.length === 1 ? 'It’s' : 'They’re'} not in your claims until you fix when you left.`}
+                  {`Did you forget to tap “I left”? ${toFix.length === 1 ? 'It isn’t a claim' : 'They aren’t claims'} until you fix ${toFix.length === 1 ? 'it' : 'them'}.`}
                 </T>
               </Card>
             </>
@@ -174,7 +174,7 @@ function ClaimRow({ c, lit }: { c: Claim; lit?: boolean }) {
       line={c.stage === 'short' && c.paid > 0 ? `Short · paid ${money(c.paid)}` : w.chip}
       lineTone={flag ? 'flag' : undefined}
       meta={no ? `${c.load.day} · Load ${no}` : c.load.day}
-      accessibilityLabel={`${c.load.name}, ${amount}. ${[w.chip, w.note].filter(Boolean).join('. ')}`}
+      accessibilityHint={w.note || undefined}
       onPress={() => router.push(`/claim?id=${encodeURIComponent(c.id)}`)}
       />
       {lit ? <Lit /> : null}

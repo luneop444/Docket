@@ -29,3 +29,29 @@ export function noWidow<T>(children: T): T {
   }
   return children;
 }
+
+/** Words that end in a full stop without ending a sentence. */
+const ABBR = /(^|[\s.])(Inc|Co|Corp|Ltd|St|Ave|Dr|Mr|Mrs|Ms|No|vs|etc|approx|U\.S|[A-Z])\.$/;
+
+/**
+ * Edward's rule (3 Dec): a sentence never ends on a line it shares with the next one ("…at FedEx /
+ * Freight. But 1h more…"). Each sentence starts its own line, and its last two words stay
+ * together, so a sentence that wraps ends with at least two words, never one. Only text that is
+ * all strings; links and other nested pieces keep their own flow.
+ */
+export function sentenceLines<T>(children: T): T {
+  if (typeof children !== 'string') return children;
+  const out: string[] = [];
+  let start = 0;
+  const re = /[.!?](?=\s+["“$(]?[A-Z0-9])/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(children))) {
+    const head = children.slice(start, m.index + 1);
+    if (ABBR.test(head)) continue;
+    out.push(head.trim());
+    start = m.index + 1;
+  }
+  if (!out.length) return children;
+  out.push(children.slice(start).trim());
+  return out.map((s) => noWidow(s)).join('\n') as T;
+}

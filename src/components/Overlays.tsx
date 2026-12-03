@@ -28,7 +28,7 @@ import { placeOf } from '../logic/state';
 import { islandCopy } from '../logic/island';
 import { apptOf, stopCalc, type FixDraft, type FixKey } from '../logic/stop';
 import { useStore, type MessageStep } from '../state/AppStore';
-import { color, fontFamily, glass, glassEdge, protoColor, radius, type } from '../theme/tokens';
+import { color, fontFamily, flat, glassEdge, protoColor, radius, type } from '../theme/tokens';
 import { RollText } from './RollText';
 import { Tappable } from './Tappable';
 import { BandScrollView } from './BandScrollView';
@@ -664,26 +664,28 @@ const styles = StyleSheet.create({
     color: color.ink,
     minHeight: 260,
     borderRadius: 18, borderCurve: 'continuous',
-    ...glass,
+    ...flat,
     padding: 14,
   },
-  times: { ...glass, borderRadius: radius.control, borderCurve: 'continuous', paddingHorizontal: 18, paddingVertical: 4 },
+  times: { ...flat, borderRadius: radius.control, borderCurve: 'continuous', paddingHorizontal: 18, paddingVertical: 4 },
   timeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 56, paddingVertical: 6 },
   timeRowLine: { borderBottomWidth: 1, borderBottomColor: color.line },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   stepPressed: { backgroundColor: color.signal },
+  // The rules page's stepper button (RuleEditor stepBtn): a 52 by 44 pill, since every button is
+  // a pill. It was a rounded square.
   step: {
-    width: 44,
+    width: 52,
     height: 44,
-    borderRadius: 12,
+    borderRadius: 22,
     borderCurve: 'continuous',
-    backgroundColor: color.bg,
+    backgroundColor: color.raise2,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stepValue: { minWidth: 80, alignItems: 'center' },
   tabular: { fontVariant: ['tabular-nums'] },
-  details: { ...glass, borderRadius: 14, borderCurve: 'continuous', padding: 14 },
+  details: { ...flat, borderRadius: 14, borderCurve: 'continuous', padding: 14 },
   undo: {
     position: 'absolute',
     left: 16,

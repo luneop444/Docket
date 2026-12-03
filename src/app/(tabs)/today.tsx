@@ -13,6 +13,7 @@ import { heads } from '../../logic/haptics';
 import { clock, dur, durShort, money, rateShort } from '../../logic/format';
 import { placeOf, watchedStop } from '../../logic/state';
 import { dockTimeline, stopCalc, stopTime } from '../../logic/stop';
+import { tooLong } from '../../logic/history';
 import { useStore } from '../../state/AppStore';
 import { currentClaimId } from '../../state/currentClaim';
 import { useClaims } from '../../state/useClaims';
@@ -30,7 +31,7 @@ const TITLE = new Date().toLocaleDateString('en-US', { weekday: 'long', month: '
  * save/home-v1-black-card.
  */
 export default function Today() {
-  const { s, a } = useStore();
+  const { a } = useStore();
   const { state } = useLocalSearchParams<{ state?: string }>();
   const linked = isDemoState(state);
 
@@ -44,12 +45,9 @@ export default function Today() {
     <Screen
       tabs
       header={
-        // At the dock the place leads, so the header is Figma 09's: the wordmark and a small date.
-        s.stop.phase === 'dock' ? (
-          <TopBar trailing={<>{linked ? null : <DemoTab />}<ProfileTrailing /></>} />
-        ) : (
-          <TopBar title={TITLE} trailing={<>{linked ? null : <DemoTab />}<ProfileTrailing noDate /></>} />
-        )
+        // One header in every state, the date as the title like Claims and Companies: at the dock
+        // it was the wordmark and a small date, so the tab's title changed under you.
+        <TopBar title={TITLE} trailing={<>{linked ? null : <DemoTab />}<ProfileTrailing noDate /></>} />
       }
       overlay={linked ? null : <DemoDrawer />}
     >
@@ -345,6 +343,27 @@ function Finished() {
   const claim = useClaims().find((x) => x.id === id);
   const freeUsed = Math.max(0, Math.min(leave, c.freeEnd) - c.start);
 
+  // Over a day at the dock almost always means "I left" wasn't tapped. Its money would be an
+  // impossible figure, so it isn't a claim until the leave time is fixed (as on Claims). It said
+  // "$1,426.33 Detention owed" with nothing to do next (Edward, 3 Dec): the fix is the next step.
+  if (tooLong({ arrive, leave })) {
+    return (
+      <View>
+        <T v="h2">{placeOf(s.load).name}</T>
+        <Gap h={4} />
+        <T v="bodySmall" c={color.sub}>{`${at(arrive)} – ${at(leave)}`}</T>
+        <Gap h={28} />
+        <Card flagged>
+          <T v="bodyStrong">{`${dur(leave - arrive)} at the dock`}</T>
+          <Gap h={4} />
+          <T v="bodySmall">Did you forget to tap “I left”? It isn’t a claim until you fix it.</T>
+        </Card>
+        <Gap h={28} />
+        <Button label="Fix when you left" onPress={a.openFix} />
+      </View>
+    );
+  }
+
   return (
     <View>
       <T v="h2">{placeOf(s.load).name}</T>
@@ -375,19 +394,7 @@ function Finished() {
               BOL" was asking twice (Edward, 2 Dec). Its why and its skip come here instead. */}
           <Button label="Snap your signed BOL" onPress={() => router.push('/bol?go=1')} />
           <Gap h={8} />
-          <T v="bodyTiny">
-            {'Checks the facility’s times against yours. '}
-            <Text
-              accessibilityRole="link"
-              onPress={() => {
-                a.logStop(false);
-                router.push('/summary');
-              }}
-              style={[styles.link, { color: color.ink }]}
-            >
-              No BOL? Use my location times
-            </Text>
-          </T>
+          <T v="bodyTiny">Checks the facility’s times against yours.</T>
         </>
       ) : claim?.stage === 'unsent' ? (
         <>
@@ -399,6 +406,21 @@ function Finished() {
         <Button label="See the claim" variant="quiet" onPress={() => router.push(`/claim?id=${encodeURIComponent(claim.id)}`)} />
       ) : null}
       <Gap h={20} />
+      {/* The way out and the fix are the same kind of thing, so they look the same: two quiet links,
+          one per line. "No BOL? Use my times" sat inline in the hint, in another colour, and wrapped
+          mid-phrase (Edward, 3 Dec). */}
+      {st.phase === 'left' ? (
+        <>
+          <Link
+            label="No BOL? Use my times"
+            onPress={() => {
+              a.logStop(false);
+              router.push('/summary');
+            }}
+          />
+          <Gap h={20} />
+        </>
+      ) : null}
       <Link label="Wrong times? Fix them" onPress={a.openFix} />
     </View>
   );
@@ -517,7 +539,9 @@ const styles = StyleSheet.create({
   // Secondary actions: quieter than the figure and the section title, underlined so they read as tappable.
   link: { textDecorationLine: 'underline' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16 },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: color.raise2 },
+  // Every divider in the app: 1pt in the line colour (a hairline is ⅓pt on an iPhone, so the
+  // two widths looked different on the phone; Edward, 3 Dec).
+  divider: { height: 1, backgroundColor: color.line },
   line: { flexDirection: 'row', alignItems: 'baseline', gap: 12, paddingVertical: 14 },
   // Number/M: the h and m after the digits.
   unit: { ...type.numberM, color: color.ink },

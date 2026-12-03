@@ -15,9 +15,9 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
-import { color, fontFamily, glass, glassEdge, glassRim, flagGlow, glassRing, isDark, protoColor, radius, type, type TypeToken } from '../theme/tokens';
+import { color, fontFamily, glass, glassEdge, glassRim, flagGlow, flat, flatRing, isDark, protoColor, radius, type, type TypeToken } from '../theme/tokens';
 import { EdgeLight } from './EdgeLight';
-import { noWidow } from '../logic/text';
+import { noWidow, sentenceLines } from '../logic/text';
 import { CheckIcon, ChevronRight, PlusIcon } from './Icons';
 import { tick } from '../logic/haptics';
 import { useReduceMotion } from './stepMotion';
@@ -29,28 +29,43 @@ const NATIVE_ANIM = Platform.OS !== 'web';
 
 /* ---------- text ---------- */
 
-/** Text in one of the Figma text styles. Small and tiny text default to `sub`. */
+/**
+ * Text in one of the Figma text styles. Small and tiny text default to `sub`.
+ *
+ * Edward's rule (3 Dec): a sentence never ends on a line it shares with the next one. Text with
+ * two or more sentences that fits on one line stays as it is; once it wraps (measured after the
+ * first layout), each sentence starts its own line, its last two words kept together.
+ */
 export function T({
   v = 'body',
   c,
   style,
   children,
+  onLayout,
   ...rest
 }: TextProps & { v?: TypeToken; c?: string; style?: StyleProp<TextStyle>; children?: ReactNode }) {
   const fallback = v === 'bodySmall' || v === 'bodyTiny' ? color.sub : color.ink;
   const heading = v === 'h1' || v === 'h2';
+  const text = noWidow(children);
+  // Fixed line counts keep their text whole: a line break there would cut it.
+  const lines = rest.numberOfLines ? text : sentenceLines(text);
+  const splits = lines !== text;
+  const [wrapped, setWrapped] = useState(false);
+  const lineHeight = (StyleSheet.flatten([type[v], style]) as TextStyle).lineHeight ?? 20;
   return (
     <Text
       accessibilityRole={heading ? 'header' : undefined}
       {...rest}
+      onLayout={(e) => {
+        onLayout?.(e);
+        if (splits && !wrapped && e.nativeEvent.layout.height > lineHeight * 1.5) setWrapped(true);
+      }}
       style={[type[v], { color: c ?? fallback }, style]}
     >
-      {noWidow(children)}
+      {wrapped ? lines : text}
     </Text>
   );
 }
-
-
 
 /**
  * Hides the browser's focus outline on text inputs that draw their own focus
@@ -230,16 +245,16 @@ export function Button({
       // A text button dims like an iOS text button; filled buttons give under the finger.
       give={variant === 'text' ? 1 : 0.97}
       // Lime press highlight: the whole button turns lime (an ink button's label and icon turn
-      // ink with it); a lime button takes a light veil; text buttons fill their own shape lime.
-      highlight={variant === 'signal' ? 'dim' : variant === 'text' ? 'none' : 'wash'}
-      style={({ pressed }) => [
+      // ink with it); a lime button takes a light veil. A text button has no container, so it
+      // only dims, no lime (Edward's rule).
+      highlight={variant === 'signal' ? 'dim' : variant === 'text' ? 'fade' : 'wash'}
+      style={[
         styles.btn,
         { backgroundColor: bg[variant] },
         variant === 'quiet' && styles.btnGlass,
         small && styles.btnSmall,
         variant === 'text' && styles.btnText,
         disabled && styles.disabled,
-        pressed && variant === 'text' && styles.linkPressed,
         style,
       ]}
     >
@@ -261,7 +276,7 @@ export function Button({
 
 export function Pill({ label, tone = 'quiet' }: { label: string; tone?: 'quiet' | 'signal' | 'flag' }) {
   const bg = tone === 'signal' ? color.signal : tone === 'flag' ? color.flagBg : color.raise2;
-  const fg = tone === 'signal' ? color.signalInk : tone === 'flag' ? color.flag : color.sub;
+  const fg = tone === 'signal' ? color.signalInk : tone === 'flag' ? color.flagInk : color.sub;
   return (
     <View style={[styles.pill, { backgroundColor: bg }]}>
       <Text style={[type.labelPill, { color: fg }]}>{label}</Text>
@@ -678,7 +693,7 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: radius.option,
     borderCurve: 'continuous',
-    ...glass,
+    ...flat,
   },
   // Figma E1 Pick company: 14 around a 40 tile, 20 corners (14 + 40/2 keeps it concentric with the tile's 11).
   optionIcon: { padding: 14, borderRadius: 20, justifyContent: 'flex-start' },
@@ -713,7 +728,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   rowBase: { alignItems: 'baseline' },
   hr: { height: 1, backgroundColor: color.line, marginVertical: 14 },
-  card: { ...glass, borderRadius: radius.card, borderCurve: 'continuous', padding: 20 },
+  card: { ...flat, borderRadius: radius.card, borderCurve: 'continuous', padding: 20 },
   listCard: { padding: 0 },
   // Rows carry the card's 20 inset themselves; 16 top and bottom keeps the old 12 + the card's 4.
   listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 16, paddingHorizontal: 20 },
@@ -722,7 +737,7 @@ const styles = StyleSheet.create({
   // Inset to the text like the old Hr, so the lime of a pressed row stops at the line.
   listDivider: { height: 1, backgroundColor: color.line, marginHorizontal: 20 },
   cardSignal: { backgroundColor: color.signal, boxShadow: 'none' },
-  cardFlagged: glassRing(color.flag),
+  cardFlagged: flatRing(color.flag),
   btn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -769,7 +784,7 @@ const styles = StyleSheet.create({
     // Even 20 on every side, equal to the corner radius; 62px tall with one line.
     padding: 20,
     borderRadius: radius.option, borderCurve: 'continuous',
-    ...glass,
+    ...flat,
   },
   optionOn: { backgroundColor: color.bg, boxShadow: `inset 0 0 0 2px ${color.ink}` },
   optionRadio: { justifyContent: 'flex-start', gap: 14 },
@@ -809,7 +824,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14, borderCurve: 'continuous',
-    ...glass,
+    ...flat,
     alignItems: 'center',
     justifyContent: 'center',
   },

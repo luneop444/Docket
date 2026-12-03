@@ -74,6 +74,7 @@ export function RailList({ children }: { children: ReactNode }) {
 
 export function RailRow({
   art: pic,
+  plate,
   title,
   figure,
   figureTone,
@@ -82,8 +83,12 @@ export function RailRow({
   meta,
   onPress,
   accessibilityLabel,
+  accessibilityHint,
 }: {
   art: ReactNode;
+  /** The art is a plate with its own edge (a logo): it sits 14 in from the card, matching the
+   * chevron's 14 on the right, instead of centred in the 76 column meant for drawn thumbnails. */
+  plate?: boolean;
   title: string;
   /** The row's one figure ($46.67, $33/hr), right-aligned like Uber's price. */
   figure?: string;
@@ -95,11 +100,16 @@ export function RailRow({
   meta?: string;
   onPress: () => void;
   accessibilityLabel?: string;
+  /** What tapping does ("Opens the claim"), read after a pause; the name stays the words shown. */
+  accessibilityHint?: string;
 }) {
-  const label = accessibilityLabel ?? [title, figure, line, meta].filter(Boolean).join('. ');
+  // The name is the words on the row in the order they're seen (WCAG 2.5.3, Label in Name), so
+  // "tap Sysco" works for Voice Control and VoiceOver reads what's on screen; anything more goes
+  // in the hint. It read the figure before the line, out of the row's order.
+  const label = accessibilityLabel ?? [title, line, meta, figure].filter(Boolean).join(', ');
   return (
-    <Tappable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} give={1} style={styles.railRow}>
-      <View style={styles.thumb}>{pic}</View>
+    <Tappable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={accessibilityHint} onPress={onPress} give={1} style={styles.railRow}>
+      <View style={plate ? styles.thumbPlate : styles.thumb}>{pic}</View>
       <View style={styles.body}>
         {/* Names and dates can take a second line; cut short, "J.B. Hunt …" or "Load 482…" loses
             the very thing you'd look for. */}
@@ -158,6 +168,7 @@ const styles = StyleSheet.create({
   paid: { backgroundColor: color.signal, paddingBottom: 20 },
   rail: { borderRadius: 24, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab, paddingVertical: 6 },
   railRow: { flexDirection: 'row', alignItems: 'center', minHeight: 84, paddingRight: 14, paddingVertical: 8, gap: 10 },
+  thumbPlate: { paddingLeft: 14 },
   thumb: { width: RAIL, alignItems: 'center', justifyContent: 'center' },
   money: { fontVariant: ['tabular-nums'], fontSize: 17, flexShrink: 0, textAlign: 'right' },
 });

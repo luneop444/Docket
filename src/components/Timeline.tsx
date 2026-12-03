@@ -2,7 +2,7 @@ import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { useReduceMotion } from './stepMotion';
 import { CheckIcon, ClockIcon, DollarIcon, HourglassIcon, PinIcon } from './Icons';
-import { color, fontFamily, glass, paidGlow, type } from '../theme/tokens';
+import { color, fontFamily, flat, paidGlow, type } from '../theme/tokens';
 import { Tappable } from './Tappable';
 import { EdgeLight } from './EdgeLight';
 
@@ -139,7 +139,7 @@ export function Timeline({ events, footer, glow: lit }: { events: TimelineEvent[
 
 const styles = StyleSheet.create({
   card: {
-    ...glass,
+    ...flat,
     borderRadius: 24,
     borderCurve: 'continuous',
     paddingTop: 20,

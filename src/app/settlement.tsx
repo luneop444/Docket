@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
   center: { textAlign: 'center' },
   figure: { color: color.ink, fontVariant: ['tabular-nums'], fontSize: 64, lineHeight: 72 },
   figureM: { fontVariant: ['tabular-nums'], marginTop: 2 },
-  ruleTop: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
+  ruleTop: { borderTopWidth: 1, borderTopColor: color.line },
   loadLine: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   loadRow: { paddingVertical: 12, gap: 4 },
   // The photo is tall; show its lower half, the seat cushion, not the window above it.

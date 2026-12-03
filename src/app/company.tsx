@@ -11,7 +11,7 @@ import { LiquidGroup, LiquidPill } from '../components/LiquidGlass';
 import { Gap, noFocusRing, Option, T } from '../components/ui';
 import { COMPANIES, SUGGESTED } from '../logic/sampleData';
 import { useStore } from '../state/AppStore';
-import { color, glass, isDark, type } from '../theme/tokens';
+import { color, flat, isDark, type } from '../theme/tokens';
 
 /** Setup step 2: who the driver works for. Real carrier names only; no made-up stats beside them. */
 export default function PickCompany() {
@@ -288,16 +288,18 @@ const styles = StyleSheet.create({
     height: 50,
     paddingHorizontal: 16,
     borderRadius: 25, borderCurve: 'continuous',
-    // A field like every other: fill and a 1px edge, no lift. Glass's drop shadow made it read
-    // as a floating card (24 Nov).
-    backgroundColor: color.glass,
+    // A field like every other on the page (amount, phone, Companies' search): solid graphite
+    // with a 1pt edge at rest.
+    backgroundColor: color.slab,
+    // A field's edge at 3:1 (WCAG 1.4.11: a field told apart only by its fill needs 3:1, and the
+    // fill was 1.3:1 on the page). Focus and error rings replace it.
     boxShadow: `inset 0 0 0 1px ${color.track}`,
   },
   // Docked under the bar: where the glass pill sits; the pill is LiquidPill, 50 tall like the field.
   float: { position: 'absolute', left: 20, right: 20, height: 50 },
   floatRow: { flex: 1, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
   hidden: { opacity: 0 },
-  fieldFocus: { backgroundColor: color.bg, boxShadow: `inset 0 0 0 2px ${color.ink}` },
+  fieldFocus: { boxShadow: `inset 0 0 0 2px ${color.ink}` },
   // One squircle per carrier: 16 padding, the logo then its name. The logos are transparent,
   // so no plate is needed. Centered: logos run 77 to 108 wide, and a short single-line name
   // under a centered logo reads as one unit in a two-column grid.
@@ -308,14 +310,14 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 12,
     borderRadius: 20, borderCurve: 'continuous',
-    ...glass,
+    ...flat,
   },
   // The tallest logo is 32; every logo sits in the same band, centered, so the names line up.
   // White behind the logo in dark mode only: most logos vanish on black. 56 leaves 12 above and
   // below the tallest logo, near the 14 or so either side of the widest.
   logoBox: { height: isDark ? 56 : 36, justifyContent: 'center', alignItems: 'center', backgroundColor: color.logoPlate, borderRadius: 12, paddingHorizontal: isDark ? 10 : 0 },
   tileName: { textAlign: 'center' },
-  rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.line, marginTop: 8, marginRight: 24 },
+  rule: { height: 1, backgroundColor: color.line, marginTop: 8, marginRight: 24 },
   // Compact like Contacts; right padding leaves room for the A–Z strip.
   row: {
     minHeight: 56,
@@ -326,7 +328,7 @@ const styles = StyleSheet.create({
     // 12 of lime either side of the name when pressed; the negative margin keeps the name in place.
     paddingHorizontal: 12,
     marginLeft: -12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 1,
     borderBottomColor: color.line,
   },
   input: { ...type.body, fontSize: 17, flex: 1, minWidth: 0, color: color.ink, ...noFocusRing },

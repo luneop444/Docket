@@ -91,15 +91,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 14,
     borderCurve: 'continuous',
-    // Solid graphite like the app's other fields (search, phone number), no outline at rest: the
-    // 1px ring was clipped unevenly by the web's squircle corners (bright on the left, faint on
-    // the right, 2 Dec). The $ and the 0.00 say what it is; focus draws a full ring.
     backgroundColor: color.slab,
+    // A field's edge at 3:1 (WCAG 1.4.11: a field told apart only by its fill needs 3:1, and the
+    // fill was 1.3:1 on the page). Focus and error rings replace it.
+    boxShadow: `inset 0 0 0 1px ${color.track}`,
   },
   // The browser ring is off (noFocusRing), so focus draws its own, as the other fields do (WCAG 2.4.7).
   fieldFocus: { boxShadow: `inset 0 0 0 2px ${color.ink}` },
   // The flag red the app uses for "paid less than owed", as a ring so the field keeps its size.
-  fieldError: { boxShadow: `inset 0 0 0 1.5px ${color.flag}` },
+  // The same 2pt as the focus ring: every ring on a field is 2pt.
+  fieldError: { boxShadow: `inset 0 0 0 2px ${color.flag}` },
   dollar: { fontFamily: fontFamily.regular, fontSize: 17, color: color.sub },
   input: { flex: 1, minWidth: 0, fontFamily: fontFamily.regular, fontSize: 17, color: color.ink, ...noFocusRing },
   error: { color: color.flag },
