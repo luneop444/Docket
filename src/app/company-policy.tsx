@@ -207,6 +207,12 @@ function Big({ text, unit, tone }: { text: string; unit?: string; tone?: 'up' | 
 const payFor = (rate: number, free: number, m: number) => (rate * Math.max(0, m - free)) / 60;
 /** With no stops logged, the comparison is for an example wait, and says so. */
 const EXAMPLE_WAIT = 180;
+/**
+ * The chart's text in the app's own styles: SVG text doesn't take the app font, so unset it fell
+ * back to a serif (Edward, 3 Dec). Amounts in Label Small, hours in Body Tiny.
+ */
+const AMOUNT = type.labelSmall;
+const AXIS = type.bodyTiny;
 /** "$90" */
 const money0 = (v: number) => `$${Math.round(v).toLocaleString('en-US')}`;
 
@@ -254,7 +260,7 @@ function Over({
   const span = hrs * 60;
   const top = Math.max(payFor(rate, free, span), payFor(myRate, myFree, span));
   const x = (m: number) => (m / span) * W;
-  const y = (v: number) => H - 26 - (v / top) * (H - 38);
+  const y = (v: number) => H - 28 - (v / top) * (H - 40);
   const line = (r: number, f: number) => `M0 ${y(0)} L${x(f)} ${y(0)} L${x(span)} ${y(payFor(r, f, span))}`;
   const theirs = payFor(rate, free, wait);
   const mine = payFor(myRate, myFree, wait);
@@ -275,8 +281,8 @@ function Over({
   // An outline in the card's colour keeps an amount readable where it sits on a line.
   const amount = (v: number, at: number, fill: string) => (
     <>
-      <SvgText x={lx} y={at} fill={fill} stroke={color.glass} strokeWidth={4} fontSize={15} fontWeight="600" textAnchor={anchor}>{money0(v)}</SvgText>
-      <SvgText x={lx} y={at} fill={fill} fontSize={15} fontWeight="600" textAnchor={anchor}>{money0(v)}</SvgText>
+      <SvgText x={lx} y={at} fill={fill} stroke={color.glass} strokeWidth={8} strokeLinejoin="round" fontFamily={AMOUNT.fontFamily} fontSize={AMOUNT.fontSize} textAnchor={anchor}>{money0(v)}</SvgText>
+      <SvgText x={lx} y={at} fill={fill} fontFamily={AMOUNT.fontFamily} fontSize={AMOUNT.fontSize} textAnchor={anchor}>{money0(v)}</SvgText>
     </>
   );
   return (
@@ -289,7 +295,7 @@ function Over({
             <Line x1={0} y1={y(0)} x2={W} y2={y(0)} stroke={color.line} strokeWidth={1} />
             <Line x1={x(wait)} y1={8} x2={x(wait)} y2={y(0)} stroke={color.line} strokeWidth={1} strokeDasharray="3 3" />
             {Array.from({ length: hrs + 1 }, (_, h) => (
-              <SvgText key={h} x={x(h * 60)} y={H - 6} fill={color.sub} fontSize={11} textAnchor={h === 0 ? 'start' : h === hrs ? 'end' : 'middle'}>
+              <SvgText key={h} x={x(h * 60)} y={H - 6} fill={color.sub} fontFamily={AXIS.fontFamily} fontSize={AXIS.fontSize} textAnchor={h === 0 ? 'start' : h === hrs ? 'end' : 'middle'}>
                 {`${h}h`}
               </SvgText>
             ))}
