@@ -48,6 +48,8 @@ export function TimesEditor({ from }: { from: Rect }) {
   // Up and still: only then is the glass built, so its work never lands mid-motion.
   const [up, setUp] = useState(false);
   const p = timesShown;
+  // Web: the frosted glass, faded in once it's up and out before it goes back.
+  const [glassIn] = useState(() => new Animated.Value(0));
   const root = useRef<ViewInstance>(null);
   // Where the card is, in this layer's own points: the window rect, less this layer's place,
   // over its scale (the laptop's phone frame shows the app at about 97%).
@@ -72,6 +74,7 @@ export function TimesEditor({ from }: { from: Rect }) {
     if (box)
       grow(1, () => {
         setUp(true);
+        Animated.timing(glassIn, { toValue: 1, duration: reduce ? 0 : 220, easing: Easing.out(Easing.quad), useNativeDriver: false }).start();
         AccessibilityInfo.announceForAccessibility('Your times. Tap a time to change it.');
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -81,7 +84,8 @@ export function TimesEditor({ from }: { from: Rect }) {
     if (save) a.saveTimes(draft);
     else tick();
     setOpen(null);
-    grow(0, a.closeTimes);
+    // The glass goes first, then the flat card shape shrinks back into the card.
+    Animated.timing(glassIn, { toValue: 0, duration: reduce ? 0 : 140, easing: Easing.in(Easing.quad), useNativeDriver: false }).start(() => grow(0, a.closeTimes));
   };
   // Android's back closes it, keeping what you set, like Done.
   useEffect(() => {
@@ -205,49 +209,59 @@ export function TimesEditor({ from }: { from: Rect }) {
     }
   });
 
-  // The layer is the whole screen from the first frame; only a window onto it opens, from the
-  // card's rect to the screen's edges (Edward, 3 Dec: growing its real size re-laid out every row
-  // each frame, and stuttered). On the web the window is a clip-path set straight on the element;
-  // elsewhere an outer view moves its edges while the inside holds still. Nothing inside reflows.
+  // How it grows (Edward, 3 Dec: still choppy on the phone). Growing its real size re-laid out every
+  // row each frame; a clip-path window and a live blur made Safari re-blur the whole screen each
+  // frame. On the web now only transforms and opacity move, which the GPU does alone: a plain card
+  // shape scales from the card to the screen, the rows slide, and the frosted glass only fades in
+  // once it's up (and out before it goes back). Natively an outer view moves its edges.
   const g = box;
   const W = g?.W ?? 0, H = g?.H ?? 0, R = g?.rect ?? { x: 0, y: 0, w: 0, h: 0 };
   const fullTop = top + 8 + 46 + 6 + 22 + 18;
-  // The rows ride from where they sat in the card to under the title: a transform, not a layout.
   const rowsY = p.interpolate({ inputRange: [0, 1], outputRange: [R.y + REST_TOP - fullTop, 0] });
-  // The rows' column widens from the card's to the screen's: only these few rows re-lay out.
-  const rowsL = p.interpolate({ inputRange: [0, 1], outputRange: [R.x + 20, 20] });
-  const rowsR = p.interpolate({ inputRange: [0, 1], outputRange: [W - R.x - R.w + 20, 20] });
   const restHead = p.interpolate({ inputRange: [0, 0.25], outputRange: [1, 0], extrapolate: 'clamp' });
-  // The card's own rows show through at first; these take over as they move off.
   const rowsIn = p.interpolate({ inputRange: [0, 0.04], outputRange: [0.6, 1], extrapolate: 'clamp' });
-  const glass = p.interpolate({ inputRange: [0.1, 0.6], outputRange: [0, 1], extrapolate: 'clamp' });
-  // Its own flat card for the first moments, while the real one under it fades out; then glass.
-  const slab = p.interpolate({ inputRange: [0, 0.1, 0.6], outputRange: [1, 1, 0], extrapolate: 'clamp' });
   const fullHead = p.interpolate({ inputRange: [0.45, 1], outputRange: [0, 1], extrapolate: 'clamp' });
   const late = p.interpolate({ inputRange: [0.6, 1], outputRange: [0, 1], extrapolate: 'clamp' });
-  const win = useRef<ViewInstance>(null);
-  const frostWin = useRef<ViewInstance>(null);
-  const clipAt = (v: number) => {
-    const k = 1 - v;
-    return `inset(${R.y * k}px ${(W - R.x - R.w) * k}px ${(H - R.y - R.h) * k}px ${R.x * k}px round ${CARD_RADIUS * k}px)`;
-  };
+  // Native: the glass shows through as it grows, as before.
+  const glass = p.interpolate({ inputRange: [0.1, 0.6], outputRange: [0, 1], extrapolate: 'clamp' });
+  const slab = p.interpolate({ inputRange: [0, 0.1, 0.6], outputRange: [1, 1, 0], extrapolate: 'clamp' });
+  // Web: the card shape, scaled from the card's rect (top-left origin) to the screen.
+  const sx0 = W ? R.w / W : 1, sy0 = H ? R.h / H : 1;
+  const shape = web && g
+    ? {
+        transform: [
+          { translateX: p.interpolate({ inputRange: [0, 1], outputRange: [R.x, 0] }) },
+          { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [R.y, 0] }) },
+          { scaleX: p.interpolate({ inputRange: [0, 1], outputRange: [sx0, 1] }) },
+          { scaleY: p.interpolate({ inputRange: [0, 1], outputRange: [sy0, 1] }) },
+        ],
+        opacity: glassIn.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+      }
+    : null;
+  const shapeRef = useRef<ViewInstance>(null);
+  const frostRef = useRef<ViewInstance>(null);
   useLayoutEffect(() => {
     if (!web || !g) return;
-    const box = win.current as unknown as HTMLElement | null;
-    if (!box) return;
-    // The frost's own layers take the window and the fade: on a parent they'd stop its blur.
-    const frost = Array.from((frostWin.current as unknown as HTMLElement | null)?.querySelectorAll<HTMLElement>('[data-frost]') ?? []);
-    const clip = (v: number) => {
-      const c = clipAt(v);
-      box.style.clipPath = c;
-      const o = String(Math.min(1, Math.max(0, (v - 0.1) / 0.5)));
-      for (const el of frost) {
-        el.style.clipPath = c;
-        el.style.opacity = o;
-      }
+    const layers = Array.from((frostRef.current as unknown as HTMLElement | null)?.querySelectorAll<HTMLElement>('[data-frost]') ?? []);
+    const fade = (v: number) => {
+      for (const el of layers) el.style.opacity = String(v);
     };
-    clip((p as unknown as { _value: number })._value ?? 0);
-    const id = p.addListener(({ value }) => clip(value));
+    fade(0);
+    const id = glassIn.addListener(({ value }) => fade(value));
+    return () => glassIn.removeListener(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [g != null]);
+  // Its corners stay round as it scales: the radius is set on the element, divided by the scale.
+  useLayoutEffect(() => {
+    if (!web || !g) return;
+    const el = shapeRef.current as unknown as HTMLElement | null;
+    if (!el) return;
+    const round = (v: number) => {
+      const sx = sx0 + (1 - sx0) * v, sy = sy0 + (1 - sy0) * v, r = CARD_RADIUS * (1 - v);
+      el.style.borderRadius = `${r / sx}px / ${r / sy}px`;
+    };
+    round((p as unknown as { _value: number })._value ?? 0);
+    const id = p.addListener(({ value }) => round(value));
     return () => p.removeListener(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [g != null]);
@@ -276,26 +290,31 @@ export function TimesEditor({ from }: { from: Rect }) {
     >
       {/* The page behind goes dark as the card grows over it. */}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim, { opacity: p.interpolate({ inputRange: [0, 1], outputRange: [0, 0.3] }) }]} />
-      {/* Web: the frosted glass sits beside the window, clipped by the same window itself, since a
-          blur can't see past a clipping ancestor. */}
       {web ? (
-        <Animated.View ref={frostWin} pointerEvents="none" style={g ? styles.fullWin : styles.hidden}>
-          <LiquidPane build={up} />
-        </Animated.View>
-      ) : null}
-      <Animated.View ref={win} style={[g ? (web ? styles.fullWin : [styles.win, nativeWin]) : styles.hidden]}>
-        <Animated.View style={[styles.inner, { width: W || '100%', height: H || '100%' }, nativeInner]}>
-        {/* At first the window shows the card itself under it, flat; the glass fades in as it
-            grows, so it's flat in the page and glass once it floats (Edward, 3 Dec). */}
-        {web ? null : (
-          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: glass }]}>
+        <>
+          {/* The frosted glass, still and full screen: it fades in once the card is up. */}
+          {/* Its fade is set on the frost's own layers: on a parent it would stop the blur. */}
+          <View ref={frostRef} pointerEvents="none" style={g ? styles.fullWin : styles.hidden}>
             <LiquidPane build={up} />
+          </View>
+          <Animated.View pointerEvents="none" style={[g ? styles.fullWin : styles.hidden, { opacity: glassIn }]}>
+            <EdgeLight at={0.82} to={1} />
           </Animated.View>
+          {/* The card shape that grows: flat, as the card is, until the glass takes over. */}
+          <Animated.View ref={shapeRef} pointerEvents="none" style={[g ? styles.shape : styles.hidden, { width: W, height: H }, shape]} />
+        </>
+      ) : null}
+      <Animated.View style={[g ? (web ? styles.fullWin : [styles.win, nativeWin]) : styles.hidden]} pointerEvents="box-none">
+        <Animated.View style={[styles.inner, { width: W || '100%', height: H || '100%' }, nativeInner]} pointerEvents="box-none">
+        {web ? null : (
+          <>
+            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: glass }]}>
+              <LiquidPane build={up} />
+              <EdgeLight at={0.82} to={1} />
+            </Animated.View>
+            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.slab, { opacity: slab }]} />
+          </>
         )}
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: glass }]}>
-          <EdgeLight at={0.82} to={1} />
-        </Animated.View>
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.slab, { opacity: slab }]} />
 
         {/* The card's own line, where the card had it, fading as it grows. */}
         <Animated.View pointerEvents="none" style={[styles.restHead, { top: R.y + 20, left: R.x + 20, width: Math.max(0, R.w - 40), opacity: restHead }]}>
@@ -320,7 +339,7 @@ export function TimesEditor({ from }: { from: Rect }) {
           </Text>
         </Animated.View>
 
-        <Animated.View style={[styles.body, { top: fullTop - 6, bottom: footerBottom + FOOT_H, left: rowsL, right: rowsR, opacity: rowsIn, transform: [{ translateY: rowsY }] }]}>
+        <Animated.View style={[styles.body, { top: fullTop - 6, bottom: footerBottom + FOOT_H, opacity: rowsIn, transform: [{ translateY: rowsY }] }]}>
           <ScrollView
             style={[styles.flex, Platform.OS === 'web' ? ({ overflowX: 'hidden' } as object) : null]}
             contentContainerStyle={styles.list}
@@ -361,6 +380,7 @@ export function TimesEditor({ from }: { from: Rect }) {
                 }
                 doneTap();
                 setOpen(null);
+                glassIn.setValue(0);
                 grow(0, () => {
                   a.closeTimes();
                   a.cancelArrival();
@@ -478,6 +498,7 @@ const styles = StyleSheet.create({
   win: { position: 'absolute', overflow: 'hidden', zIndex: 48 },
   hidden: { position: 'absolute', opacity: 0 },
   inner: { position: 'absolute', left: 0, top: 0 },
+  shape: { position: 'absolute', left: 0, top: 0, backgroundColor: color.slab, transformOrigin: 'top left', willChange: 'transform' } as object,
   slab: { backgroundColor: color.slab },
   restHead: { position: 'absolute', height: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   editPill: { height: 32, paddingHorizontal: 14, borderRadius: 16, backgroundColor: color.slab2, justifyContent: 'center' },
@@ -485,7 +506,7 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 46 },
   done: { width: 'auto', paddingHorizontal: 24, alignSelf: 'center' },
   delta: { color: color.signal, fontFamily: type.labelSmall.fontFamily },
-  body: { position: 'absolute', bottom: 0 },
+  body: { position: 'absolute', left: 20, right: 20, bottom: 0 },
   // 6 of room above the first row: its pill sits 3 above the row and the list clipped its top.
   list: { paddingTop: 6, paddingBottom: 16 },
   foot: { position: 'absolute', left: 20, right: 20, bottom: 0 },
