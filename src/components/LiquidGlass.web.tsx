@@ -198,7 +198,7 @@ export function LiquidGroup({ children }: { children: ReactNode }) {
  * One capsule of the nav bar's glass, w × h, with its content on top. `on` false: no glass at
  * all, only the content (nothing is under it to set it apart from); it fades in when on.
  */
-export function LiquidPill({ w, h, on = true, children }: { w: number; h: number; on?: boolean; children: ReactNode }) {
+export function LiquidPill({ w, h, on = true, pass = false, children }: { w: number; h: number; on?: boolean; /** Taps go through it (a toast). */ pass?: boolean; children?: ReactNode }) {
   const group = useContext(Ctx);
   const el = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
@@ -217,7 +217,7 @@ export function LiquidPill({ w, h, on = true, children }: { w: number; h: number
     ...(tune.lift == null ? null : { boxShadow: `0 0 0 0.5px rgba(0,0,0,0.10), ${tune.lift}` }),
   };
   return (
-    <div ref={el} style={{ ...S.pill, width: w, height: h, borderRadius: r }}>
+    <div ref={el} style={{ ...S.pill, width: w, height: h, borderRadius: r, ...(pass ? { pointerEvents: 'none' } : null) }}>
       <div style={{ ...S.glass, ...tuned, borderRadius: r, opacity: on ? 1 : 0 }}>
         {/* A new size gets a new canvas: the old one's WebGL context was let go with its glass. */}
         <canvas key={`${w}x${h}`} ref={cv} aria-hidden style={{ ...S.cv, opacity: group?.live ? 1 : 0 }} />
