@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 import { color, fontFamily, glass, glassEdge, glassRim, flagGlow, glassRing, isDark, protoColor, radius, type, type TypeToken } from '../theme/tokens';
 import { EdgeLight } from './EdgeLight';
-import { noWidow } from '../logic/text';
+import { noWidow, sentenceLines } from '../logic/text';
 import { CheckIcon, ChevronRight, PlusIcon } from './Icons';
 import { tick } from '../logic/haptics';
 import { useReduceMotion } from './stepMotion';
@@ -29,28 +29,43 @@ const NATIVE_ANIM = Platform.OS !== 'web';
 
 /* ---------- text ---------- */
 
-/** Text in one of the Figma text styles. Small and tiny text default to `sub`. */
+/**
+ * Text in one of the Figma text styles. Small and tiny text default to `sub`.
+ *
+ * Edward's rule (3 Dec): a sentence never ends on a line it shares with the next one. Text with
+ * two or more sentences that fits on one line stays as it is; once it wraps (measured after the
+ * first layout), each sentence starts its own line, its last two words kept together.
+ */
 export function T({
   v = 'body',
   c,
   style,
   children,
+  onLayout,
   ...rest
 }: TextProps & { v?: TypeToken; c?: string; style?: StyleProp<TextStyle>; children?: ReactNode }) {
   const fallback = v === 'bodySmall' || v === 'bodyTiny' ? color.sub : color.ink;
   const heading = v === 'h1' || v === 'h2';
+  const text = noWidow(children);
+  // Fixed line counts keep their text whole: a line break there would cut it.
+  const lines = rest.numberOfLines ? text : sentenceLines(text);
+  const splits = lines !== text;
+  const [wrapped, setWrapped] = useState(false);
+  const lineHeight = (StyleSheet.flatten([type[v], style]) as TextStyle).lineHeight ?? 20;
   return (
     <Text
       accessibilityRole={heading ? 'header' : undefined}
       {...rest}
+      onLayout={(e) => {
+        onLayout?.(e);
+        if (splits && !wrapped && e.nativeEvent.layout.height > lineHeight * 1.5) setWrapped(true);
+      }}
       style={[type[v], { color: c ?? fallback }, style]}
     >
-      {noWidow(children)}
+      {wrapped ? lines : text}
     </Text>
   );
 }
-
-
 
 /**
  * Hides the browser's focus outline on text inputs that draw their own focus
