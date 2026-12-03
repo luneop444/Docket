@@ -25,7 +25,7 @@ import { clock, clockBare, dur, durShort, rateShort } from '../logic/format';
 import { TODAY_LABEL } from '../logic/sampleData';
 import { headerDate } from '../logic/history';
 import { placeOf } from '../logic/state';
-import { islandCopy, type IslandCopy } from '../logic/island';
+import { islandCopy, type IslandCopy, type Seg, type StepState } from '../logic/island';
 import { apptOf, stopCalc, type FixDraft, type FixKey } from '../logic/stop';
 import { useStore, type MessageStep } from '../state/AppStore';
 import { color, colorDark, fontFamily, glass, glassEdge, protoColor, radius, type } from '../theme/tokens';
@@ -34,7 +34,7 @@ import { RollText } from './RollText';
 import { Tappable } from './Tappable';
 import { BandScrollView } from './BandScrollView';
 import { useFramed, useInsets, useIslandStage } from './Chrome';
-import { MinusIcon, PlusIcon } from './Icons';
+import { CheckIcon, DollarIcon, HourglassIcon, MinusIcon, PinIcon, PlusIcon } from './Icons';
 import { AppIcon, LogoMark } from './Logo';
 import { useReduceMotion } from './stepMotion';
 import { useRepeat } from './useRepeat';
@@ -378,9 +378,9 @@ const OPEN_APP_SHOWS_ACTIVITY =
 const ISLAND = {
   idle: { w: 126, h: 37, r: 19 },
   live: { w: 250, h: 37, r: 19 },
-  expanded: { w: 369, h: 168, r: 44 },
-  /** With a call to action under the numbers (stage 4), the island grows to hold the button. */
-  expandedAction: { w: 369, h: 196, r: 44 },
+  // Under iOS's 160pt cap for an expanded Live Activity, near enough.
+  expanded: { w: 369, h: 166, r: 44 },
+  expandedAction: { w: 369, h: 160, r: 44 },
 };
 
 /** Lime as a fill behind dark text: the same in both themes. */
@@ -403,19 +403,70 @@ function Ring({ left, size = 20 }: { left: number; size?: number }) {
   );
 }
 
+const STEP_ICONS = [PinIcon, CheckIcon, HourglassIcon, DollarIcon];
+
 /**
- * The expanded island and the lock screen card share this shape: a small label over the big
- * number, one fact on the right, then the free-time bar or the call to action, then where.
- * `dark` is the island (always black); otherwise it takes the lock card's colors.
+ * The stop's timeline, sideways (Edward, 2 Dec): the same four points as the Today card, each a
+ * column with its dot centered, so a line between two dots is the right half of one column and
+ * the left half of the next. White line: free time. Lime: paid.
  */
-function ActivityBody({ c, dark, logo }: { c: IslandCopy; dark: boolean; logo?: ReactNode }) {
+function Timeline({ c, dark }: { c: IslandCopy; dark: boolean }) {
   const ink = dark ? colorDark.ink : color.ink;
   const sub = dark ? colorDark.sub : color.sub;
-  const track = dark ? protoColor.islandOff : color.raise2;
+  const track = dark ? '#3A3A3C' : color.raise2;
+  const half = (seg: Seg | undefined, second: boolean) => {
+    if (!seg) return <View style={styles.tlHalf} />;
+    const f = Math.min(1, Math.max(0, second ? seg.fill * 2 - 1 : seg.fill * 2));
+    return (
+      <View style={[styles.tlHalf, { backgroundColor: track }]}>
+        <View style={{ width: `${f * 100}%`, height: '100%', backgroundColor: seg.lime ? LIME : ink }} />
+      </View>
+    );
+  };
+  const dot = (state: StepState, i: number) => {
+    const Icon = STEP_ICONS[i];
+    const lime = i === 3 && (state === 'now' || state === 'done');
+    const fill = lime ? LIME : state === 'done' ? ink : 'transparent';
+    const edge = state === 'next' || state === 'skipped' ? track : fill;
+    const glyph = lime ? ON_LIME : state === 'done' ? (dark ? '#000000' : color.bg) : sub;
+    return (
+      <View style={[styles.tlDot, { backgroundColor: fill, borderColor: edge }]}>
+        <Icon c={glyph} size={11} />
+      </View>
+    );
+  };
+  return (
+    <View style={styles.tl}>
+      {c.steps.map((st, i) => (
+        <View key={st.label} style={styles.tlCol}>
+          <View style={styles.tlRow}>
+            {half(c.segs[i - 1], true)}
+            {dot(st.state, i)}
+            {half(c.segs[i], false)}
+          </View>
+          <Text numberOfLines={1} style={[styles.tlLabel, { color: st.state === 'next' || st.state === 'skipped' ? sub : ink }]}>
+            {st.label}
+          </Text>
+          <Text numberOfLines={1} style={[styles.tlTime, { color: st.state === 'now' ? LIME : sub }]}>
+            {st.time || (st.state === 'skipped' ? 'Not tapped' : ' ')}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * The expanded island and the lock screen card share this shape: a small label over the big
+ * number, one fact on the right, then the timeline (or, once you've left, the BOL button),
+ * then where. `dark` is the island (always black); otherwise it takes the lock card's colors.
+ */
+function ActivityBody({ c, dark }: { c: IslandCopy; dark: boolean }) {
+  const ink = dark ? colorDark.ink : color.ink;
+  const sub = dark ? colorDark.sub : color.sub;
   return (
     <View style={styles.abody}>
       <View style={styles.abodyTop}>
-        {logo}
         <View style={styles.abodyMain}>
           <Text numberOfLines={1} style={[styles.aLabel, { color: sub }]}>{c.label}</Text>
           <Text style={[type.numberM, styles.aValue, { color: c.valueLime && dark ? LIME : ink }]}>{c.value}</Text>
@@ -425,16 +476,13 @@ function ActivityBody({ c, dark, logo }: { c: IslandCopy; dark: boolean; logo?: 
           <Text style={[styles.aMeta, { color: ink }]}>{c.meta}</Text>
         </View>
       </View>
-      {c.progress != null ? (
-        <View style={[styles.aBar, { backgroundColor: track }]}>
-          <View style={[styles.aBarFill, { width: `${c.progress * 100}%`, backgroundColor: ink }]} />
-        </View>
-      ) : null}
       {c.action ? (
         <View style={styles.aAction}>
           <Text style={styles.aActionText}>{c.action}</Text>
         </View>
-      ) : null}
+      ) : (
+        <Timeline c={c} dark={dark} />
+      )}
       <Text numberOfLines={1} style={[styles.aLine, { color: sub }]}>{c.line}</Text>
     </View>
   );
@@ -515,7 +563,7 @@ function Island() {
               <Text style={[styles.islandVal, { color: content.compactLime ? LIME : colorDark.ink }]}>{content.compact}</Text>
             </Animated.View>
             <Animated.View style={[styles.exp, { opacity: showExp }]}>
-              <ActivityBody c={content} dark logo={<View style={styles.leadL}><LogoMark height={30} /></View>} />
+              <ActivityBody c={content} dark />
             </Animated.View>
           </>
         ) : null}
@@ -774,25 +822,30 @@ const styles = StyleSheet.create({
     paddingRight: 14,
   },
   lead: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center' },
-  leadL: { width: 22, height: 40, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 4 },
   islandVal: {
     fontFamily: fontFamily.medium,
     fontSize: 17,
     color: color.signal,
     fontVariant: ['tabular-nums'],
   },
-  exp: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, paddingTop: 44, paddingHorizontal: 22, paddingBottom: 18 },
+  // The numbers sit beside the camera, where iOS puts an expanded activity's leading/trailing.
+  exp: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, paddingTop: 14, paddingHorizontal: 24, paddingBottom: 14 },
   expText: { flex: 1, minWidth: 0, marginLeft: 12 },
   islandSub: { fontFamily: fontFamily.regular, fontSize: 13, color: protoColor.islandSub },
-  abody: { flex: 1, gap: 12 },
+  abody: { flex: 1, gap: 10 },
   abodyTop: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   abodyMain: { flex: 1, minWidth: 0, gap: 2 },
   abodyMeta: { alignItems: 'flex-end', gap: 2, paddingBottom: 3 },
   aLabel: { fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 16 },
   aValue: { fontVariant: ['tabular-nums'] },
   aMeta: { fontFamily: fontFamily.semibold, fontSize: 17, lineHeight: 22, fontVariant: ['tabular-nums'] },
-  aBar: { height: 4, borderRadius: 2, overflow: 'hidden' },
-  aBarFill: { height: 4, borderRadius: 2 },
+  tl: { flexDirection: 'row', marginHorizontal: -6 },
+  tlCol: { flex: 1, alignItems: 'center', gap: 3 },
+  tlRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' },
+  tlHalf: { flex: 1, height: 3, overflow: 'hidden' },
+  tlDot: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  tlLabel: { fontFamily: fontFamily.medium, fontSize: 11, lineHeight: 13, marginTop: 2 },
+  tlTime: { fontFamily: fontFamily.regular, fontSize: 11, lineHeight: 13, fontVariant: ['tabular-nums'] },
   aAction: { height: 40, borderRadius: 20, borderCurve: 'continuous', backgroundColor: LIME, alignItems: 'center', justifyContent: 'center' },
   aActionText: { fontFamily: fontFamily.semibold, fontSize: 15, color: ON_LIME },
   aLine: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 16, marginTop: 'auto' },

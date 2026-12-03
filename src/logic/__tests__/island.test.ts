@@ -16,10 +16,21 @@ describe('islandCopy (one job per stage)', () => {
     expect(c.compact).toBe('1:58');
     expect(c.compactLime).toBe(false);
     expect(c.label).toBe('Free time left');
-    expect([c.metaLabel, c.meta]).toEqual(['Pay starts', '4:00 PM']);
+    expect([c.metaLabel, c.meta]).toEqual(['Then', '$30/hr']);
     expect(c.progress).toBeCloseTo(118 / 120);
     expect(c.action).toBeNull();
-    expect(c.line).toBe('Then $30/hr · Harbor Foods DC · Load 48262');
+    expect(c.line).toBe('Harbor Foods DC · Load 48262');
+  });
+  it('1 · the sideways timeline: arrived done, free time filling, detention next', () => {
+    const c = islandCopy(1, stop({ checkin: t(13, 55) }), t(15, 0), defaultRules, place)!;
+    expect(c.steps.map((x) => [x.label, x.time, x.state])).toEqual([
+      ['Arrived', '1:48 PM', 'done'],
+      ['Checked in', '1:55 PM', 'done'],
+      ['Free time ends', '4:00 PM', 'next'],
+      ['Detention', '', 'next'],
+    ]);
+    expect(c.segs[1].fill).toBeCloseTo(0.5);
+    expect(c.segs[2]).toEqual({ fill: 0, lime: true });
   });
   it('1 · the bar is empty once free time is used up', () => {
     expect(islandCopy(1, stop({}), t(16, 0), defaultRules, place)!.progress).toBe(0);
@@ -35,15 +46,18 @@ describe('islandCopy (one job per stage)', () => {
     const c = islandCopy(3, stop({}), t(16, 21), defaultRules, place)!;
     expect(c.value).toBe('$10.50');
     expect([c.metaLabel, c.meta]).toEqual(['Waited', '2:33']);
-    expect(c.line).toBe('$30/hr since 4:00 PM · Harbor Foods DC');
+    expect(c.line).toBe('$30/hr · Harbor Foods DC · Load 48262');
+    // Never tapped "I checked in": skipped, not missing. Detention is now, with its running time.
+    expect(c.steps[1].state).toBe('skipped');
+    expect([c.steps[3].time, c.steps[3].state]).toEqual(['0:21', 'now']);
   });
   it('4 · Left: the compact island and the button both ask for the BOL', () => {
     const c = islandCopy(4, stop({ phase: 'left', leave: t(16, 21) }), t(16, 21), defaultRules, place)!;
     expect(c.compact).toBe('Snap BOL');
     expect(c.compactLime).toBe(true);
     expect(c.action).toBe('Snap your signed BOL');
-    expect([c.metaLabel, c.meta]).toEqual(['Left', '4:21 PM']);
-    expect(c.line).toBe('2:33 waited · Harbor Foods DC · Load 48262');
+    expect([c.metaLabel, c.meta]).toEqual(['Waited', '2:33']);
+    expect(c.line).toBe('Left 4:21 PM · Harbor Foods DC · Load 48262');
   });
   it('5 · Stop logged: "✓ $10.50"', () => {
     const c = islandCopy(5, stop({ phase: 'logged', leave: t(16, 21) }), t(16, 24), defaultRules, place)!;

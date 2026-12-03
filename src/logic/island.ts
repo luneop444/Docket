@@ -8,13 +8,28 @@
  *   4 Left: the one thing left to do is snap the BOL, so that's the compact text and a button.
  *   5 Logged: done, with the amount.
  * Expanded and lock screen share one shape: a small label over the big number, one fact on the
- * right, then the bar or the action, then a line saying where. The old 4-step bar counted app
- * stages, which meant nothing to a driver, so it's gone.
+ * right, then the stop's timeline sideways (Edward, 2 Dec: the Today timeline, Arrived → Checked
+ * in → Free time ends → Detention, instead of 4 bars that counted app stages), then where.
+ * After leaving, the timeline is all done, so the BOL button takes its place.
  */
 import type { Rules } from './detention';
 import { clock, dur, hm, money, rateShort } from './format';
 import type { IslandStage, Stop } from './stop';
 import { stopCalc } from './stop';
+
+/** One point on the sideways timeline. `skipped`: checked in was never tapped, and that's fine. */
+export type StepState = 'done' | 'now' | 'next' | 'skipped';
+export interface Step {
+  label: string;
+  /** "1:12 PM", a running duration for detention, or '' for not yet. */
+  time: string;
+  state: StepState;
+}
+/** The line between two steps: how far along (0–1), and lime for paid time. */
+export interface Seg {
+  fill: number;
+  lime: boolean;
+}
 
 export interface IslandCopy {
   /** Right side of the compact island, e.g. "1:58", "$10.50", "Snap BOL", "✓ $10.50". */
@@ -33,8 +48,12 @@ export interface IslandCopy {
   meta: string;
   /** Free time only: share of free time still left, 1 → 0, drawn as the bar. Otherwise null. */
   progress: number | null;
-  /** A button-like call to action under the numbers, or null. */
+  /** A button-like call to action under the numbers, or null. Shown instead of the timeline. */
   action: string | null;
+  /** Arrived, Checked in, Free time ends, Detention. */
+  steps: Step[];
+  /** The three lines between them. */
+  segs: Seg[];
   /** Bottom line: where, and the rate when it matters. */
   line: string;
 }
@@ -53,6 +72,21 @@ export function islandCopy(
   const owed = money(c.owed);
   const rate = rateShort(rules.rate);
   const where = place.load ? `${place.name} · Load ${place.load}` : place.name;
+  const paid = stage >= 2;
+  const checked = stop.checkin != null;
+  const freeUsed = Math.min(1, Math.max(0, now - c.start) / Math.max(1, c.freeEnd - c.start));
+  const steps: Step[] = [
+    { label: 'Arrived', time: clock(arrive), state: 'done' },
+    { label: 'Checked in', time: checked ? clock(stop.checkin!) : '', state: checked ? 'done' : paid ? 'skipped' : 'next' },
+    { label: 'Free time ends', time: clock(c.freeEnd), state: paid ? 'done' : 'next' },
+    { label: 'Detention', time: paid ? hm(c.paidMin) : '', state: stage >= 4 ? 'done' : paid ? 'now' : 'next' },
+  ];
+  const segs: Seg[] = [
+    { fill: checked || paid ? 1 : 0, lime: false },
+    { fill: paid ? 1 : freeUsed, lime: false },
+    { fill: paid ? 1 : 0, lime: true },
+  ];
+  const tl = { steps, segs };
   switch (stage) {
     case 1: {
       const span = Math.max(1, c.freeEnd - c.start);
@@ -61,9 +95,9 @@ export function islandCopy(
       return {
         compact: left, compactLime: false, title: 'Free time left',
         label: 'Free time left', value: left, valueLime: false,
-        metaLabel: 'Pay starts', meta: clock(c.freeEnd),
-        progress: Math.min(1, leftMin / span), action: null,
-        line: `Then ${rate} · ${where}`,
+        metaLabel: 'Then', meta: rate,
+        progress: Math.min(1, leftMin / span), action: null, ...tl,
+        line: where,
       };
     }
     case 2:
@@ -72,23 +106,23 @@ export function islandCopy(
         compact: owed, compactLime: true, title: stage === 2 ? 'Detention started' : 'Detention so far',
         label: stage === 2 ? 'Detention started' : 'Detention so far', value: owed, valueLime: true,
         metaLabel: 'Waited', meta: waited,
-        progress: null, action: null,
-        line: `${rate} since ${clock(c.freeEnd)} · ${place.name}`,
+        progress: null, action: null, ...tl,
+        line: `${rate} · ${where}`,
       };
     case 4:
       return {
         compact: 'Snap BOL', compactLime: true, title: `You left ${place.short}`,
-        label: `Detention at ${place.short}`, value: owed, valueLime: true,
-        metaLabel: 'Left', meta: clock(stop.leave ?? now),
-        progress: null, action: 'Snap your signed BOL',
-        line: `${waited} waited · ${where}`,
+        label: 'Detention', value: owed, valueLime: true,
+        metaLabel: 'Waited', meta: waited,
+        progress: null, action: 'Snap your signed BOL', ...tl,
+        line: `Left ${clock(stop.leave ?? now)} · ${where}`,
       };
     case 5:
       return {
         compact: `✓ ${owed}`, compactLime: true, title: 'Stop logged',
         label: 'Stop logged', value: owed, valueLime: true,
         metaLabel: 'Waited', meta: dur(c.wait),
-        progress: null, action: null,
+        progress: null, action: null, ...tl,
         line: 'Docket checks it against your settlement',
       };
   }

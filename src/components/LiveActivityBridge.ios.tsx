@@ -80,6 +80,10 @@ export function LiveActivityBridge() {
         compact: copy.compact, compactLime: copy.compactLime, label: copy.label,
         value: copy.value, valueLime: copy.valueLime, metaLabel: copy.metaLabel, meta: copy.meta,
         progress: copy.progress ?? -1, action: copy.action ?? '', line: copy.line, until, from, mark,
+        // The timeline, flat: widget props can't be mapped over in SwiftUI.
+        t1: copy.steps[0].time, t2: copy.steps[1].time, t3: copy.steps[2].time, t4: copy.steps[3].time,
+        st1: copy.steps[0].state, st2: copy.steps[1].state, st3: copy.steps[2].state, st4: copy.steps[3].state,
+        f1: copy.segs[0].fill, f2: copy.segs[1].fill, f3: copy.segs[2].fill,
       }
     : null;
   const key = props ? JSON.stringify(props) : '';

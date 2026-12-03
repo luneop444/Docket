@@ -7,18 +7,19 @@
  * own, and no values from module scope. Colors are written out inline for
  * that reason (lime = color.signal #D4F54C).
  *
- * Each stage has one job (logic/island.ts). Expanded and the lock screen share one shape:
- * a small label over the big number, one fact on the right, then the free-time bar or the
- * call to action, then where. During free time a ring leads the compact island and a bar
- * drains under the numbers; both are SwiftUI timer progress views, so iOS animates them with
- * the app closed.
+ * Each stage has one job (logic/island.ts). Expanded: the label and big number beside the
+ * camera on the left, one fact on the right, then the stop's timeline sideways (Arrived →
+ * Checked in → Free time ends → Detention, as on the Today card; Edward, 2 Dec), or the BOL
+ * button once you've left, then where. The lock screen card is the same, stacked. During free
+ * time a ring leads the compact island and the timeline's free-time line fills; both are
+ * SwiftUI timer progress views, so iOS animates them with the app closed.
  *
  * `until` / `from` are real epoch times in ms (free time's end and start). iOS draws `until`
  * as a live timer that counts down to it during free time and up from it once detention
  * starts, so the island keeps ticking with the app closed. Both are 0 when the timer should
  * not show (the demo clock, which runs a minute per second, and the end stages).
  */
-import { Capsule, HStack, Image, ProgressView, Spacer, Text, VStack, ZStack } from '@expo/ui/swift-ui';
+import { Capsule, Circle, HStack, Image, ProgressView, Spacer, Text, VStack, ZStack } from '@expo/ui/swift-ui';
 import {
   activityBackgroundTint,
   font,
@@ -49,6 +50,20 @@ export interface DocketActivityProps {
   /** Call to action under the numbers, e.g. "Snap your signed BOL". Empty for none. */
   action: string;
   line: string;
+  /** Timeline times ("1:12 PM", or the running detention for t4; '' for not yet). */
+  t1: string;
+  t2: string;
+  t3: string;
+  t4: string;
+  /** Timeline states: 'done' | 'now' | 'next' | 'skipped'. */
+  st1: string;
+  st2: string;
+  st3: string;
+  st4: string;
+  /** How full each line between steps is, 0–1 (f3 is the lime, paid one). */
+  f1: number;
+  f2: number;
+  f3: number;
   /** Epoch ms free time ends (live timer), or 0 for none. */
   until: number;
   /** Epoch ms free time started, for the draining bar and ring, or 0. */
@@ -108,33 +123,86 @@ function DocketActivity(p: DocketActivityProps) {
         {p.value}
       </Text>
     );
-  const numbers = (logoH: number, valueSize: number) => (
-    <HStack alignment="bottom" spacing={10}>
-      {logo(logoH)}
-      <VStack alignment="leading" spacing={2}>
-        <Text modifiers={[font({ size: 13, weight: 'medium' }), foregroundStyle(dim), lineLimit(1)]}>{p.label}</Text>
-        {value(valueSize)}
+  const labelText = (
+    <Text modifiers={[font({ size: 13, weight: 'medium' }), foregroundStyle(dim), lineLimit(1)]}>{p.label}</Text>
+  );
+  const metaText = (
+    <VStack alignment="trailing" spacing={2}>
+      <Text modifiers={[font({ size: 13, weight: 'medium' }), foregroundStyle(dim)]}>{metaLabel}</Text>
+      {liveDetention ? (
+        timer(17, white)
+      ) : (
+        <Text modifiers={[font({ size: 17, weight: 'semibold' }), monospacedDigit(), foregroundStyle(white)]}>{p.meta}</Text>
+      )}
+    </VStack>
+  );
+
+  // The timeline. Each step is a column with its dot centered; the line between two dots is the
+  // right half of one column and the left half of the next.
+  const track = '#3A3A3C';
+  const icons = ['mappin', 'checkmark', 'hourglass', 'dollarsign'] as const;
+  const labels = ['Arrived', 'Checked in', 'Free time ends', 'Detention'];
+  const times = [p.t1, p.t2, p.t3, p.t4];
+  const states = [p.st1, p.st2, p.st3, p.st4];
+  const fills = [p.f1, p.f2, p.f3];
+  const halfLine = (seg: number, second: boolean) => {
+    if (seg < 0 || seg > 2) return <Capsule modifiers={[frame({ maxWidth: 10000, minHeight: 3, maxHeight: 3 }), foregroundStyle('#00000000')]} />;
+    const color = seg === 2 ? lime : white;
+    // Free time's line fills live from the real clock: first half, then second half.
+    if (seg === 1 && live && free) {
+      const mid = p.from + (p.until - p.from) / 2;
+      return (
+        <ProgressView
+          timerInterval={second ? { lower: new Date(mid), upper: new Date(p.until) } : { lower: new Date(p.from), upper: new Date(mid) }}
+          countsDown={false}
+          modifiers={[progressViewStyle('linear'), tint(color), frame({ maxWidth: 10000 })]}
+        />
+      );
+    }
+    const f = Math.min(1, Math.max(0, second ? fills[seg] * 2 - 1 : fills[seg] * 2));
+    return <ProgressView value={f} modifiers={[progressViewStyle('linear'), tint(color), frame({ maxWidth: 10000 })]} />;
+  };
+  const step = (i: number) => {
+    const st = states[i];
+    const paid = i === 3 && (st === 'now' || st === 'done');
+    const on = paid || st === 'done';
+    const dotColor = paid ? lime : on ? white : track;
+    const glyph = on ? (paid ? '#1C1C1C' : '#000000') : dim;
+    return (
+      <VStack alignment="center" spacing={3} modifiers={[frame({ maxWidth: 10000 })]}>
+        <HStack spacing={0}>
+          {halfLine(i - 1, true)}
+          <ZStack>
+            <Circle modifiers={[frame({ width: 20, height: 20 }), foregroundStyle(dotColor)]} />
+            <Image systemName={icons[i]} modifiers={[font({ size: 10, weight: 'bold' }), foregroundStyle(glyph)]} />
+          </ZStack>
+          {halfLine(i, false)}
+        </HStack>
+        <Text modifiers={[font({ size: 11, weight: 'medium' }), foregroundStyle(on ? white : dim), lineLimit(1)]}>{labels[i]}</Text>
+        <Text modifiers={[font({ size: 11 }), monospacedDigit(), foregroundStyle(st === 'now' ? lime : dim), lineLimit(1)]}>
+          {times[i] || (st === 'skipped' ? 'Not tapped' : ' ')}
+        </Text>
       </VStack>
-      <Spacer />
-      <VStack alignment="trailing" spacing={2}>
-        <Text modifiers={[font({ size: 13, weight: 'medium' }), foregroundStyle(dim)]}>{metaLabel}</Text>
-        {liveDetention ? (
-          timer(17, white)
-        ) : (
-          <Text modifiers={[font({ size: 17, weight: 'semibold' }), monospacedDigit(), foregroundStyle(white)]}>{p.meta}</Text>
-        )}
-      </VStack>
+    );
+  };
+  const timeline = (
+    <HStack spacing={0}>
+      {step(0)}
+      {step(1)}
+      {step(2)}
+      {step(3)}
     </HStack>
   );
   const bottom = (
     <VStack alignment="leading" spacing={10}>
-      {free ? drain('linear', []) : null}
       {p.action ? (
         <ZStack>
           <Capsule modifiers={[frame({ maxWidth: 10000, minHeight: 40, maxHeight: 40 }), foregroundStyle(lime)]} />
           <Text modifiers={[font({ size: 15, weight: 'semibold' }), foregroundStyle('#1C1C1C')]}>{p.action}</Text>
         </ZStack>
-      ) : null}
+      ) : (
+        timeline
+      )}
       <Text modifiers={[font({ size: 13 }), foregroundStyle(dim), lineLimit(1)]}>{p.line}</Text>
     </VStack>
   );
@@ -142,7 +210,15 @@ function DocketActivity(p: DocketActivityProps) {
   return {
     banner: (
       <VStack alignment="leading" spacing={12} modifiers={[padding({ all: 16 }), activityBackgroundTint('#1C1C1C')]}>
-        {numbers(30, 30)}
+        <HStack alignment="bottom" spacing={10}>
+          {logo(30)}
+          <VStack alignment="leading" spacing={2}>
+            {labelText}
+            {value(30)}
+          </VStack>
+          <Spacer />
+          {metaText}
+        </HStack>
         {bottom}
       </VStack>
     ),
@@ -156,14 +232,15 @@ function DocketActivity(p: DocketActivityProps) {
       </Text>
     ),
     minimal: free ? drain('circular', [frame({ width: 18, height: 18 })]) : logo(20),
-    // Everything sits in the bottom region, full width: label and number on the left, the fact
-    // on the right, so the leading/trailing columns beside the camera stay empty.
-    expandedBottom: (
-      <VStack alignment="leading" spacing={12} modifiers={[padding({ horizontal: 6, bottom: 4 })]}>
-        {numbers(30, 30)}
-        {bottom}
+    // Beside the camera: the label and number on the left, the one fact on the right.
+    expandedLeading: (
+      <VStack alignment="leading" spacing={2} modifiers={[padding({ leading: 8, top: 4 })]}>
+        {labelText}
+        {value(28)}
       </VStack>
     ),
+    expandedTrailing: <VStack alignment="trailing" modifiers={[padding({ trailing: 8, top: 4 })]}>{metaText}</VStack>,
+    expandedBottom: <VStack modifiers={[padding({ horizontal: 6, bottom: 4 })]}>{bottom}</VStack>,
   };
 }
 
