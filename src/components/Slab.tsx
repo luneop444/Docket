@@ -86,8 +86,8 @@ export function RailRow({
   accessibilityHint,
 }: {
   art: ReactNode;
-  /** The art is a plate with its own edge (a logo): it sits 14 in from the card, matching the
-   * chevron's 14 on the right, instead of centred in the 76 column meant for drawn thumbnails. */
+  /** The art is a plate with its own edge (a logo): it sits 20 in from the card, the inset every
+   * card uses, instead of centred in the 76 column meant for drawn thumbnails. */
   plate?: boolean;
   title: string;
   /** The row's one figure ($46.67, $33/hr), right-aligned like Uber's price. */
@@ -167,8 +167,10 @@ const styles = StyleSheet.create({
   glow: { padding: 20, paddingBottom: 30, borderRadius: 32, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab },
   paid: { backgroundColor: color.signal, paddingBottom: 20 },
   rail: { borderRadius: 24, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab, paddingVertical: 6 },
-  railRow: { flexDirection: 'row', alignItems: 'center', minHeight: 84, paddingRight: 14, paddingVertical: 8, gap: 10 },
-  thumbPlate: { paddingLeft: 14 },
+  // 20 in on the right, as every card's content is (it was 14, so the chevrons sat 6pt right of
+  // the "Your company" card's above them, Edward, 3 Dec).
+  railRow: { flexDirection: 'row', alignItems: 'center', minHeight: 84, paddingRight: 20, paddingVertical: 8, gap: 10 },
+  thumbPlate: { paddingLeft: 20 },
   thumb: { width: RAIL, alignItems: 'center', justifyContent: 'center' },
   money: { fontVariant: ['tabular-nums'], fontSize: 17, flexShrink: 0, textAlign: 'right' },
 });
