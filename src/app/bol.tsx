@@ -1,13 +1,14 @@
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useContext, useEffect, useState } from 'react';
-import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { RiseCtx } from '../components/backdrop';
 import { BackBar, Screen, useInsets } from '../components/Chrome';
 import { Chip } from '../components/Chip';
 import type { Shot } from '../components/ScanViewfinder';
 import { Scanner } from '../components/Scanner';
-import { Button, Card, Gap, Row, T } from '../components/ui';
+import { Tappable } from '../components/Tappable';
+import { Button, Card, Gap, press, Row, T } from '../components/ui';
 import { clock, dur } from '../logic/format';
 import { placeOf } from '../logic/state';
 import { bolFromReading, type BolTimes } from '../logic/stop';
@@ -147,7 +148,7 @@ export default function SnapBol() {
             />
           ) : null
         }
-        skip={failed && step === 'capture' ? { label: 'Skip, use my location times', onPress: () => finish(false) } : undefined}
+        skip={failed && step === 'capture' ? { label: 'Skip, use my times', onPress: () => finish(false) } : undefined}
         onShot={(shot: Shot | 'sample') => shot !== 'sample' && read(shot)}
         onFallback={takePhoto}
         onFile={chooseFile}
@@ -168,7 +169,7 @@ export default function SnapBol() {
       <Gap h={8} />
       <T v="h2">Scan your bill of lading</T>
       <Gap h={8} />
-      <T v="bodySmall">Docket checks the in and out times the facility wrote against your location times.</T>
+      <T v="bodySmall">Docket checks the in and out times the facility wrote against yours.</T>
       <Gap h={16} />
       <Card>
         <Row base style={styles.timeRow}>
@@ -186,7 +187,7 @@ export default function SnapBol() {
       <Gap h={8} />
       <T v="bodyTiny" style={styles.center}>Claude reads the times. The photo isn’t kept.</T>
       <Gap h={16} />
-      <Button label="Skip, use my location times" variant="quiet" onPress={() => finish(false)} />
+      <Button label="Skip, use my times" variant="quiet" onPress={() => finish(false)} />
     </Screen>
   );
 }
@@ -259,12 +260,14 @@ function Found({
       {apart ? (
         <>
           <Gap h={8} />
-          <T v="bodySmall">
-            {`The BOL says you ${apart.verb} at ${clock(apart.bol)}. Detention still uses your ${clock(apart.mine)}. `}
-            <Text accessibilityRole="link" onPress={onFix} style={styles.link}>
+          <T v="bodySmall">{`The BOL says you ${apart.verb} at ${clock(apart.bol)}. Detention still uses your ${clock(apart.mine)}.`}</T>
+          <Gap h={12} />
+          {/* Its own line, like Today's "Wrong times? Fix them", not a link inside the sentence. */}
+          <Tappable highlight="fade" accessibilityRole="button" onPress={onFix} hitSlop={12} give={1} style={press.hit}>
+            <T v="bodySmall" c={color.sub} style={styles.link}>
               Fix my time
-            </Text>
-          </T>
+            </T>
+          </Tappable>
         </>
       ) : null}
       <Gap h={16} />
@@ -295,7 +298,7 @@ const styles = StyleSheet.create({
   rule: { height: 1, backgroundColor: color.line },
   timeRow: { paddingVertical: 12 },
   pair: { gap: 8 },
-  link: { color: color.ink, textDecorationLine: 'underline' },
+  link: { textDecorationLine: 'underline' },
   sheet: {
     backgroundColor: color.bg,
     borderTopLeftRadius: radius.sheet,
