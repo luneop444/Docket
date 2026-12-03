@@ -92,9 +92,6 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderCurve: 'continuous',
     backgroundColor: color.slab,
-    // A field's edge at 3:1 (WCAG 1.4.11: a field told apart only by its fill needs 3:1, and the
-    // fill was 1.3:1 on the page). Focus and error rings replace it.
-    boxShadow: `inset 0 0 0 1px ${color.track}`,
   },
   // The browser ring is off (noFocusRing), so focus draws its own, as the other fields do (WCAG 2.4.7).
   fieldFocus: { boxShadow: `inset 0 0 0 2px ${color.ink}` },

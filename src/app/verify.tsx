@@ -155,9 +155,6 @@ const styles = StyleSheet.create({
     backgroundColor: color.slab,
     alignItems: 'center',
     justifyContent: 'center',
-    // A field's edge at 3:1 (WCAG 1.4.11: a field told apart only by its fill needs 3:1, and the
-    // fill was 1.3:1 on the page). Focus and error rings replace it.
-    boxShadow: `inset 0 0 0 1px ${color.track}`,
   },
   boxOn: { boxShadow: `inset 0 0 0 2px ${color.ink}` },
   digit: { fontVariant: ['tabular-nums'] },
