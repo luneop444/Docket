@@ -1,10 +1,10 @@
-import { router } from 'expo-router';
+import { router, useGlobalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Image, Linking, StyleSheet, TextInput, View } from 'react-native';
 import { LOGOS } from '../../components/carrierLogos';
 import { PageHead, Screen } from '../../components/Chrome';
 import { EdgeLight } from '../../components/EdgeLight';
-import { ChevronRight, SearchIcon } from '../../components/Icons';
+import { CheckIcon, ChevronRight, SearchIcon } from '../../components/Icons';
 import { Figure, RailList, RailRow } from '../../components/Slab';
 import { dialOf, PayDial } from '../../components/Thumbs';
 import { Tappable } from '../../components/Tappable';
@@ -103,6 +103,10 @@ const REST: Record<CompanySort, string> = {
  * own control.
  */
 function Chips({ value, onChange }: { value: CompanySort; onChange: (k: CompanySort) => void }) {
+  // MOCKUP: ?chip=A (white) | B (lime) | C (ring) | D (white + check) | E (tinted)
+  const v = (useGlobalSearchParams<{ chip?: string }>().chip ?? 'A').toUpperCase();
+  const onBg = v === 'B' ? color.signal : v === 'C' ? color.slab : v === 'E' ? 'rgba(255,255,255,0.16)' : color.ink;
+  const onFg = v === 'B' ? color.onSignal : v === 'C' || v === 'E' ? color.ink : color.bg;
   return (
     <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Order other companies">
       {SORTS.map((o) => {
@@ -120,9 +124,10 @@ function Chips({ value, onChange }: { value: CompanySort; onChange: (k: CompanyS
               onChange(o.key);
             }}
             highlight="none"
-            style={[styles.chip, on && styles.chipOn]}
+            style={[styles.chip, on && { backgroundColor: onBg }, on && v === 'C' && { boxShadow: `inset 0 0 0 2px ${color.ink}` }, v === 'D' && styles.chipRow]}
           >
-            <T v="labelSmall" c={on ? color.bg : color.ink}>{o.label}</T>
+            {on && v === 'D' ? <CheckIcon c={color.bg} size={13} /> : null}
+            <T v="labelSmall" c={on ? onFg : v === 'E' ? color.sub : color.ink}>{o.label}</T>
           </Tappable>
         );
       })}
@@ -260,5 +265,6 @@ const styles = StyleSheet.create({
     backgroundColor: color.slab,
   },
   chipOn: { backgroundColor: color.ink },
+  chipRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   link: { color: color.sub, textDecorationLine: 'underline' },
 });
