@@ -314,7 +314,7 @@ const styles = StyleSheet.create({
   // below the tallest logo, near the 14 or so either side of the widest.
   logoBox: { height: isDark ? 56 : 36, justifyContent: 'center', alignItems: 'center', backgroundColor: color.logoPlate, borderRadius: 12, paddingHorizontal: isDark ? 10 : 0 },
   tileName: { textAlign: 'center' },
-  rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.line, marginTop: 8, marginRight: 24 },
+  rule: { height: 1, backgroundColor: color.line, marginTop: 8, marginRight: 24 },
   // Compact like Contacts; right padding leaves room for the A–Z strip.
   row: {
     minHeight: 56,
@@ -325,7 +325,7 @@ const styles = StyleSheet.create({
     // 12 of lime either side of the name when pressed; the negative margin keeps the name in place.
     paddingHorizontal: 12,
     marginLeft: -12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 1,
     borderBottomColor: color.line,
   },
   input: { ...type.body, fontSize: 17, flex: 1, minWidth: 0, color: color.ink, ...noFocusRing },

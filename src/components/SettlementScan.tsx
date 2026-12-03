@@ -529,7 +529,7 @@ const styles = StyleSheet.create({
   portraitSmall: { aspectRatio: 4 / 3 },
   img: { width: '100%', height: '100%', resizeMode: 'cover' },
   pdf: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: color.raise },
-  rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.line },
+  rule: { height: 1, backgroundColor: color.line },
   loadRow: { paddingVertical: 12 },
   edit: { paddingBottom: 14, gap: 10 },
   pair: { gap: 8 },

@@ -239,10 +239,10 @@ const styles = StyleSheet.create({
   pair: { flexDirection: 'row', padding: 0 },
   // Bottom-aligned, so the rates line up across even when one name takes two lines.
   side: { flex: 1, justifyContent: 'flex-end', paddingVertical: 16, paddingHorizontal: 18, gap: 4 },
-  split: { width: StyleSheet.hairlineWidth, backgroundColor: color.line, marginVertical: 16 },
+  split: { width: 1, backgroundColor: color.line, marginVertical: 16 },
   details: { paddingVertical: 4 },
   detail: { paddingVertical: 12, gap: 2 },
-  rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.line },
+  rule: { height: 1, backgroundColor: color.line },
   link: { textDecorationLine: 'underline' },
   source: { paddingVertical: 4, alignSelf: 'flex-start' },
 });
