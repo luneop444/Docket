@@ -320,7 +320,7 @@ export function TimesEditor({ from }: { from: Rect }) {
           </Text>
         </Animated.View>
 
-        <Animated.View style={[styles.body, { top: fullTop, bottom: footerBottom + FOOT_H, left: rowsL, right: rowsR, opacity: rowsIn, transform: [{ translateY: rowsY }] }]}>
+        <Animated.View style={[styles.body, { top: fullTop - 6, bottom: footerBottom + FOOT_H, left: rowsL, right: rowsR, opacity: rowsIn, transform: [{ translateY: rowsY }] }]}>
           <ScrollView
             style={[styles.flex, Platform.OS === 'web' ? ({ overflowX: 'hidden' } as object) : null]}
             contentContainerStyle={styles.list}
@@ -486,7 +486,8 @@ const styles = StyleSheet.create({
   done: { width: 'auto', paddingHorizontal: 24, alignSelf: 'center' },
   delta: { color: color.signal, fontFamily: type.labelSmall.fontFamily },
   body: { position: 'absolute', bottom: 0 },
-  list: { paddingBottom: 16 },
+  // 6 of room above the first row: its pill sits 3 above the row and the list clipped its top.
+  list: { paddingTop: 6, paddingBottom: 16 },
   foot: { position: 'absolute', left: 20, right: 20, bottom: 0 },
   pair: { flexDirection: 'row', gap: 8 },
   // Right edge on the 20 margin with Done; the pill reaches 12 left into the gap by the text.
