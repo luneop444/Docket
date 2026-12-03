@@ -79,7 +79,9 @@ export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boo
     }
     Animated.timing(x, { toValue: on ? 1 : 0, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
   }, [on, reduce, x]);
-  const bg = x.interpolate({ inputRange: [0, 1], outputRange: [color.track, color.ink] });
+  // On is lime, as iOS colours an on switch: white read like the selected pill beside it (Edward,
+  // 3 Dec). The dark knob stays dark: a white one would vanish on lime (about 1.2:1).
+  const bg = x.interpolate({ inputRange: [0, 1], outputRange: [color.track, color.signal] });
   const left = x.interpolate({ inputRange: [0, 1], outputRange: [3, 23] });
   return (
     <Pressable
