@@ -265,6 +265,12 @@ function Over({
   const line = (r: number, f: number) => `M0 ${y(0)} L${x(f)} ${y(0)} L${x(span)} ${y(payFor(r, f, span))}`;
   const theirs = payFor(rate, free, wait);
   const mine = payFor(myRate, myFree, wait);
+  // The one that pays more for your usual wait turns lime; the other keeps its own colour (Edward,
+  // 3 Dec). One accent, no red: paying less isn't something to fix, and lime against white or grey,
+  // solid against dashed, reads for colour-blind eyes where red against green doesn't.
+  const best = Math.round(theirs) > Math.round(mine) ? 'theirs' : Math.round(mine) > Math.round(theirs) ? 'mine' : null;
+  const theirC = best === 'theirs' ? color.signal : color.ink;
+  const mineC = best === 'mine' ? color.signal : MINE;
   const waitWords = `${example ? 'an example' : 'your usual'} ${durShort(Math.round(wait))} wait`;
   const later = cross != null ? (rate > myRate ? name : 'yours') : null;
   return (
@@ -283,10 +289,10 @@ function Over({
             ))}
             {/* Yours dashed and darker, theirs solid white: told apart by pattern, not only by shade
                 (Edward, 3 Dec: the two greys were too close). */}
-            <Path d={line(myRate, myFree)} stroke={MINE} strokeWidth={3} strokeDasharray="6 5" fill="none" strokeLinejoin="round" strokeLinecap="round" />
-            <Path d={line(rate, free)} stroke={color.ink} strokeWidth={3} fill="none" strokeLinejoin="round" strokeLinecap="round" />
-            <Circle cx={x(wait)} cy={y(mine)} r={4.5} fill={MINE} />
-            <Circle cx={x(wait)} cy={y(theirs)} r={4.5} fill={color.ink} />
+            <Path d={line(myRate, myFree)} stroke={mineC} strokeWidth={3} strokeDasharray="6 5" fill="none" strokeLinejoin="round" strokeLinecap="round" />
+            <Path d={line(rate, free)} stroke={theirC} strokeWidth={3} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+            <Circle cx={x(wait)} cy={y(mine)} r={4.5} fill={mineC} />
+            <Circle cx={x(wait)} cy={y(theirs)} r={4.5} fill={theirC} />
           </Svg>
         ) : null}
       </View>
@@ -294,18 +300,18 @@ function Over({
       {/* The amounts at your usual wait sit here, as a table, not on the chart: on it they sat on
           the lines and needed an outline (Edward, 3 Dec). */}
       <View style={styles.legend}>
-        <View style={[styles.key, { backgroundColor: color.ink }]} />
+        <View style={[styles.key, { backgroundColor: theirC }]} />
         <T v="bodyTiny" c={color.ink} style={styles.flex}>{`${name} · ${rateText}, ${when}`}</T>
-        <T v="labelSmall">{money0(theirs)}</T>
+        <T v="labelSmall" c={best === 'theirs' ? color.signal : color.ink}>{money0(theirs)}</T>
       </View>
       <Gap h={8} />
       <View style={styles.legend}>
         <View style={styles.keyDash}>
-          <View style={[styles.dash, { backgroundColor: MINE }]} />
-          <View style={[styles.dash, { backgroundColor: MINE }]} />
+          <View style={[styles.dash, { backgroundColor: mineC }]} />
+          <View style={[styles.dash, { backgroundColor: mineC }]} />
         </View>
         <T v="bodyTiny" style={styles.flex}>{`Yours · ${price(myRate)}/hr, after ${hours(myFree)} free`}</T>
-        <T v="labelSmall" c={color.sub}>{money0(mine)}</T>
+        <T v="labelSmall" c={best === 'mine' ? color.signal : color.sub}>{money0(mine)}</T>
       </View>
       {cross != null ? (
         <>
