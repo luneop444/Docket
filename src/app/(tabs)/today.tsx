@@ -7,7 +7,7 @@ import { FreeBar } from '../../components/FreeBar';
 import { RollText } from '../../components/RollText';
 import { Swap } from '../../components/Swap';
 import { Timeline } from '../../components/Timeline';
-import { ActionCard, Button, Card, Gap, press, T } from '../../components/ui';
+import { ActionCard, Button, Card, Gap, press, Row, T } from '../../components/ui';
 import { isDemoState } from '../../logic/demo';
 import { heads } from '../../logic/haptics';
 import { clock, dur, durShort, money, rateShort } from '../../logic/format';
@@ -392,9 +392,9 @@ function Finished() {
         <>
           {/* Straight to the camera: this button is the ask, so the BOL page's own "Scan the
               BOL" was asking twice (Edward, 2 Dec). Its why and its skip come here instead. */}
+          {/* No line explaining it (Edward, 3 Dec): drivers know a signed BOL carries the
+              facility's in and out times, and the check shows itself once it's snapped. */}
           <Button label="Snap your signed BOL" onPress={() => router.push('/bol?go=1')} />
-          <Gap h={8} />
-          <T v="bodyTiny">Checks the facility’s times against yours.</T>
         </>
       ) : claim?.stage === 'unsent' ? (
         <>
@@ -405,23 +405,31 @@ function Finished() {
       ) : claim ? (
         <Button label="See the claim" variant="quiet" onPress={() => router.push(`/claim?id=${encodeURIComponent(claim.id)}`)} />
       ) : null}
-      <Gap h={20} />
-      {/* The way out and the fix are the same kind of thing, so they look the same: two quiet links,
-          one per line. "No BOL? Use my times" sat inline in the hint, in another colour, and wrapped
-          mid-phrase (Edward, 3 Dec). */}
       {st.phase === 'left' ? (
+        // The two other ways on, as a pair of pills under the ask (Edward, 3 Dec): as two grey links
+        // stacked under the hint they read as three lines of fine print. Buttons are pills.
         <>
-          <Link
-            label="No BOL? Use my times"
-            onPress={() => {
-              a.logStop(false);
-              router.push('/summary');
-            }}
-          />
-          <Gap h={20} />
+          <Gap h={8} />
+          <Row style={styles.pair}>
+            <Button
+              label="Use my times"
+              variant="quiet"
+              small
+              style={styles.flex}
+              onPress={() => {
+                a.logStop(false);
+                router.push('/summary');
+              }}
+            />
+            <Button label="Fix times" variant="quiet" small style={styles.flex} onPress={a.openFix} />
+          </Row>
         </>
-      ) : null}
-      <Link label="Wrong times? Fix them" onPress={a.openFix} />
+      ) : (
+        <>
+          <Gap h={20} />
+          <Link label="Wrong times? Fix them" onPress={a.openFix} />
+        </>
+      )}
     </View>
   );
 }
@@ -538,6 +546,7 @@ const styles = StyleSheet.create({
   links: { flexDirection: 'row', gap: 24 },
   // Secondary actions: quieter than the figure and the section title, underlined so they read as tappable.
   link: { textDecorationLine: 'underline' },
+  pair: { gap: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16 },
   // Every divider in the app: 1pt in the line colour (a hairline is ⅓pt on an iPhone, so the
   // two widths looked different on the phone; Edward, 3 Dec).
