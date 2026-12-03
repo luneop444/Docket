@@ -236,7 +236,15 @@ export default function Companies() {
               />
             </View>
           ) : (
-            <T v="bodyStrong">{s.company ?? 'Your company'}</T>
+            // No logo on file (a company typed in, or none picked yet): the name stands in as a
+            // wordmark, sized to carry about the weight a logo plate does, on one line.
+            <T
+              v="bodyStrong"
+              numberOfLines={1}
+              style={[styles.wordmark, !s.company && { color: color.sub }]}
+            >
+              {s.company ?? 'Your company'}
+            </T>
           )}
           {/* A plain chevron, no circle (Edward, 2 Dec). White, not the rows' grey: next to the
               white logo and the 48pt rate a grey one read faint, and it's the card's only cue. */}
@@ -294,6 +302,8 @@ const styles = StyleSheet.create({
   tile: { padding: 20, paddingBottom: 30, borderRadius: 32, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab },
   // White behind the logo: most logos vanish on a dark card.
   plate: { backgroundColor: color.logoPlate, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 },
+  // Stand-in for a logo: the h2 face at 22, so it sits at a plate's height and shrinks to fit.
+  wordmark: { ...type.h2, fontSize: 22, lineHeight: 28, flexShrink: 1 },
   tileTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 40 },
   tileFigure: { color: color.ink, fontVariant: ['tabular-nums'] },
   // The same field as every field on the page itself (amount, phone, the company picker's search):
