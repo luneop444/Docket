@@ -232,7 +232,8 @@ export function Button({
   const bg: Record<ButtonVariant, string | undefined> = {
     primary: color.ink,
     signal: color.signal,
-    quiet: color.glass,
+    // Flat like the cards it sits among (3 Dec): glass is for what floats.
+    quiet: color.slab,
     text: undefined,
     white: color.bg,
   };
@@ -251,7 +252,6 @@ export function Button({
       style={[
         styles.btn,
         { backgroundColor: bg[variant] },
-        variant === 'quiet' && styles.btnGlass,
         small && styles.btnSmall,
         variant === 'text' && styles.btnText,
         disabled && styles.disabled,
@@ -682,7 +682,6 @@ const styles = StyleSheet.create({
   flexGap1: { flex: 1, minWidth: 0, gap: 1 },
   flexGap2: { flex: 1, minWidth: 0, gap: 2 },
   iconTile: { borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
-  btnGlass: { boxShadow: glass.boxShadow },
   tile40: { width: 40, height: 40, borderRadius: 12 },
   tile44: { width: 44, height: 44, borderRadius: 13 },
   tile48: { width: 48, height: 48, borderRadius: 14 },
