@@ -208,11 +208,12 @@ const payFor = (rate: number, free: number, m: number) => (rate * Math.max(0, m 
 /** With no stops logged, the comparison is for an example wait, and says so. */
 const EXAMPLE_WAIT = 180;
 /**
- * The chart's text in the app's own styles: SVG text doesn't take the app font, so unset it fell
- * back to a serif (Edward, 3 Dec). Amounts in Label Small, hours in Body Tiny.
+ * The chart's hours in the app's own style: SVG text doesn't take the app font, so unset it fell
+ * back to a serif (Edward, 3 Dec).
  */
-const AMOUNT = type.labelSmall;
 const AXIS = type.bodyTiny;
+/** Your line: the dim unit grey, 3.1:1 on the card (lines need 3:1), well apart from their white. */
+const MINE = color.unit;
 /** "$90" */
 const money0 = (v: number) => `$${Math.round(v).toLocaleString('en-US')}`;
 
@@ -264,27 +265,8 @@ function Over({
   const line = (r: number, f: number) => `M0 ${y(0)} L${x(f)} ${y(0)} L${x(span)} ${y(payFor(r, f, span))}`;
   const theirs = payFor(rate, free, wait);
   const mine = payFor(myRate, myFree, wait);
-  // The amounts beside the marker, on the side with room, at least 20 apart (15pt type).
-  const right = x(wait) < W - 70;
-  let ty = y(theirs) + 5;
-  let my = y(mine) + 5;
-  if (Math.abs(ty - my) < 20) {
-    const mid = (ty + my) / 2;
-    const up = theirs >= mine;
-    ty = mid + (up ? -10 : 10);
-    my = mid + (up ? 10 : -10);
-  }
-  const lx = x(wait) + (right ? 10 : -10);
-  const anchor = right ? 'start' : 'end';
   const waitWords = `${example ? 'an example' : 'your usual'} ${durShort(Math.round(wait))} wait`;
   const later = cross != null ? (rate > myRate ? name : 'yours') : null;
-  // An outline in the card's colour keeps an amount readable where it sits on a line.
-  const amount = (v: number, at: number, fill: string) => (
-    <>
-      <SvgText x={lx} y={at} fill={fill} stroke={color.glass} strokeWidth={8} strokeLinejoin="round" fontFamily={AMOUNT.fontFamily} fontSize={AMOUNT.fontSize} textAnchor={anchor}>{money0(v)}</SvgText>
-      <SvgText x={lx} y={at} fill={fill} fontFamily={AMOUNT.fontFamily} fontSize={AMOUNT.fontSize} textAnchor={anchor}>{money0(v)}</SvgText>
-    </>
-  );
   return (
     <View accessible accessibilityLabel={`For ${waitWords}: ${name} pays ${money0(theirs)}, ${yours} pays you ${money0(mine)}.`}>
       <T v="bodyTiny">{example ? `Pay for an example ${durShort(Math.round(wait))} wait` : `Pay for your usual wait, ${durShort(Math.round(wait))}`}</T>
@@ -299,24 +281,31 @@ function Over({
                 {`${h}h`}
               </SvgText>
             ))}
-            <Path d={line(myRate, myFree)} stroke={color.sub} strokeWidth={3} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+            {/* Yours dashed and darker, theirs solid white: told apart by pattern, not only by shade
+                (Edward, 3 Dec: the two greys were too close). */}
+            <Path d={line(myRate, myFree)} stroke={MINE} strokeWidth={3} strokeDasharray="6 5" fill="none" strokeLinejoin="round" strokeLinecap="round" />
             <Path d={line(rate, free)} stroke={color.ink} strokeWidth={3} fill="none" strokeLinejoin="round" strokeLinecap="round" />
-            <Circle cx={x(wait)} cy={y(mine)} r={4.5} fill={color.sub} />
+            <Circle cx={x(wait)} cy={y(mine)} r={4.5} fill={MINE} />
             <Circle cx={x(wait)} cy={y(theirs)} r={4.5} fill={color.ink} />
-            {amount(theirs, ty, color.ink)}
-            {amount(mine, my, color.sub)}
           </Svg>
         ) : null}
       </View>
       <Gap h={14} />
+      {/* The amounts at your usual wait sit here, as a table, not on the chart: on it they sat on
+          the lines and needed an outline (Edward, 3 Dec). */}
       <View style={styles.legend}>
         <View style={[styles.key, { backgroundColor: color.ink }]} />
         <T v="bodyTiny" c={color.ink} style={styles.flex}>{`${name} · ${rateText}, ${when}`}</T>
+        <T v="labelSmall">{money0(theirs)}</T>
       </View>
-      <Gap h={6} />
+      <Gap h={8} />
       <View style={styles.legend}>
-        <View style={[styles.key, { backgroundColor: color.sub }]} />
+        <View style={styles.keyDash}>
+          <View style={[styles.dash, { backgroundColor: MINE }]} />
+          <View style={[styles.dash, { backgroundColor: MINE }]} />
+        </View>
         <T v="bodyTiny" style={styles.flex}>{`Yours · ${price(myRate)}/hr, after ${hours(myFree)} free`}</T>
+        <T v="labelSmall" c={color.sub}>{money0(mine)}</T>
       </View>
       {cross != null ? (
         <>
@@ -370,8 +359,10 @@ function compare(p: Policy, r: Rules, yours: string): { figure: string; unit?: s
 const styles = StyleSheet.create({
   who: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   flex: { flex: 1, minWidth: 0 },
-  legend: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  key: { width: 12, height: 3, borderRadius: 2 },
+  legend: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  key: { width: 16, height: 3, borderRadius: 2 },
+  keyDash: { width: 16, flexDirection: 'row', justifyContent: 'space-between' },
+  dash: { width: 7, height: 3, borderRadius: 2 },
   figure: { color: color.ink, fontVariant: ['tabular-nums'] },
   unit: { color: color.unit },
   details: { paddingVertical: 4 },
