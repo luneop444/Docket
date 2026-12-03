@@ -174,36 +174,32 @@ export function TimesEditor({ from }: { from: Rect }) {
       rows.push(
         <View key={key}>
           <TimelineEventRow {...e} detail={moved ? said(origArrive) : e.detail} trailing={slide(pill('arrive', at(draft.arrive), 'Arrived'))} />
-          {open === 'arrive' ? (
-            <WheelUnder segment={e.segment}>
-              <TimeWheel
-                value={draft.arrive}
-                now={now}
-                stop={live}
-                name="Arrived"
-                onChange={(m) => set({ ...draft, arrive: m }, 'arrive')}
-                onSet={() => setOpen(null)}
-              />
-            </WheelUnder>
-          ) : null}
+          <WheelUnder shown={open === 'arrive'} segment={e.segment}>
+            <TimeWheel
+              value={draft.arrive}
+              now={now}
+              stop={live}
+              name="Arrived"
+              onChange={(m) => set({ ...draft, arrive: m }, 'arrive')}
+              onSet={() => setOpen(null)}
+            />
+          </WheelUnder>
         </View>,
       );
     } else if (e.icon === 'check' && draft.checkin != null) {
       rows.push(
         <View key={key}>
           <TimelineEventRow {...e} trailing={slide(pill('checkin', at(draft.checkin), 'Checked in'))} />
-          {open === 'checkin' ? (
-            <WheelUnder segment={e.segment}>
-              <TimeWheel
-                value={draft.checkin}
-                now={now}
-                stop={live}
-                name="Checked in"
-                onChange={(m) => set({ ...draft, checkin: m }, 'checkin')}
-                onSet={() => setOpen(null)}
-              />
-            </WheelUnder>
-          ) : null}
+          <WheelUnder shown={open === 'checkin'} segment={e.segment}>
+            <TimeWheel
+              value={draft.checkin}
+              now={now}
+              stop={live}
+              name="Checked in"
+              onChange={(m) => set({ ...draft, checkin: m }, 'checkin')}
+              onSet={() => setOpen(null)}
+            />
+          </WheelUnder>
         </View>,
       );
     } else if (e.icon === 'hourglass') {
@@ -226,11 +222,9 @@ export function TimesEditor({ from }: { from: Rect }) {
             icon="clock"
             trailing={slide(pill('brk', dur(draft.brk), 'Off-duty break'))}
           />
-          {open === 'brk' ? (
-            <WheelUnder segment="upcoming">
-              <BreakWheel value={draft.brk} onChange={(m) => setDraft({ ...draft, brk: m })} onSet={() => setOpen(null)} />
-            </WheelUnder>
-          ) : null}
+          <WheelUnder shown={open === 'brk'} segment="upcoming">
+            <BreakWheel value={draft.brk} onChange={(m) => setDraft({ ...draft, brk: m })} onSet={() => setOpen(null)} />
+          </WheelUnder>
         </View>,
       );
     }
@@ -439,21 +433,71 @@ export function TimesEditor({ from }: { from: Rect }) {
 
 /** A time you can change: a grey pill, white while its wheel is open. Fades in as the card grows. */
 function TimePill({ text, on, shown, label, onPress }: { text: string; on: boolean; shown: Animated.Value; label: string; onPress: () => void }) {
+  // Grey to white, and its text white to dark, as its wheel opens (Edward, 3 Dec: it snapped).
+  const reduce = useReduceMotion();
+  const [lit] = useState(() => new Animated.Value(on ? 1 : 0));
+  useEffect(() => {
+    Animated.timing(lit, { toValue: on ? 1 : 0, duration: reduce ? 0 : 180, easing: Easing.out(Easing.quad), useNativeDriver: false }).start();
+  }, [on, lit, reduce]);
   return (
     <Tappable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={on ? 'Closes the wheel' : 'Opens a wheel to change it'} onPress={onPress} hitSlop={6} style={styles.pill}>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.pillBg, on && styles.pillOn, { opacity: shown }]} />
-      <Text style={[type.body, styles.pillText, { color: on ? color.bg : color.ink }]}>{text}</Text>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.pillBg, { opacity: shown }]} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.pillBg, styles.pillOn, { opacity: lit }]} />
+      <Animated.Text style={[type.body, styles.pillText, { color: lit.interpolate({ inputRange: [0, 1], outputRange: [color.ink, color.bg] }) }]}>{text}</Animated.Text>
     </Tappable>
   );
 }
 
-/** The wheel sits under its row, the rail carrying on beside it so the timeline isn't cut. */
-function WheelUnder({ segment, children }: { segment: 'past' | 'upcoming' | 'none'; children: ReactNode }) {
+const UNDER_H = DRUM_H;
+
+/**
+ * The wheel sits under its row, the rail carrying on beside it so the timeline isn't cut. It
+ * unfolds: the room under the row opens (the rows below glide down), and the wheel comes down
+ * out of the pill and fades in; closing runs back, a little quicker (Edward, 3 Dec).
+ */
+function WheelUnder({ shown, segment, children }: { shown: boolean; segment: 'past' | 'upcoming' | 'none'; children: ReactNode }) {
+  const reduce = useReduceMotion();
+  const [v] = useState(() => new Animated.Value(0));
+  const [mounted, setMounted] = useState(shown);
+  // Mounted as soon as it's asked for (set during render, not in an effect), and kept until it
+  // has closed.
+  if (shown && !mounted) setMounted(true);
+  useEffect(() => {
+    if (shown) {
+      Animated.timing(v, { toValue: 1, duration: reduce ? 0 : 320, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+    } else {
+      Animated.timing(v, { toValue: 0, duration: reduce ? 0 : 220, easing: Easing.in(Easing.cubic), useNativeDriver: false }).start(({ finished }) => {
+        if (finished) setMounted(false);
+      });
+    }
+  }, [shown, v, reduce]);
+  if (!mounted) return null;
   return (
-    <View style={styles.under}>
-      <View style={styles.underRail}>{segment === 'none' ? null : <View style={[styles.underLine, { backgroundColor: segment === 'past' ? color.ink : color.line }]} />}</View>
-      <View style={styles.flex}>{children}</View>
-    </View>
+    <Animated.View
+      style={[
+        styles.underBox,
+        {
+          height: v.interpolate({ inputRange: [0, 1], outputRange: [0, UNDER_H] }),
+          marginTop: v.interpolate({ inputRange: [0, 1], outputRange: [0, -12] }),
+          marginBottom: v.interpolate({ inputRange: [0, 1], outputRange: [0, 8] }),
+        },
+      ]}
+    >
+      <View style={styles.under}>
+        <View style={styles.underRail}>{segment === 'none' ? null : <View style={[styles.underLine, { backgroundColor: segment === 'past' ? color.ink : color.line }]} />}</View>
+        <Animated.View
+          style={[
+            styles.flex,
+            {
+              opacity: v.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, 0.5, 1] }),
+              transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-24, 0] }) }, { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }],
+            },
+          ]}
+        >
+          {children}
+        </Animated.View>
+      </View>
+    </Animated.View>
   );
 }
 
@@ -562,7 +606,9 @@ const styles = StyleSheet.create({
   pillText: { fontVariant: ['tabular-nums'] },
   // A plain time where a pill would be: 3 lower than the pill row, so it sits on the title's line.
   plainTime: { fontVariant: ['tabular-nums'], paddingTop: 7 },
-  under: { flexDirection: 'row', gap: 12, marginTop: -12, marginBottom: 8 },
+  // The wheel's box: it opens from nothing to the wheel's height, tucking 12 under the row above.
+  underBox: { overflow: 'hidden' },
+  under: { flexDirection: 'row', gap: 12, height: UNDER_H },
   underRail: { width: 30, alignItems: 'center' },
   underLine: { flex: 1, width: 3 },
   wheel: { height: DRUM_H },
