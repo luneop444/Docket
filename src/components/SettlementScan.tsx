@@ -8,7 +8,7 @@ import { loadNo } from '../logic/sampleData';
 import { AmountField } from './AmountField';
 import { useStore } from '../state/AppStore';
 import { DocReadError, DocReadingOff, pickFile, postDoc, shrinkPhoto, type DocFile } from '../state/readDoc';
-import { color, glass, radius } from '../theme/tokens';
+import { color, flat, radius } from '../theme/tokens';
 import { RiseCtx } from './backdrop';
 import { useReduceMotion } from './stepMotion';
 import { BackBar, Screen, useInsets } from './Chrome';
@@ -524,7 +524,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  frame: { width: '100%', borderRadius: 24, borderCurve: 'continuous', overflow: 'hidden', ...glass },
+  frame: { width: '100%', borderRadius: 24, borderCurve: 'continuous', overflow: 'hidden', ...flat },
   portrait: { aspectRatio: 3 / 4 },
   portraitSmall: { aspectRatio: 4 / 3 },
   img: { width: '100%', height: '100%', resizeMode: 'cover' },

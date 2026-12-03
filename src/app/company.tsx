@@ -11,7 +11,7 @@ import { LiquidGroup, LiquidPill } from '../components/LiquidGlass';
 import { Gap, noFocusRing, Option, T } from '../components/ui';
 import { COMPANIES, SUGGESTED } from '../logic/sampleData';
 import { useStore } from '../state/AppStore';
-import { color, glass, isDark, type } from '../theme/tokens';
+import { color, flat, isDark, type } from '../theme/tokens';
 
 /** Setup step 2: who the driver works for. Real carrier names only; no made-up stats beside them. */
 export default function PickCompany() {
@@ -310,7 +310,7 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 12,
     borderRadius: 20, borderCurve: 'continuous',
-    ...glass,
+    ...flat,
   },
   // The tallest logo is 32; every logo sits in the same band, centered, so the names line up.
   // White behind the logo in dark mode only: most logos vanish on black. 56 leaves 12 above and
