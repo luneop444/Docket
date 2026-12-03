@@ -421,7 +421,8 @@ function Island() {
     if (!stg) return;
     if (!ui.expanded) return a.setExpanded(true);
     a.setExpanded(false);
-    if (stg === 4) router.push('/bol');
+    // The island's line already asks ("Tap to snap your signed BOL"), so straight to the camera.
+    if (stg === 4) router.push('/bol?go=1');
     else if (stg <= 3) router.navigate('/today');
   }
 

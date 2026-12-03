@@ -54,7 +54,8 @@ export default function StopSummary() {
   const st = s.stop;
   // Audit #4: BOL times are read by AI. The driver checks them against the paper before they count,
   // and they never replace location times (detention below is always figured from location).
-  const [check, setCheck] = useState<'ask' | 'ok' | 'no'>('ask');
+  // Times read and confirmed on the BOL sheet were already checked there: don't ask twice.
+  const [check, setCheck] = useState<'ask' | 'ok' | 'no'>(st.bolTimes ? 'ok' : 'ask');
   const c = stopCalc(st, s.now, s.rules);
   const read = bolTimesOf(st);
   const aiRead = !!st.bol && read != null;

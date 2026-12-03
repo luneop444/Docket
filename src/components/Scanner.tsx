@@ -42,6 +42,7 @@ export function Scanner({
   progress,
   sheet,
   pageLabel = 'Your settlement page',
+  skip,
 }: {
   /** What the photo is, for screen readers. */
   pageLabel?: string;
@@ -62,6 +63,8 @@ export function Scanner({
   onFile: () => void;
   onDone: () => void;
   onClose: () => void;
+  /** A way on without the page, shown over the shutter (after a read that found nothing). */
+  skip?: { label: string; onPress: () => void };
 }) {
   const { top, footerBottom } = useInsets();
   // The scanner's own size, not the window's: on a laptop the app sits in a phone frame, and
@@ -322,6 +325,11 @@ export function Scanner({
 
       {/* Bottom: pages so far, the shutter, done. */}
       <View style={[styles.bottom, { paddingBottom: footerBottom }]} pointerEvents="box-none" onLayout={(e) => setBottomH(Math.round(e.nativeEvent.layout.height))}>
+        {skip ? (
+          <Pressable accessibilityRole="button" onPress={skip.onPress} hitSlop={10} style={({ pressed }) => [styles.skipHit, pressed && styles.pressed]}>
+            <Text style={styles.skip}>{skip.label}</Text>
+          </Pressable>
+        ) : null}
         <Text style={styles.privacy}>Sent once to Claude to read. Not stored, and your company never sees it.</Text>
         <View style={styles.controls}>
           {/* After the iPhone's own camera (iOS 26): the shutter is a white disc on a liquid
@@ -699,6 +707,8 @@ const styles = StyleSheet.create({
   chipTextLocked: { color: color.onSignal },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', gap: L.gapL },
   // White with a soft shadow, like the camera's own labels: it reads over a light seat or a dark one.
+  skipHit: { alignSelf: 'center', paddingVertical: 6, marginBottom: 8 },
+  skip: { ...typo.labelSmall, color: WHITE, textDecorationLine: 'underline', textShadowColor: 'rgba(0,0,0,0.55)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },
   privacy: { ...typo.bodyTiny, color: WHITE, textAlign: 'center', paddingHorizontal: L.edge * 2, textShadowColor: 'rgba(0,0,0,0.55)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },
   controls: { width: '100%', flexDirection: 'row', alignItems: 'center', paddingHorizontal: L.edge },
   side: { flex: 1, alignItems: 'flex-start' },
