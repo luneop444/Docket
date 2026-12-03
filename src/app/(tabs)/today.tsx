@@ -394,21 +394,7 @@ function Finished() {
               BOL" was asking twice (Edward, 2 Dec). Its why and its skip come here instead. */}
           <Button label="Snap your signed BOL" onPress={() => router.push('/bol?go=1')} />
           <Gap h={8} />
-          <T v="bodyTiny">
-            {/* Two lines, one sentence each: on one line, "No BOL?" started where the first
-                sentence ended (Edward's rule, 3 Dec). */}
-            {'Checks the facility’s times against yours.\n'}
-            <Text
-              accessibilityRole="link"
-              onPress={() => {
-                a.logStop(false);
-                router.push('/summary');
-              }}
-              style={[styles.link, { color: color.ink }]}
-            >
-              No BOL? Use my times
-            </Text>
-          </T>
+          <T v="bodyTiny">Checks the facility’s times against yours.</T>
         </>
       ) : claim?.stage === 'unsent' ? (
         <>
@@ -420,6 +406,21 @@ function Finished() {
         <Button label="See the claim" variant="quiet" onPress={() => router.push(`/claim?id=${encodeURIComponent(claim.id)}`)} />
       ) : null}
       <Gap h={20} />
+      {/* The way out and the fix are the same kind of thing, so they look the same: two quiet links,
+          one per line. "No BOL? Use my times" sat inline in the hint, in another colour, and wrapped
+          mid-phrase (Edward, 3 Dec). */}
+      {st.phase === 'left' ? (
+        <>
+          <Link
+            label="No BOL? Use my times"
+            onPress={() => {
+              a.logStop(false);
+              router.push('/summary');
+            }}
+          />
+          <Gap h={20} />
+        </>
+      ) : null}
       <Link label="Wrong times? Fix them" onPress={a.openFix} />
     </View>
   );
