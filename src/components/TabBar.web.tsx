@@ -373,7 +373,9 @@ export function TabBar() {
               >
                 <span style={S.iconBox}>
                   <Icon on={on} c={on ? color.tabOn : color.ink} />
-                  {href === '/paycheck' && todo ? <span style={S.badge}>{todo > 9 ? '9+' : todo}</span> : null}
+                  {/* The count is in the tab's name ("Claims, 1 needs you"), so the badge itself is hidden: its
+                      digit ahead of "Claims" made the visible text read "1Claims" (WCAG 2.5.3). */}
+                  {href === '/paycheck' && todo ? <span aria-hidden style={S.badge}>{todo > 9 ? '9+' : todo}</span> : null}
                 </span>
                 <span style={S.label}>{label}</span>
               </button>

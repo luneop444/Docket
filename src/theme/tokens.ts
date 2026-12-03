@@ -64,6 +64,9 @@ export const color = {
   detention: pick('#1C1C1C', '#FFFFFF'),
   flag: pick('#C9311F', '#FF6B5E'),
   flagBg: pick('#FDECEA', 'rgba(255,107,94,0.16)'),
+  /** Red text on flagBg: lighter than flag so it keeps 4.5:1 (WCAG 1.4.3) on the fill over a card
+   * (5.0:1) and over raise2 (4.5:1). Flag on flagBg was 3.96:1 on a card. */
+  flagInk: pick('#A8261A', '#FF8F85'),
   /** Text on a flag-red fill (the tab badge): white on the deep red, ink on the dark mode's lighter red. */
   onFlag: pick('#FFFFFF', '#1C1C1C'),
   /** The tab bar's glass tint, and its selected pill. Dark is denser, so the page under it can't fight the labels. */
@@ -248,6 +251,15 @@ export const glassDense = {
   boxShadow: `${glassEdge}, ${glassLift}, ${glassRim}`,
   ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(1px)', WebkitBackdropFilter: 'blur(1px)' } as object) : null),
 } as const;
+
+/**
+ * A content card: the flat slab, no edge, lift or rim (Edward, 3 Dec). Glass is kept for the
+ * floating controls layer (tab bar, sheets, search pill, header buttons, A–Z bubble), as in
+ * Apple's Liquid Glass guidance, so content and the controls over it read as two layers.
+ */
+export const flat = { backgroundColor: color.slab } as const;
+/** A flat card with its own ring (flagged red, selected black). */
+export const flatRing = (c: string, w = 1.5) => ({ boxShadow: `inset 0 0 0 ${w}px ${c}` });
 
 /** A glass card with its own ring (flagged red, selected black): Figma drops the thin edge and keeps the lift. */
 export const glassRing = (c: string, w = 1.5) => ({ boxShadow: `${glassLift}, inset 0 0 0 ${w}px ${c}` });

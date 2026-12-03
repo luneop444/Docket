@@ -11,7 +11,6 @@ import {
   type NativeSyntheticEvent,
   type ScrollViewInstance,
 } from 'react-native';
-import { durShort } from '../logic/format';
 import { tick } from '../logic/haptics';
 import { color, type } from '../theme/tokens';
 import { Button } from './ui';
@@ -95,7 +94,9 @@ export function FreeTimeInput({ value, onChange }: { value: number | null; onCha
         ) : (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={shown == null ? 'Free time, not set. Set' : `Free time ${durShort(shown)}. Change`}
+            // The name holds the words shown, "1 hr 00 min" (WCAG 2.5.3); what tapping does is the hint.
+            accessibilityLabel={shown == null ? 'Free time, not set' : `Free time, ${Math.floor(shown / 60)} hr ${pad(shown % 60)} min`}
+            accessibilityHint={shown == null ? 'Set it' : 'Change it'}
             onPress={start}
             style={styles.closed}
           >

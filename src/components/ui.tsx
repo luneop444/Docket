@@ -15,7 +15,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
-import { color, fontFamily, glass, glassEdge, glassRim, flagGlow, glassRing, isDark, protoColor, radius, type, type TypeToken } from '../theme/tokens';
+import { color, fontFamily, glass, glassEdge, glassRim, flagGlow, flat, flatRing, isDark, protoColor, radius, type, type TypeToken } from '../theme/tokens';
 import { EdgeLight } from './EdgeLight';
 import { noWidow, sentenceLines } from '../logic/text';
 import { CheckIcon, ChevronRight, PlusIcon } from './Icons';
@@ -276,7 +276,7 @@ export function Button({
 
 export function Pill({ label, tone = 'quiet' }: { label: string; tone?: 'quiet' | 'signal' | 'flag' }) {
   const bg = tone === 'signal' ? color.signal : tone === 'flag' ? color.flagBg : color.raise2;
-  const fg = tone === 'signal' ? color.signalInk : tone === 'flag' ? color.flag : color.sub;
+  const fg = tone === 'signal' ? color.signalInk : tone === 'flag' ? color.flagInk : color.sub;
   return (
     <View style={[styles.pill, { backgroundColor: bg }]}>
       <Text style={[type.labelPill, { color: fg }]}>{label}</Text>
@@ -693,7 +693,7 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: radius.option,
     borderCurve: 'continuous',
-    ...glass,
+    ...flat,
   },
   // Figma E1 Pick company: 14 around a 40 tile, 20 corners (14 + 40/2 keeps it concentric with the tile's 11).
   optionIcon: { padding: 14, borderRadius: 20, justifyContent: 'flex-start' },
@@ -728,7 +728,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   rowBase: { alignItems: 'baseline' },
   hr: { height: 1, backgroundColor: color.line, marginVertical: 14 },
-  card: { ...glass, borderRadius: radius.card, borderCurve: 'continuous', padding: 20 },
+  card: { ...flat, borderRadius: radius.card, borderCurve: 'continuous', padding: 20 },
   listCard: { padding: 0 },
   // Rows carry the card's 20 inset themselves; 16 top and bottom keeps the old 12 + the card's 4.
   listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 16, paddingHorizontal: 20 },
@@ -737,7 +737,7 @@ const styles = StyleSheet.create({
   // Inset to the text like the old Hr, so the lime of a pressed row stops at the line.
   listDivider: { height: 1, backgroundColor: color.line, marginHorizontal: 20 },
   cardSignal: { backgroundColor: color.signal, boxShadow: 'none' },
-  cardFlagged: glassRing(color.flag),
+  cardFlagged: flatRing(color.flag),
   btn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -784,7 +784,7 @@ const styles = StyleSheet.create({
     // Even 20 on every side, equal to the corner radius; 62px tall with one line.
     padding: 20,
     borderRadius: radius.option, borderCurve: 'continuous',
-    ...glass,
+    ...flat,
   },
   optionOn: { backgroundColor: color.bg, boxShadow: `inset 0 0 0 2px ${color.ink}` },
   optionRadio: { justifyContent: 'flex-start', gap: 14 },
@@ -824,7 +824,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14, borderCurve: 'continuous',
-    ...glass,
+    ...flat,
     alignItems: 'center',
     justifyContent: 'center',
   },

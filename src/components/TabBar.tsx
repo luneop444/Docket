@@ -44,7 +44,7 @@ export function TabBar() {
               <View>
                 <Icon on={on} c={on ? color.tabOn : color.ink} />
                 {href === '/paycheck' && todo ? (
-                  <View style={styles.badge}>
+                  <View style={styles.badge} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                     <Text style={styles.badgeText}>{todo > 9 ? '9+' : todo}</Text>
                   </View>
                 ) : null}

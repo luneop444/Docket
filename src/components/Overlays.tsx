@@ -28,7 +28,7 @@ import { placeOf } from '../logic/state';
 import { islandCopy, type IslandCopy, type Seg, type StepState } from '../logic/island';
 import { apptOf, stopCalc, type FixDraft, type FixKey } from '../logic/stop';
 import { useStore, type MessageStep } from '../state/AppStore';
-import { color, colorDark, fontFamily, glass, glassEdge, protoColor, radius, type } from '../theme/tokens';
+import { color, colorDark, fontFamily, flat, glassEdge, protoColor, radius, type } from '../theme/tokens';
 import Svg, { Circle } from 'react-native-svg';
 import { RollText } from './RollText';
 import { Tappable } from './Tappable';
@@ -744,10 +744,10 @@ const styles = StyleSheet.create({
     color: color.ink,
     minHeight: 260,
     borderRadius: 18, borderCurve: 'continuous',
-    ...glass,
+    ...flat,
     padding: 14,
   },
-  times: { ...glass, borderRadius: radius.control, borderCurve: 'continuous', paddingHorizontal: 18, paddingVertical: 4 },
+  times: { ...flat, borderRadius: radius.control, borderCurve: 'continuous', paddingHorizontal: 18, paddingVertical: 4 },
   timeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 56, paddingVertical: 6 },
   timeRowLine: { borderBottomWidth: 1, borderBottomColor: color.line },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 4 },
@@ -765,7 +765,7 @@ const styles = StyleSheet.create({
   },
   stepValue: { minWidth: 80, alignItems: 'center' },
   tabular: { fontVariant: ['tabular-nums'] },
-  details: { ...glass, borderRadius: 14, borderCurve: 'continuous', padding: 14 },
+  details: { ...flat, borderRadius: 14, borderCurve: 'continuous', padding: 14 },
   undo: {
     position: 'absolute',
     left: 16,

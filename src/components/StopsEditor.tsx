@@ -4,7 +4,7 @@ import { clock, parseClock } from '../logic/format';
 import { tick } from '../logic/haptics';
 import type { LoadStop } from '../logic/sampleData';
 import { shiftStop } from '../logic/stop';
-import { color, glass, radius, type } from '../theme/tokens';
+import { color, flat, radius, type } from '../theme/tokens';
 import { MinusIcon, PlusIcon } from './Icons';
 import { Button, noFocusRing, press, Seg, T } from './ui';
 import { useRepeat } from './useRepeat';
@@ -173,14 +173,14 @@ function TimeField({ at, onChange, label }: { at: number; onChange: (m: number) 
 }
 
 const styles = StyleSheet.create({
-  stop: { ...glass, borderRadius: 14, borderCurve: 'continuous', padding: 14, gap: 10 },
+  stop: { ...flat, borderRadius: 14, borderCurve: 'continuous', padding: 14, gap: 10 },
   stopHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   input: {
     ...type.body,
     height: 48,
     paddingHorizontal: 14,
     borderRadius: radius.chip, borderCurve: 'continuous',
-    ...glass,
+    ...flat,
     // A field's edge at 3:1 (WCAG 1.4.11): glass alone sat 1.1:1 off the card.
     boxShadow: `inset 0 0 0 1px ${color.track}`,
     color: color.ink,

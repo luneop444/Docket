@@ -55,7 +55,7 @@ function PolicyRow({ p }: { p: Policy }) {
       figure={rate}
       line={rest || p.segment}
       lineTone={none || !rest ? undefined : 'ink'}
-      accessibilityLabel={`${p.company}, ${p.headline}`}
+      accessibilityHint="Opens its waiting pay"
       onPress={() => router.push({ pathname: '/company-policy', params: { name: p.company } })}
     />
   );
@@ -138,6 +138,7 @@ function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () 
     // white chip is already the answer to the tap.
     <Tappable
       accessibilityRole="radio"
+      accessibilityLabel={label}
       accessibilityState={{ checked: on }}
       aria-checked={on}
       onPress={() => {
@@ -148,10 +149,12 @@ function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () 
       style={styles.chip}
     >
       <Animated.View pointerEvents="none" style={[styles.chipFill, { opacity: lit }]} />
-      {/* Two labels, the dark one over the white: each fades with the fill, so the label is never
-          white on white or dark on grey mid-fade. */}
-      <T v="labelSmall" c={color.ink}>{label}</T>
-      <Animated.View pointerEvents="none" style={[styles.chipInk, { opacity: lit }]}>
+      {/* Two labels crossfading, white out as dark comes in, so neither sits on a fill it can't be
+          read on. Only one is read out: the name is the label, once. */}
+      <Animated.View style={{ opacity: lit.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }}>
+        <T v="labelSmall" c={color.ink}>{label}</T>
+      </Animated.View>
+      <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden style={[styles.chipInk, { opacity: lit }]}>
         <T v="labelSmall" c={color.bg}>{label}</T>
       </Animated.View>
     </Tappable>
@@ -216,7 +219,8 @@ export default function Companies() {
           rules in one line under it, kept clear of the light. The whole card opens your rules. */}
       <Tappable
         accessibilityRole="button"
-        accessibilityLabel={`Your company, ${s.company ?? 'not set'}: ${rulesShort(s.rules)}. Opens your rules.`}
+        accessibilityLabel={`${s.company ?? 'Your company'}, ${rate}, Your company · after ${freeText}, from ${s.rules.start === 'appt' ? 'appointment' : 'arrival'}`}
+        accessibilityHint="Opens your rules"
         onPress={() => router.push('/rules')}
         style={[styles.tile, paidGlow?.card]}
       >
@@ -293,7 +297,7 @@ const styles = StyleSheet.create({
   tileTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 40 },
   tileFigure: { color: color.ink, fontVariant: ['tabular-nums'] },
   // The same field as every field on the page itself (amount, phone, the company picker's search):
-  // solid graphite, no edge at rest, a 2pt ring on focus.
+  // solid graphite with a 1pt edge at rest, a 2pt ring on focus.
   field: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -303,6 +307,9 @@ const styles = StyleSheet.create({
     borderRadius: 25,
     borderCurve: 'continuous',
     backgroundColor: color.slab,
+    // A field's edge at 3:1 (WCAG 1.4.11: a field told apart only by its fill needs 3:1, and the
+    // fill was 1.3:1 on the page). Focus and error rings replace it.
+    boxShadow: `inset 0 0 0 1px ${color.track}`,
   },
   fieldFocus: { boxShadow: `inset 0 0 0 2px ${color.ink}` },
   input: { ...type.body, fontSize: 17, flex: 1, minWidth: 0, color: color.ink, ...noFocusRing },
