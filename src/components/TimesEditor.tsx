@@ -7,6 +7,7 @@ import { useStore } from '../state/AppStore';
 import { color, type } from '../theme/tokens';
 import { DRUM_H, DrumBand, DrumColumn } from './Drum';
 import { EdgeLight } from './EdgeLight';
+import { LiquidPane } from './LiquidPane';
 import { useInsets } from './Chrome';
 import { useReduceMotion } from './stepMotion';
 import { Tappable } from './Tappable';
@@ -219,8 +220,12 @@ export function TimesEditor({ from }: { from: Rect }) {
       accessibilityViewIsModal
     >
       {/* The page behind goes dark as the card grows over it. */}
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim, { opacity: p.interpolate({ inputRange: [0, 1], outputRange: [0, 0.6] }) }]} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim, { opacity: p.interpolate({ inputRange: [0, 1], outputRange: [0, 0.3] }) }]} />
       <Animated.View style={[styles.surface, frame]}>
+        {/* Flat while it sits in the page, glass once it floats over it (Edward, 3 Dec): the card's
+            slab fades off the glass as it lifts, the same rule as the rest of the app. */}
+        <LiquidPane />
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.slab, { opacity: p.interpolate({ inputRange: [0.15, 0.85], outputRange: [1, 0], extrapolate: 'clamp' }) }]} />
         <EdgeLight at={0.82} to={1} />
 
         {/* The card's own line, fading as it grows. */}
@@ -398,7 +403,8 @@ function BreakWheel({ value, onChange, onSet }: { value: number; onChange: (m: n
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   dim: { backgroundColor: '#000', zIndex: 47 },
-  surface: { position: 'absolute', overflow: 'hidden', backgroundColor: color.slab, borderCurve: 'continuous', zIndex: 48 },
+  surface: { position: 'absolute', overflow: 'hidden', borderCurve: 'continuous', zIndex: 48 },
+  slab: { backgroundColor: color.slab },
   restHead: { position: 'absolute', top: 20, left: 20, right: 20, height: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   editPill: { height: 32, paddingHorizontal: 14, borderRadius: 16, backgroundColor: color.slab2, justifyContent: 'center' },
   fullHead: { position: 'absolute', left: 20, right: 20 },
