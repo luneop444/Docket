@@ -76,6 +76,8 @@ export const color = {
   tabOn: pick('#1C1C1C', '#D4F54C'),
   /** Behind a carrier logo: none in light; white in dark, where most logos (FedEx purple) vanish on black. */
   logoPlate: pick('transparent', '#FFFFFF'),
+  /** Behind a logo the company only shows light (white Maverick, yellow Estes, silver R+L). */
+  logoPlateDark: pick('#1C1C1C', '#111111'),
   /**
    * Figma "v8 · Docket dark" (Luna, 30 Nov). slab: the graphite pill behind a row you can open;
    * slab2: the round go button on it. On Edward's palette (30 Nov) the rows take his raised grey
@@ -114,8 +116,6 @@ export const art = {
   shadow: pick('rgba(0,0,0,0.14)', 'rgba(0,0,0,0.55)'),
   /** A cue that's waiting on someone else: neither red nor lime. */
   wait: pick('#8A8F96', '#8E8E89'),
-  /** The unpaid part of a pay dial, and a dial with nothing published. */
-  dialOff: pick('rgba(28,28,28,0.16)', 'rgba(255,255,255,0.16)'),
 };
 
 /**
