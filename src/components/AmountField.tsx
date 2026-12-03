@@ -99,7 +99,8 @@ const styles = StyleSheet.create({
   // The browser ring is off (noFocusRing), so focus draws its own, as the other fields do (WCAG 2.4.7).
   fieldFocus: { boxShadow: `inset 0 0 0 2px ${color.ink}` },
   // The flag red the app uses for "paid less than owed", as a ring so the field keeps its size.
-  fieldError: { boxShadow: `inset 0 0 0 1.5px ${color.flag}` },
+  // The same 2pt as the focus ring: every ring on a field is 2pt.
+  fieldError: { boxShadow: `inset 0 0 0 2px ${color.flag}` },
   dollar: { fontFamily: fontFamily.regular, fontSize: 17, color: color.sub },
   input: { flex: 1, minWidth: 0, fontFamily: fontFamily.regular, fontSize: 17, color: color.ink, ...noFocusRing },
   error: { color: color.flag },

@@ -373,7 +373,7 @@ const styles = StyleSheet.create({
   unit: { color: color.unit },
   details: { paddingVertical: 4 },
   detail: { paddingVertical: 12, gap: 2 },
-  rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.line },
+  rule: { height: 1, backgroundColor: color.line },
   link: { textDecorationLine: 'underline' },
   source: { paddingVertical: 4, alignSelf: 'flex-start' },
 });

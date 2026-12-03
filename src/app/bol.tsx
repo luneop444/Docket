@@ -257,7 +257,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { textAlign: 'center' },
-  rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.line },
+  rule: { height: 1, backgroundColor: color.line },
   timeRow: { paddingVertical: 12 },
   pair: { gap: 8 },
   sheet: {
