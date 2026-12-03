@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { PageHead, Screen } from '../../components/Chrome';
 import { RailList, RailRow } from '../../components/Slab';
 import { RollText } from '../../components/RollText';
@@ -13,6 +14,8 @@ import { tooLong } from '../../logic/history';
 import { loadNo } from '../../logic/sampleData';
 import { useStore } from '../../state/AppStore';
 import { useClaims } from '../../state/useClaims';
+import { useFresh } from '../../state/freshClaim';
+import { useReduceMotion } from '../../components/stepMotion';
 import { useNow } from '../../state/useNow';
 import { color, type } from '../../theme/tokens';
 import { Tappable } from '../../components/Tappable';
@@ -31,7 +34,17 @@ export default function Claims() {
   const owed = open.reduce((t, c) => t + c.left, 0);
   // Your move: send it, or follow up on a short pay. The rest is waiting on payroll.
   const mine = open.filter(needsYou);
-  const waiting = open.filter((c) => !needsYou(c));
+  // Newest send first, so a claim just sent is at the top of its group.
+  const lastSent = (c: Claim) => Math.max(0, ...c.events.filter((e) => e.k === 'sent').map((e) => e.at));
+  const waiting = open.filter((c) => !needsYou(c)).sort((x, y) => lastSent(y) - lastSent(x));
+  // Just sent for the first time: scroll its group to the top and light the row (Edward, 2 Dec).
+  const fresh = useFresh();
+  const scroll = useRef<ScrollViewInstance | null>(null);
+  const [waitingY, setWaitingY] = useState<number | null>(null);
+  useEffect(() => {
+    if (fresh && waitingY != null && waiting.some((c) => c.id === fresh)) scroll.current?.scrollTo({ y: Math.max(0, waitingY - 8), animated: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fresh, waitingY]);
   // Stops that ran past a day, held out of claims until the driver fixes when they left.
   // Even one with claim history: its total would be an impossible figure (a 104h stop read as
   // $5,651.25 owed, Edward, 1 Dec). Its steps stay saved and come back once it's fixed.
@@ -39,7 +52,7 @@ export default function Claims() {
   const oldest = open.length ? Math.max(...open.map((c) => Math.floor((now - c.day) / 864e5))) : 0;
 
   return (
-    <Screen tabs header={<PageHead title="Claims" />}>
+    <Screen tabs header={<PageHead title="Claims" />} scrollRef={scroll}>
       {!claims.length ? (
         // First run: nothing owed yet, so no big $0.00 standing in for a figure.
         <Card>
@@ -105,9 +118,11 @@ export default function Claims() {
       {waiting.length ? (
         <>
           <Gap h={24} />
-          <T v="labelSmall">Waiting on pay</T>
+          <View onLayout={(e) => setWaitingY(e.nativeEvent.layout.y)}>
+            <T v="labelSmall">Waiting on pay</T>
+          </View>
           <Gap h={8} />
-          <RailList>{waiting.map((c) => <ClaimRow key={c.id} c={c} />)}</RailList>
+          <RailList>{waiting.map((c) => <ClaimRow key={c.id} c={c} lit={c.id === fresh} />)}</RailList>
           {/* The settlement check sits with the claims it checks: one scan of the weekly statement
               marks each of these paid or short, instead of opening them one by one. */}
           <Gap h={12} />
@@ -142,13 +157,14 @@ export default function Claims() {
  * you, grey is waiting on them, lime is paid), the place with the amount on its right, where it
  * stands in a few words, and the day. What to do next lives on the claim, not here.
  */
-function ClaimRow({ c }: { c: Claim }) {
+function ClaimRow({ c, lit }: { c: Claim; lit?: boolean }) {
   const w = stageWords(c);
   const no = loadNo(c.load);
   const amount = money(c.stage === 'paid' ? c.owed : c.left);
   const flag = w.tone === 'flag';
   return (
-    <RailRow
+    <View>
+      <RailRow
       art={<ClaimArt stage={c.stage} />}
       title={c.load.name}
       figure={amount}
@@ -160,12 +176,27 @@ function ClaimRow({ c }: { c: Claim }) {
       meta={no ? `${c.load.day} · Load ${no}` : c.load.day}
       accessibilityLabel={`${c.load.name}, ${amount}. ${[w.chip, w.note].filter(Boolean).join('. ')}`}
       onPress={() => router.push(`/claim?id=${encodeURIComponent(c.id)}`)}
-    />
+      />
+      {lit ? <Lit /> : null}
+    </View>
   );
+}
+
+/** A lime wash over the row just sent, fading out (still for Reduce Motion, then gone). */
+function Lit() {
+  const reduce = useReduceMotion();
+  const [o] = useState(() => new Animated.Value(0.14));
+  useEffect(() => {
+    const t = Animated.timing(o, { toValue: 0, duration: reduce ? 0 : 1600, delay: reduce ? 2400 : 900, useNativeDriver: true });
+    t.start();
+    return () => t.stop();
+  }, [o, reduce]);
+  return <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.lit, { opacity: o }]} />;
 }
 
 
 const styles = StyleSheet.create({
+  lit: { backgroundColor: color.signal },
   flex: { flex: 1 },
   centre: { alignItems: 'center' },
   figure: { color: color.ink, fontVariant: ['tabular-nums'], fontSize: 72, lineHeight: 80 },

@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { BackBar, Screen } from '../components/Chrome';
 import { Button, Card, Gap, Row, T } from '../components/ui';
@@ -8,6 +9,7 @@ import { loadNo } from '../logic/sampleData';
 import { rulesLine } from '../logic/detention';
 import { useStore } from '../state/AppStore';
 import { currentClaimId } from '../state/currentClaim';
+import { markFresh } from '../state/freshClaim';
 import { useClaims } from '../state/useClaims';
 import { color } from '../theme/tokens';
 
@@ -21,7 +23,29 @@ export default function ClaimSheet() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const claims = useClaims();
   const c = claims.find((x) => x.id === id);
-  const back = () => (router.canGoBack() ? router.back() : router.navigate('/paycheck'));
+  const sends = c ? c.events.filter((e) => e.k === 'sent').length : 0;
+  // A claim already sent: Back goes straight to the Claims list in one tap, whatever led here.
+  // Not sent yet: back to where you came from (the stop, the claim).
+  const back = () => {
+    if (sends > 0) {
+      if (router.canDismiss()) router.dismissAll();
+      router.navigate('/paycheck');
+    } else if (router.canGoBack()) router.back();
+    else router.navigate('/paycheck');
+  };
+
+  // A send happens in the message sheet; it only counts when the share went out (a cancelled
+  // share changes nothing, so this never fires). The first send closes the whole create flow at
+  // once and lands on Claims with the claim lit; a resend stays here (Edward, 2 Dec).
+  const prevSends = useRef(sends);
+  useEffect(() => {
+    const before = prevSends.current;
+    prevSends.current = sends;
+    if (!c || sends <= before || before > 0) return;
+    markFresh(c.id);
+    if (router.canDismiss()) router.dismissAll();
+    router.navigate('/paycheck');
+  }, [sends, c]);
 
   if (!c) {
     return (
@@ -45,7 +69,7 @@ export default function ClaimSheet() {
   return (
     <Screen
       header={<BackBar label="Back" onPress={back} />}
-      footer={<Button label={sent ? 'Send it again' : 'Send to dispatch'} onPress={send} />}
+      footer={<Button label={sent ? 'Send it again' : 'Send claim'} onPress={send} />}
     >
       <Row base>
         <T v="h2" style={styles.flex}>Claim sheet</T>
@@ -53,7 +77,7 @@ export default function ClaimSheet() {
       <Gap h={4} />
       <T v="bodySmall">
         {sent
-          ? `Sent ${shortDate(sent.at)}. It stays in Claims until it’s paid.`
+          ? `${sends > 1 ? 'Sent again' : 'Sent'} ${shortDate(sent.at)}, ${clock(minuteOfDay(sent.at))}. It stays in Claims until it’s paid.`
           : 'Send it today. Many companies set a 24 to 48 hour deadline for detention claims.'}
       </T>
       <Gap h={16} />
@@ -93,6 +117,12 @@ export default function ClaimSheet() {
       </T>
     </Screen>
   );
+}
+
+/** Minutes since midnight, for clock(). */
+function minuteOfDay(ms: number) {
+  const d = new Date(ms);
+  return d.getHours() * 60 + d.getMinutes();
 }
 
 function Line({ k, v }: { k: string; v: string }) {
