@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, BackHandler, Easing, Platform, ScrollView, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 import { done as doneTap, tick } from '../logic/haptics';
 import { dur, money, rateShort } from '../logic/format';
@@ -25,6 +25,12 @@ type Open = 'arrive' | 'checkin' | 'brk' | null;
 type Rect = { x: number; y: number; w: number; h: number };
 
 const GROW_MS = 380;
+/**
+ * How far Your times has grown, 0 (the card) to 1 (the screen). Shared, so the card on Today can
+ * hand over to it: it fades out in the first moments while this layer's own copy takes over.
+ */
+export const timesShown = new Animated.Value(0);
+const web = Platform.OS === 'web';
 // The resting card: 20 inside, its "Your times" line 32 tall and 8 above the first event.
 const REST_TOP = 20 + 32 + 8;
 const CARD_RADIUS = 24;
@@ -39,7 +45,9 @@ export function TimesEditor({ from }: { from: Rect }) {
   const [draft, setDraft] = useState<FixDraft>(() => ({ arrive: st.arrive ?? s.now, leave: st.leave, brk: st.brk || 0, checkin: st.checkin }));
   const [open, setOpen] = useState<Open>(null);
   const [sure, setSure] = useState(false);
-  const [p] = useState(() => new Animated.Value(0));
+  // Up and still: only then is the glass built, so its work never lands mid-motion.
+  const [up, setUp] = useState(false);
+  const p = timesShown;
   const root = useRef<ViewInstance>(null);
   // Where the card is, in this layer's own points: the window rect, less this layer's place,
   // over its scale (the laptop's phone frame shows the app at about 97%).
@@ -61,7 +69,11 @@ export function TimesEditor({ from }: { from: Rect }) {
     });
   };
   useEffect(() => {
-    if (box) grow(1, () => AccessibilityInfo.announceForAccessibility('Your times. Tap a time to change it.'));
+    if (box)
+      grow(1, () => {
+        setUp(true);
+        AccessibilityInfo.announceForAccessibility('Your times. Tap a time to change it.');
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [box != null]);
 
@@ -193,24 +205,67 @@ export function TimesEditor({ from }: { from: Rect }) {
     }
   });
 
-  // The layer grows from the card's rect to the whole screen.
+  // The layer is the whole screen from the first frame; only a window onto it opens, from the
+  // card's rect to the screen's edges (Edward, 3 Dec: growing its real size re-laid out every row
+  // each frame, and stuttered). On the web the window is a clip-path set straight on the element;
+  // elsewhere an outer view moves its edges while the inside holds still. Nothing inside reflows.
   const g = box;
-  const frame = g
-    ? {
-        left: p.interpolate({ inputRange: [0, 1], outputRange: [g.rect.x, 0] }),
-        top: p.interpolate({ inputRange: [0, 1], outputRange: [g.rect.y, 0] }),
-        width: p.interpolate({ inputRange: [0, 1], outputRange: [g.rect.w, g.W] }),
-        height: p.interpolate({ inputRange: [0, 1], outputRange: [g.rect.h, g.H] }),
-        borderRadius: p.interpolate({ inputRange: [0, 1], outputRange: [CARD_RADIUS, 0] }),
-      }
-    : { opacity: 0 };
-  // The events ride from where they sat in the card to under the title, so they're the same rows
-  // moving, not new ones fading in.
+  const W = g?.W ?? 0, H = g?.H ?? 0, R = g?.rect ?? { x: 0, y: 0, w: 0, h: 0 };
   const fullTop = top + 8 + 46 + 6 + 22 + 18;
-  const rowsTop = p.interpolate({ inputRange: [0, 1], outputRange: [REST_TOP, fullTop] });
-  const restHead = p.interpolate({ inputRange: [0, 0.35], outputRange: [1, 0], extrapolate: 'clamp' });
+  // The rows ride from where they sat in the card to under the title: a transform, not a layout.
+  const rowsY = p.interpolate({ inputRange: [0, 1], outputRange: [R.y + REST_TOP - fullTop, 0] });
+  // The rows' column widens from the card's to the screen's: only these few rows re-lay out.
+  const rowsL = p.interpolate({ inputRange: [0, 1], outputRange: [R.x + 20, 20] });
+  const rowsR = p.interpolate({ inputRange: [0, 1], outputRange: [W - R.x - R.w + 20, 20] });
+  const restHead = p.interpolate({ inputRange: [0, 0.25], outputRange: [1, 0], extrapolate: 'clamp' });
+  // The card's own rows show through at first; these take over as they move off.
+  const rowsIn = p.interpolate({ inputRange: [0, 0.04], outputRange: [0.6, 1], extrapolate: 'clamp' });
+  const glass = p.interpolate({ inputRange: [0.1, 0.6], outputRange: [0, 1], extrapolate: 'clamp' });
+  // Its own flat card for the first moments, while the real one under it fades out; then glass.
+  const slab = p.interpolate({ inputRange: [0, 0.1, 0.6], outputRange: [1, 1, 0], extrapolate: 'clamp' });
   const fullHead = p.interpolate({ inputRange: [0.45, 1], outputRange: [0, 1], extrapolate: 'clamp' });
   const late = p.interpolate({ inputRange: [0.6, 1], outputRange: [0, 1], extrapolate: 'clamp' });
+  const win = useRef<ViewInstance>(null);
+  const frostWin = useRef<ViewInstance>(null);
+  const clipAt = (v: number) => {
+    const k = 1 - v;
+    return `inset(${R.y * k}px ${(W - R.x - R.w) * k}px ${(H - R.y - R.h) * k}px ${R.x * k}px round ${CARD_RADIUS * k}px)`;
+  };
+  useLayoutEffect(() => {
+    if (!web || !g) return;
+    const box = win.current as unknown as HTMLElement | null;
+    if (!box) return;
+    // The frost's own layers take the window and the fade: on a parent they'd stop its blur.
+    const frost = Array.from((frostWin.current as unknown as HTMLElement | null)?.querySelectorAll<HTMLElement>('[data-frost]') ?? []);
+    const clip = (v: number) => {
+      const c = clipAt(v);
+      box.style.clipPath = c;
+      const o = String(Math.min(1, Math.max(0, (v - 0.1) / 0.5)));
+      for (const el of frost) {
+        el.style.clipPath = c;
+        el.style.opacity = o;
+      }
+    };
+    clip((p as unknown as { _value: number })._value ?? 0);
+    const id = p.addListener(({ value }) => clip(value));
+    return () => p.removeListener(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [g != null]);
+  const nativeWin = !web && g
+    ? {
+        left: p.interpolate({ inputRange: [0, 1], outputRange: [R.x, 0] }),
+        top: p.interpolate({ inputRange: [0, 1], outputRange: [R.y, 0] }),
+        width: p.interpolate({ inputRange: [0, 1], outputRange: [R.w, W] }),
+        height: p.interpolate({ inputRange: [0, 1], outputRange: [R.h, H] }),
+        borderRadius: p.interpolate({ inputRange: [0, 1], outputRange: [CARD_RADIUS, 0] }),
+      }
+    : null;
+  const nativeInner = !web && g
+    ? {
+        left: p.interpolate({ inputRange: [0, 1], outputRange: [-R.x, 0] }),
+        top: p.interpolate({ inputRange: [0, 1], outputRange: [-R.y, 0] }),
+      }
+    : null;
 
   return (
     <View
@@ -221,15 +276,29 @@ export function TimesEditor({ from }: { from: Rect }) {
     >
       {/* The page behind goes dark as the card grows over it. */}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim, { opacity: p.interpolate({ inputRange: [0, 1], outputRange: [0, 0.3] }) }]} />
-      <Animated.View style={[styles.surface, frame]}>
-        {/* Flat while it sits in the page, glass once it floats over it (Edward, 3 Dec): the card's
-            slab fades off the glass as it lifts, the same rule as the rest of the app. */}
-        <LiquidPane />
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.slab, { opacity: p.interpolate({ inputRange: [0.15, 0.85], outputRange: [1, 0], extrapolate: 'clamp' }) }]} />
-        <EdgeLight at={0.82} to={1} />
+      {/* Web: the frosted glass sits beside the window, clipped by the same window itself, since a
+          blur can't see past a clipping ancestor. */}
+      {web ? (
+        <Animated.View ref={frostWin} pointerEvents="none" style={g ? styles.fullWin : styles.hidden}>
+          <LiquidPane build={up} />
+        </Animated.View>
+      ) : null}
+      <Animated.View ref={win} style={[g ? (web ? styles.fullWin : [styles.win, nativeWin]) : styles.hidden]}>
+        <Animated.View style={[styles.inner, { width: W || '100%', height: H || '100%' }, nativeInner]}>
+        {/* At first the window shows the card itself under it, flat; the glass fades in as it
+            grows, so it's flat in the page and glass once it floats (Edward, 3 Dec). */}
+        {web ? null : (
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: glass }]}>
+            <LiquidPane build={up} />
+          </Animated.View>
+        )}
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: glass }]}>
+          <EdgeLight at={0.82} to={1} />
+        </Animated.View>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.slab, { opacity: slab }]} />
 
-        {/* The card's own line, fading as it grows. */}
-        <Animated.View pointerEvents="none" style={[styles.restHead, { opacity: restHead }]}>
+        {/* The card's own line, where the card had it, fading as it grows. */}
+        <Animated.View pointerEvents="none" style={[styles.restHead, { top: R.y + 20, left: R.x + 20, width: Math.max(0, R.w - 40), opacity: restHead }]}>
           <Text style={[type.labelSmall, { color: color.sub }]}>Your times</Text>
           <View style={styles.editPill}>
             <Text style={[type.labelSmall, { color: color.ink }]}>Edit</Text>
@@ -251,7 +320,7 @@ export function TimesEditor({ from }: { from: Rect }) {
           </Text>
         </Animated.View>
 
-        <Animated.View style={[styles.body, { top: rowsTop, bottom: footerBottom + FOOT_H }]}>
+        <Animated.View style={[styles.body, { top: fullTop, bottom: footerBottom + FOOT_H, left: rowsL, right: rowsR, opacity: rowsIn, transform: [{ translateY: rowsY }] }]}>
           <ScrollView
             style={[styles.flex, Platform.OS === 'web' ? ({ overflowX: 'hidden' } as object) : null]}
             contentContainerStyle={styles.list}
@@ -299,6 +368,7 @@ export function TimesEditor({ from }: { from: Rect }) {
               }}
             />
           </View>
+        </Animated.View>
         </Animated.View>
       </Animated.View>
     </View>
@@ -403,15 +473,19 @@ function BreakWheel({ value, onChange, onSet }: { value: number; onChange: (m: n
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   dim: { backgroundColor: '#000', zIndex: 47 },
-  surface: { position: 'absolute', overflow: 'hidden', borderCurve: 'continuous', zIndex: 48 },
+  // The window onto the full-screen layer (web: clipped by clip-path; native: its own edges).
+  fullWin: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 48 },
+  win: { position: 'absolute', overflow: 'hidden', zIndex: 48 },
+  hidden: { position: 'absolute', opacity: 0 },
+  inner: { position: 'absolute', left: 0, top: 0 },
   slab: { backgroundColor: color.slab },
-  restHead: { position: 'absolute', top: 20, left: 20, right: 20, height: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  restHead: { position: 'absolute', height: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   editPill: { height: 32, paddingHorizontal: 14, borderRadius: 16, backgroundColor: color.slab2, justifyContent: 'center' },
   fullHead: { position: 'absolute', left: 20, right: 20 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 46 },
   done: { width: 'auto', paddingHorizontal: 24, alignSelf: 'center' },
   delta: { color: color.signal, fontFamily: type.labelSmall.fontFamily },
-  body: { position: 'absolute', left: 20, right: 20, bottom: 0 },
+  body: { position: 'absolute', bottom: 0 },
   list: { paddingBottom: 16 },
   foot: { position: 'absolute', left: 20, right: 20, bottom: 0 },
   pair: { flexDirection: 'row', gap: 8 },

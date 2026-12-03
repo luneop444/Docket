@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Fragment, useEffect, useRef } from 'react';
-import { StyleSheet, Text, View, type ViewInstance } from 'react-native';
+import { Animated, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 import { ProfileTrailing, Screen, TopBar } from '../../components/Chrome';
 import { DemoDrawer, DemoTab } from '../../components/DemoDrawer';
 import { FreeBar } from '../../components/FreeBar';
@@ -20,6 +20,7 @@ import { useClaims } from '../../state/useClaims';
 import { PaydayCard } from '../../components/PaydayCard';
 import { color, type } from '../../theme/tokens';
 import { Tappable } from '../../components/Tappable';
+import { timesShown } from '../../components/TimesEditor';
 
 /** "Sunday, Nov 15": the title is the day, not the app's name. */
 const TITLE = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
@@ -147,7 +148,7 @@ function Head({ name, right }: { name: string; right: string }) {
  * timeline of the stop.
  */
 function AtTheDock() {
-  const { s, a } = useStore();
+  const { s, ui, a } = useStore();
   const st = s.stop;
   const c = stopCalc(st, s.now, s.rules);
   const place = placeOf(s.load);
@@ -167,6 +168,8 @@ function AtTheDock() {
   const secondLabel = beforeClock ? `Clock starts at your ${fromAppt ? 'appointment' : 'arrival'}` : 'Detention starts';
   const secondAt = beforeClock ? c.start : c.freeEnd;
   const card = useRef<ViewInstance>(null);
+  // While Your times is open, the card hands over to its copy there: gone in the first moments.
+  const handOff = timesShown.interpolate({ inputRange: [0.03, 0.12], outputRange: [1, 0], extrapolate: 'clamp' });
   const events = dockTimeline(st, s.now, s.rules).map(({ canCheckIn, ...e }) =>
     canCheckIn ? { ...e, action: { label: 'I checked in', onPress: a.checkIn } } : e,
   );
@@ -226,7 +229,7 @@ function AtTheDock() {
       <Gap h={24} />
       {/* The card is the way to fix a time (Edward, 3 Dec): tap it and it grows into Your times,
           where each time you can change is a pill. It replaced "Something wrong? Fix it" here. */}
-      <View ref={card} collapsable={false}>
+      <Animated.View ref={card} collapsable={false} style={ui.times ? { opacity: handOff } : null}>
         <Tappable
           accessibilityRole="button"
           accessibilityLabel="Your times"
@@ -237,7 +240,7 @@ function AtTheDock() {
         >
           <Timeline events={events} glow head={<TimesHead />} />
         </Tappable>
-      </View>
+      </Animated.View>
       <Gap h={16} />
       {st.live ? <Button label="I left" onPress={() => a.leave()} /> : null}
     </View>
