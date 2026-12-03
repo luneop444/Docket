@@ -39,7 +39,7 @@ export default function CompanyPolicy() {
   // The wait the comparison is for: your usual one, or an example when you've logged none.
   const usual = usualWait(s.history);
   const wait = usual ?? EXAMPLE_WAIT;
-  const answer = yours ? compare(p, s.rules, yours, wait, usual == null) : null;
+  const answer = yours ? compare(p, s.rules, yours) : null;
   const theirFree = p.kind === 'hourly' ? 0 : p.freeMin ?? null;
   // No figure to lead with (nothing published, a listing with no rate, pay that names no wait):
   // the headline leads and their own words go under it, so the details don't repeat them.
@@ -78,8 +78,8 @@ export default function CompanyPolicy() {
       {/* The answer, in one figure and one line: against yours when both rates are published,
           otherwise their own rate, otherwise what isn't published. */}
       {answer ? (
-        <View accessible accessibilityLabel={`${answer.figure}. ${answer.line}`}>
-          {answer.tone ? <Big text={answer.figure} tone={answer.tone} /> : <T v="h2">{answer.figure}</T>}
+        <View accessible accessibilityLabel={`${answer.figure}${answer.unit ?? ''}. ${answer.line}`}>
+          {answer.tone ? <Big text={answer.figure} unit={answer.unit} tone={answer.tone} /> : <T v="h2">{answer.figure}</T>}
           <Gap h={8} />
           <T v="body" c={color.sub}>{answer.line}</T>
         </View>
@@ -112,8 +112,8 @@ export default function CompanyPolicy() {
       {/* The evidence: the two side by side, so you compare across, not down a list. While you
           wait you're paid only for the wait, at your company's detention rate or here at the hourly
           rate, so the two are the same kind of pay (Edward, 1 Dec). */}
-      {/* The evidence: what each pays as the wait goes on, so free time counts too (Edward, 3 Dec:
-          a rate alone said Giant Eagle pays less, when it pays you more for any wait under 5h). */}
+      {/* What the rates come to: what each pays as the wait goes on, so free time counts too. A
+          lower rate with no free time can still pay you more for a short wait (Giant Eagle). */}
       {answer && theirFree != null ? (
         <>
           <Gap h={24} />
@@ -342,24 +342,24 @@ function waitPay(p: Policy): { rate: string; when?: string } {
 }
 
 /**
- * The answer against yours: the difference in dollars for your usual wait (an example one with no
- * stops logged), lime when they'd pay you more and red when less. A rate alone said Giant Eagle
- * pays less, when its pay from the first minute beats yours after an hour free for any wait under
- * 5h (Edward, 3 Dec). A published range compares at its top, and says so.
+ * The answer against yours: the hourly difference (Edward, 3 Dec: per hour, not a total for a
+ * wait), lime when their rate is higher and red when lower, and the free time in the line under
+ * it. The chart below shows what that comes to for your usual wait. A published range compares at
+ * its top, and says so.
  */
-function compare(p: Policy, r: Rules, yours: string, wait: number, example: boolean): { figure: string; tone?: 'up' | 'down'; line: string } | null {
+function compare(p: Policy, r: Rules, yours: string): { figure: string; unit?: string; tone?: 'up' | 'down'; line: string } | null {
   if (p.rate == null || (p.kind !== 'hourly' && p.kind !== 'detention')) return null;
+  const diff = Math.round((p.rate - r.rate) * 100) / 100;
   const free = p.kind === 'hourly' ? 0 : p.freeMin;
-  if (free == null) return null;
-  const diff = Math.round(payFor(p.rate, free, wait) - payFor(r.rate, r.free, wait));
-  const top = p.headline.includes('–') ? ', at its top rate' : '';
-  const forWait = `${example ? 'For an example' : 'For your usual'} ${durShort(Math.round(wait))} wait${top}.`;
-  if (diff === 0) return { figure: 'Same as yours', line: forWait };
-  return {
-    figure: `${diff > 0 ? '+' : '−'}${money0(Math.abs(diff))}`,
-    tone: diff > 0 ? 'up' : 'down',
-    line: `${diff > 0 ? 'More' : 'Less'} than ${yours} pays you. ${forWait}`,
-  };
+  let wait = 'Free time not published.';
+  if (free != null) {
+    const d = free - r.free;
+    wait = d < 0 ? (free === 0 ? 'No free time to wait out.' : `${hours(-d)} less free time to wait out.`) : d > 0 ? `But ${hours(d)} more free time to wait out.` : 'The same free time.';
+  }
+  if (diff === 0) return { figure: 'Same rate as yours', line: wait };
+  const more = diff > 0 ? 'more' : 'less';
+  const vs = p.headline.includes('–') ? `At its top rate, ${more} than ${yours}` : `${diff > 0 ? 'More' : 'Less'} than ${yours} pays you`;
+  return { figure: `${diff > 0 ? '+' : '−'}${price(Math.abs(diff))}`, unit: '/hr', tone: diff > 0 ? 'up' : 'down', line: `${vs}. ${wait}` };
 }
 
 const styles = StyleSheet.create({
