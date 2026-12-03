@@ -26,7 +26,7 @@ describe('islandCopy (one job per stage)', () => {
     expect(c.steps.map((x) => [x.label, x.time, x.state])).toEqual([
       ['Arrived', '1:48 PM', 'done'],
       ['Checked in', '1:55 PM', 'done'],
-      ['Free time ends', '4:00 PM', 'next'],
+      ['Pay starts', '4:00 PM', 'next'],
       ['Detention', '', 'next'],
     ]);
     expect(c.segs[1].fill).toBeCloseTo(0.5);

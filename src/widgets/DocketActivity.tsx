@@ -141,7 +141,7 @@ function DocketActivity(p: DocketActivityProps) {
   // right half of one column and the left half of the next.
   const track = '#3A3A3C';
   const icons = ['mappin', 'checkmark', 'hourglass', 'dollarsign'] as const;
-  const labels = ['Arrived', 'Checked in', 'Free time ends', 'Detention'];
+  const labels = ['Arrived', 'Checked in', 'Pay starts', 'Detention'];
   const times = [p.t1, p.t2, p.t3, p.t4];
   const states = [p.st1, p.st2, p.st3, p.st4];
   const fills = [p.f1, p.f2, p.f3];
@@ -173,13 +173,13 @@ function DocketActivity(p: DocketActivityProps) {
         <HStack spacing={0}>
           {halfLine(i - 1, true)}
           <ZStack>
-            <Circle modifiers={[frame({ width: 20, height: 20 }), foregroundStyle(dotColor)]} />
-            <Image systemName={icons[i]} modifiers={[font({ size: 10, weight: 'bold' }), foregroundStyle(glyph)]} />
+            <Circle modifiers={[frame({ width: 24, height: 24 }), foregroundStyle(dotColor)]} />
+            <Image systemName={icons[i]} modifiers={[font({ size: 12, weight: 'bold' }), foregroundStyle(glyph)]} />
           </ZStack>
           {halfLine(i, false)}
         </HStack>
-        <Text modifiers={[font({ size: 11, weight: 'medium' }), foregroundStyle(on ? white : dim), lineLimit(1)]}>{labels[i]}</Text>
-        <Text modifiers={[font({ size: 11 }), monospacedDigit(), foregroundStyle(st === 'now' ? lime : dim), lineLimit(1)]}>
+        <Text modifiers={[font({ size: 13, weight: 'medium' }), foregroundStyle(on ? white : dim), lineLimit(1)]}>{labels[i]}</Text>
+        <Text modifiers={[font({ size: 13 }), monospacedDigit(), foregroundStyle(st === 'now' ? lime : dim), lineLimit(1)]}>
           {times[i] || (st === 'skipped' ? 'Not tapped' : ' ')}
         </Text>
       </VStack>
@@ -193,16 +193,19 @@ function DocketActivity(p: DocketActivityProps) {
       {step(3)}
     </HStack>
   );
+  const main = p.action ? (
+    <ZStack>
+      <Capsule modifiers={[frame({ maxWidth: 10000, minHeight: 40, maxHeight: 40 }), foregroundStyle(lime)]} />
+      <Text modifiers={[font({ size: 15, weight: 'semibold' }), foregroundStyle('#1C1C1C')]}>{p.action}</Text>
+    </ZStack>
+  ) : (
+    timeline
+  );
+  // The island is glanced at in the cab: where you are goes, so the timeline can be read.
+  // The lock screen card has the room and keeps it.
   const bottom = (
     <VStack alignment="leading" spacing={10}>
-      {p.action ? (
-        <ZStack>
-          <Capsule modifiers={[frame({ maxWidth: 10000, minHeight: 40, maxHeight: 40 }), foregroundStyle(lime)]} />
-          <Text modifiers={[font({ size: 15, weight: 'semibold' }), foregroundStyle('#1C1C1C')]}>{p.action}</Text>
-        </ZStack>
-      ) : (
-        timeline
-      )}
+      {main}
       <Text modifiers={[font({ size: 13 }), foregroundStyle(dim), lineLimit(1)]}>{p.line}</Text>
     </VStack>
   );
@@ -240,7 +243,7 @@ function DocketActivity(p: DocketActivityProps) {
       </VStack>
     ),
     expandedTrailing: <VStack alignment="trailing" modifiers={[padding({ trailing: 8, top: 4 })]}>{metaText}</VStack>,
-    expandedBottom: <VStack modifiers={[padding({ horizontal: 6, bottom: 4 })]}>{bottom}</VStack>,
+    expandedBottom: <VStack modifiers={[padding({ horizontal: 6, top: 6, bottom: 4 })]}>{main}</VStack>,
   };
 }
 

@@ -78,7 +78,7 @@ export function islandCopy(
   const steps: Step[] = [
     { label: 'Arrived', time: clock(arrive), state: 'done' },
     { label: 'Checked in', time: checked ? clock(stop.checkin!) : '', state: checked ? 'done' : paid ? 'skipped' : 'next' },
-    { label: 'Free time ends', time: clock(c.freeEnd), state: paid ? 'done' : 'next' },
+    { label: 'Pay starts', time: clock(c.freeEnd), state: paid ? 'done' : 'next' },
     { label: 'Detention', time: paid ? hm(c.paidMin) : '', state: stage >= 4 ? 'done' : paid ? 'now' : 'next' },
   ];
   const segs: Seg[] = [

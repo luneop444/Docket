@@ -379,8 +379,8 @@ const ISLAND = {
   idle: { w: 126, h: 37, r: 19 },
   live: { w: 250, h: 37, r: 19 },
   // Under iOS's 160pt cap for an expanded Live Activity, near enough.
-  expanded: { w: 369, h: 166, r: 44 },
-  expandedAction: { w: 369, h: 160, r: 44 },
+  expanded: { w: 369, h: 160, r: 44 },
+  expandedAction: { w: 369, h: 136, r: 44 },
 };
 
 /** Lime as a fill behind dark text: the same in both themes. */
@@ -431,7 +431,7 @@ function Timeline({ c, dark }: { c: IslandCopy; dark: boolean }) {
     const glyph = lime ? ON_LIME : state === 'done' ? (dark ? '#000000' : color.bg) : sub;
     return (
       <View style={[styles.tlDot, { backgroundColor: fill, borderColor: edge }]}>
-        <Icon c={glyph} size={11} />
+        <Icon c={glyph} size={13} />
       </View>
     );
   };
@@ -458,8 +458,8 @@ function Timeline({ c, dark }: { c: IslandCopy; dark: boolean }) {
 
 /**
  * The expanded island and the lock screen card share this shape: a small label over the big
- * number, one fact on the right, then the timeline (or, once you've left, the BOL button),
- * then where. `dark` is the island (always black); otherwise it takes the lock card's colors.
+ * number, one fact on the right, then the timeline (or, once you've left, the BOL button);
+ * the lock card adds where underneath. `dark` is the island (always black); otherwise it takes the lock card's colors.
  */
 function ActivityBody({ c, dark }: { c: IslandCopy; dark: boolean }) {
   const ink = dark ? colorDark.ink : color.ink;
@@ -483,7 +483,9 @@ function ActivityBody({ c, dark }: { c: IslandCopy; dark: boolean }) {
       ) : (
         <Timeline c={c} dark={dark} />
       )}
-      <Text numberOfLines={1} style={[styles.aLine, { color: sub }]}>{c.line}</Text>
+      {/* The island is glanced at in the cab: where you are goes, so the timeline can be read.
+          The lock screen card has the room and keeps it. */}
+      {dark ? null : <Text numberOfLines={1} style={[styles.aLine, { color: sub }]}>{c.line}</Text>}
     </View>
   );
 }
@@ -845,9 +847,9 @@ const styles = StyleSheet.create({
   tlCol: { flex: 1, alignItems: 'center', gap: 3 },
   tlRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' },
   tlHalf: { flex: 1, height: 3, overflow: 'hidden' },
-  tlDot: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  tlLabel: { fontFamily: fontFamily.medium, fontSize: 11, lineHeight: 13, marginTop: 2 },
-  tlTime: { fontFamily: fontFamily.regular, fontSize: 11, lineHeight: 13, fontVariant: ['tabular-nums'] },
+  tlDot: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  tlLabel: { fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 16, marginTop: 3 },
+  tlTime: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 16, fontVariant: ['tabular-nums'] },
   aAction: { height: 40, borderRadius: 20, borderCurve: 'continuous', backgroundColor: LIME, alignItems: 'center', justifyContent: 'center' },
   aActionText: { fontFamily: fontFamily.semibold, fontSize: 15, color: ON_LIME },
   aLine: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 16, marginTop: 'auto' },
