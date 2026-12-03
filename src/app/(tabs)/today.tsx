@@ -392,9 +392,11 @@ function Finished() {
         <>
           {/* Straight to the camera: this button is the ask, so the BOL page's own "Scan the
               BOL" was asking twice (Edward, 2 Dec). Its why and its skip come here instead. */}
+          {/* The why leads, then the three buttons as one group (Edward, 3 Dec): between the BOL
+              button and the pair it split them. */}
+          <T v="bodySmall">The BOL checks the facility’s times against yours.</T>
+          <Gap h={12} />
           <Button label="Snap your signed BOL" onPress={() => router.push('/bol?go=1')} />
-          <Gap h={8} />
-          <T v="bodyTiny">Checks the facility’s times against yours.</T>
         </>
       ) : claim?.stage === 'unsent' ? (
         <>
@@ -409,7 +411,7 @@ function Finished() {
         // The two other ways on, as a pair of pills under the ask (Edward, 3 Dec): as two grey links
         // stacked under the hint they read as three lines of fine print. Buttons are pills.
         <>
-          <Gap h={16} />
+          <Gap h={8} />
           <Row style={styles.pair}>
             <Button
               label="Use my times"
