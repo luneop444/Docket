@@ -37,7 +37,8 @@ export function SlabRow({
     <Tappable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} style={styles.slab}>
       <View style={styles.body}>{children}</View>
       {trailing}
-      <Go />
+      {/* A plain chevron, as on every other row and on Your company (Edward, 2 Dec: no circle). */}
+      <ChevronRight size={16} />
     </Tappable>
   );
 }
@@ -47,8 +48,12 @@ export function SlabRow({
  * needed). `split` and `dim` are kept so callers don't change; they no longer dim anything.
  */
 export function Figure({ text, style }: { text: string; split?: number; style: StyleProp<TextStyle>; dim?: string }) {
+  // A "$" carries side space of its own, about 0.085 of the size (4pt at 48), so a big figure
+  // sat in from the text above and below it. Pulled back to line up by eye (measured, 3 Dec).
+  const size = StyleSheet.flatten(style)?.fontSize ?? 0;
+  const pull = text.startsWith('$') ? -Math.round(size * 0.085) : 0;
   return (
-    <Text style={style} numberOfLines={1} adjustsFontSizeToFit accessibilityRole="text">
+    <Text style={[style, pull ? { marginLeft: pull } : null]} numberOfLines={1} adjustsFontSizeToFit accessibilityRole="text">
       {text}
     </Text>
   );
