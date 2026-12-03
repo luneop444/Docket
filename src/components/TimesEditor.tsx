@@ -238,6 +238,14 @@ export function TimesEditor({ from }: { from: Rect }) {
         opacity: glassIn.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
       }
     : null;
+  const glowBox = web && g
+    ? {
+        left: p.interpolate({ inputRange: [0, 1], outputRange: [R.x, 0] }),
+        top: p.interpolate({ inputRange: [0, 1], outputRange: [R.y, 0] }),
+        width: p.interpolate({ inputRange: [0, 1], outputRange: [R.w, W] }),
+        height: p.interpolate({ inputRange: [0, 1], outputRange: [R.h, H] }),
+      }
+    : null;
   const shapeRef = useRef<ViewInstance>(null);
   const frostRef = useRef<ViewInstance>(null);
   useLayoutEffect(() => {
@@ -297,11 +305,15 @@ export function TimesEditor({ from }: { from: Rect }) {
           <View ref={frostRef} pointerEvents="none" style={g ? styles.fullWin : styles.hidden}>
             <LiquidPane build={up} />
           </View>
-          <Animated.View pointerEvents="none" style={[g ? styles.fullWin : styles.hidden, { opacity: glassIn }]}>
-            <EdgeLight at={0.82} to={1} />
-          </Animated.View>
+
           {/* The card shape that grows: flat, as the card is, until the glass takes over. */}
           <Animated.View ref={shapeRef} pointerEvents="none" style={[g ? styles.shape : styles.hidden, { width: W, height: H }, shape]} />
+          {/* The lime light goes with the card the whole way, lit throughout (Edward, 3 Dec: it cut
+              out and back in when it only came with the glass). Its own box follows the card's
+              edges, so its glow isn't stretched the way a scaled one would be. */}
+          <Animated.View pointerEvents="none" style={[g ? styles.glowBox : styles.hidden, glowBox]}>
+            <EdgeLight at={0.62} to={1} />
+          </Animated.View>
         </>
       ) : null}
       <Animated.View style={[g ? (web ? styles.fullWin : [styles.win, nativeWin]) : styles.hidden]} pointerEvents="box-none">
@@ -500,6 +512,7 @@ const styles = StyleSheet.create({
   inner: { position: 'absolute', left: 0, top: 0 },
   shape: { position: 'absolute', left: 0, top: 0, backgroundColor: color.slab, transformOrigin: 'top left', willChange: 'transform' } as object,
   slab: { backgroundColor: color.slab },
+  glowBox: { position: 'absolute', zIndex: 48, overflow: 'hidden', borderRadius: CARD_RADIUS },
   restHead: { position: 'absolute', height: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   editPill: { height: 32, paddingHorizontal: 14, borderRadius: 16, backgroundColor: color.slab2, justifyContent: 'center' },
   fullHead: { position: 'absolute', left: 20, right: 20 },
