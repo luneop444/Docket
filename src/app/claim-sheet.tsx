@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   // The sheet is the document dispatch sees: graphite paper, the v8 corner.
   sheet: { backgroundColor: color.slab, borderRadius: 28, gap: 10, boxShadow: 'none' },
-  rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.line },
+  rule: { height: 1, backgroundColor: color.line },
   line: { flexDirection: 'row', gap: 12 },
   key: { width: 76 },
   photo: { height: 160, borderRadius: 18, backgroundColor: color.slab2 },

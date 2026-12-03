@@ -538,7 +538,9 @@ const styles = StyleSheet.create({
   // Secondary actions: quieter than the figure and the section title, underlined so they read as tappable.
   link: { textDecorationLine: 'underline' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16 },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: color.raise2 },
+  // Every divider in the app: 1pt in the line colour (a hairline is ⅓pt on an iPhone, so the
+  // two widths looked different on the phone; Edward, 3 Dec).
+  divider: { height: 1, backgroundColor: color.line },
   line: { flexDirection: 'row', alignItems: 'baseline', gap: 12, paddingVertical: 14 },
   // Number/M: the h and m after the digits.
   unit: { ...type.numberM, color: color.ink },
