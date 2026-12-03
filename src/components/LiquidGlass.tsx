@@ -12,14 +12,14 @@ export function LiquidGroup({ children }: { children: ReactNode }) {
   return <View style={{ flexDirection: 'row', alignItems: 'center' }} pointerEvents="box-none">{children}</View>;
 }
 
-export function LiquidPill({ w, h, on = true, children }: { w: number; h: number; on?: boolean; children: ReactNode }) {
+export function LiquidPill({ w, h, on = true, pass = false, children }: { w: number; h: number; on?: boolean; /** Taps go through it (a toast). */ pass?: boolean; children?: ReactNode }) {
   const shape = { width: w, height: h, borderRadius: h / 2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' } as const;
   if (on && Platform.OS === 'ios' && isLiquidGlassAvailable()) {
     return (
-      <GlassView glassEffectStyle="regular" isInteractive style={shape}>
+      <GlassView glassEffectStyle="regular" isInteractive={!pass} style={shape} pointerEvents={pass ? 'none' : 'auto'}>
         {children}
       </GlassView>
     );
   }
-  return <View style={[on ? glass : null, shape]}>{children}</View>;
+  return <View style={[on ? glass : null, shape]} pointerEvents={pass ? 'none' : 'auto'}>{children}</View>;
 }

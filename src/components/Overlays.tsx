@@ -19,6 +19,8 @@ import {
   Text,
   TextInput,
   View,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { clock, clockBare, dur, durShort, rateShort } from '../logic/format';
@@ -28,7 +30,7 @@ import { placeOf } from '../logic/state';
 import { islandCopy, type IslandCopy, type Seg, type StepState } from '../logic/island';
 import { apptOf, stopCalc, type FixDraft, type FixKey } from '../logic/stop';
 import { useStore, type MessageStep } from '../state/AppStore';
-import { color, colorDark, fontFamily, flat, glassEdge, protoColor, radius, type } from '../theme/tokens';
+import { color, colorDark, fontFamily, flat, protoColor, radius, type } from '../theme/tokens';
 import Svg, { Circle } from 'react-native-svg';
 import { RollText } from './RollText';
 import { Tappable } from './Tappable';
@@ -36,6 +38,7 @@ import { BandScrollView } from './BandScrollView';
 import { useFramed, useInsets, useIslandStage } from './Chrome';
 import { CheckIcon, DollarIcon, HourglassIcon, MinusIcon, PinIcon, PlusIcon } from './Icons';
 import { AppIcon, LogoMark } from './Logo';
+import { LiquidGroup, LiquidPill } from './LiquidGlass';
 import { useReduceMotion } from './stepMotion';
 import { useRepeat } from './useRepeat';
 import { Button, Gap, press, Row, T } from './ui';
@@ -297,14 +300,45 @@ function useAnnounce(text: string) {
   }, [text]);
 }
 
+/**
+ * The toasts' surface: the tab bar's liquid glass, as a capsule the size of the toast (Edward,
+ * 3 Dec: every notification floats, so every one is glass). The row sets the size; the glass is
+ * drawn behind it once it's measured, and taps pass through it to the page except on actions.
+ */
+function GlassToast({ style, pass, children }: { style: Animated.WithAnimatedValue<StyleProp<ViewStyle>>; pass?: boolean; children: ReactNode }) {
+  const [box, setBox] = useState<{ w: number; h: number } | null>(null);
+  return (
+    <Animated.View
+      accessibilityLiveRegion="polite"
+      pointerEvents="box-none"
+      style={style}
+      onLayout={(e) => {
+        const { width, height } = e.nativeEvent.layout;
+        const w = Math.round(width), h = Math.round(height);
+        if (!box || box.w !== w || box.h !== h) setBox({ w, h });
+      }}
+    >
+      {box ? (
+        <View style={styles.toastGlass} pointerEvents="none">
+          <LiquidGroup>
+            <LiquidPill w={box.w} h={box.h} pass />
+          </LiquidGroup>
+        </View>
+      ) : null}
+      <View style={styles.toastRow} pointerEvents={pass ? 'box-none' : 'auto'}>
+        {children}
+      </View>
+    </Animated.View>
+  );
+}
+
 /** Figma E1 Undo toast: after an automatic start at a known place. */
 function UndoToast({ text }: { text: string }) {
   const { a } = useStore();
   const up = useEnter(200);
   useAnnounce(`${text}. Fix or Undo available.`);
   return (
-    <Animated.View
-      accessibilityLiveRegion="polite"
+    <GlassToast
       style={[
         styles.undo,
         {
@@ -314,14 +348,13 @@ function UndoToast({ text }: { text: string }) {
       ]}
     >
       <Text style={[type.bodyStrong, styles.undoText]}>{text}</Text>
-      {/* On the dark toast the action's own chip turns lime and its word ink while lit. */}
       <Tappable highlight="fade" accessibilityRole="button" accessibilityLabel="Fix the arrival time" onPress={a.openFix} hitSlop={10} give={1} style={press.hit}>
-        {({ lit }) => <Text style={[type.labelSmall, { color: lit ? color.onSignal : protoColor.toastAction }]}>Fix</Text>}
+        {({ lit }) => <Text style={[type.labelSmall, { color: lit ? color.onSignal : color.ink }]}>Fix</Text>}
       </Tappable>
       <Tappable highlight="fade" accessibilityRole="button" accessibilityLabel="Undo, this isn't a stop" onPress={a.cancelArrival} hitSlop={10} give={1} style={press.hit}>
         {({ lit }) => <Text style={[type.labelSmall, { color: lit ? color.onSignal : color.signal }]}>Undo</Text>}
       </Tappable>
-    </Animated.View>
+    </GlassToast>
   );
 }
 
@@ -334,9 +367,8 @@ function Toast({ text, atTop, undo }: { text: string; atTop?: boolean; undo?: ()
   const up = useEnter(200);
   useAnnounce(undo ? `${text} Undo available.` : text);
   return (
-    <Animated.View
-      accessibilityLiveRegion="polite"
-      pointerEvents={undo ? 'box-none' : 'none'}
+    <GlassToast
+      pass={!undo}
       style={[
         styles.toast,
         atTop && styles.toastTop,
@@ -350,10 +382,10 @@ function Toast({ text, atTop, undo }: { text: string; atTop?: boolean; undo?: ()
       <Text style={[type.bodySmall, styles.toastText]}>{text}</Text>
       {undo ? (
         <Tappable highlight="fade" accessibilityRole="button" accessibilityLabel="Undo" onPress={undo} hitSlop={10} give={1} style={press.hit}>
-          {({ lit }) => <Text style={[type.labelSmall, { color: lit ? color.onSignal : color.ink }]}>Undo</Text>}
+          {({ lit }) => <Text style={[type.labelSmall, { color: lit ? color.onSignal : color.signal }]}>Undo</Text>}
         </Tappable>
       ) : null}
-    </Animated.View>
+    </GlassToast>
   );
 }
 
@@ -767,22 +799,8 @@ const styles = StyleSheet.create({
   stepValue: { minWidth: 80, alignItems: 'center' },
   tabular: { fontVariant: ['tabular-nums'] },
   details: { ...flat, borderRadius: 14, borderCurve: 'continuous', padding: 14 },
-  undo: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    bottom: 96,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: protoColor.island,
-    borderRadius: 18,
-    borderCurve: 'continuous',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    zIndex: 60,
-  },
-  undoText: { flex: 1, minWidth: 0, color: color.bg },
+  undo: { position: 'absolute', left: 16, right: 16, bottom: 96, zIndex: 60 },
+  undoText: { flex: 1, minWidth: 0, color: color.ink },
   lockRoot: { zIndex: 55 },
   lockActivity: { gap: 12 },
   lockActivityTop: { position: 'absolute', top: 60, left: 16, right: 16, width: 'auto', marginTop: 0, marginBottom: 0 },
@@ -791,23 +809,10 @@ const styles = StyleSheet.create({
   lockButtons: { flexDirection: 'row', gap: 8 },
   lockButton: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 12, borderRadius: 999 },
   toastTop: { bottom: 'auto', top: 60 },
-  toast: {
-    position: 'absolute',
-    left: 20,
-    right: 20,
-    bottom: 96,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: color.bg,
-    // The glass card's hairline edge plus a deeper lift, so it floats clear of whatever is under it.
-    boxShadow: `${glassEdge}, 0 12px 32px rgba(0,0,0,0.18)`,
-    borderRadius: 16, borderCurve: 'continuous',
-    paddingVertical: 14,
-    paddingLeft: 14,
-    paddingRight: 16,
-    zIndex: 60,
-  },
+  toast: { position: 'absolute', left: 20, right: 20, bottom: 96, zIndex: 60 },
+  toastGlass: { position: 'absolute', top: 0, left: 0 },
+  // A capsule: 52 tall with one line, so 20 at the ends clears the curve.
+  toastRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 14, paddingHorizontal: 20 },
   toastText: { flex: 1, minWidth: 0, fontSize: 15, color: color.ink },
   island: {
     position: 'absolute',
