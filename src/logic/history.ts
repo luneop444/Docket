@@ -150,3 +150,13 @@ export function payWeeks(history: LoggedStop[]): PayWeek[] {
       loads: [...hs].reverse().map(toWeekLoad),
     }));
 }
+
+/**
+ * Your usual wait: the middle of your logged stops' waits, minutes. Null with no stops logged.
+ * Stops waiting on a fix don't count (their wait is a missed "I left", not a wait).
+ */
+export function usualWait(history: LoggedStop[]): number | null {
+  const w = history.filter((h) => !tooLong(h)).map((h) => h.leave - h.arrive).sort((a, b) => a - b);
+  if (!w.length) return null;
+  return (w[Math.floor((w.length - 1) / 2)] + w[Math.floor(w.length / 2)]) / 2;
+}

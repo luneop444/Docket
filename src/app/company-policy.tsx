@@ -1,11 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import { BackBar, Screen } from '../components/Chrome';
 import { CompanyMark } from '../components/CompanyMark';
 import { Tappable } from '../components/Tappable';
 import { Card, Gap, T } from '../components/ui';
 import { POLICIES, staleYear, type Policy } from '../logic/policies';
 import type { Rules } from '../logic/detention';
+import { durShort } from '../logic/format';
+import { usualWait } from '../logic/history';
 import { useStore } from '../state/AppStore';
 import { color, type } from '../theme/tokens';
 
@@ -32,7 +36,11 @@ export default function CompanyPolicy() {
   const pay = waitPay(p);
   // Only when there's something to compare: "Not published" against your rate says nothing.
   const yours = s.company && s.company !== p.company && p.rate != null && pay.when ? s.company : null;
+  // The wait the comparison is for: your usual one, or an example when you've logged none.
+  const usual = usualWait(s.history);
+  const wait = usual ?? EXAMPLE_WAIT;
   const answer = yours ? compare(p, s.rules, yours) : null;
+  const theirFree = p.kind === 'hourly' ? 0 : p.freeMin ?? null;
   // No figure to lead with (nothing published, a listing with no rate, pay that names no wait):
   // the headline leads and their own words go under it, so the details don't repeat them.
   const wordsLead = !answer && (p.rate == null || !pay.when);
@@ -45,7 +53,7 @@ export default function CompanyPolicy() {
   const lineAdds = !p.line.toLowerCase().includes((pay.when ?? '').toLowerCase()) || !pay.when;
   const details: [string, string][] = wordsLead ? [] : [
     ...(lineAdds ? ([['How it’s paid', p.line]] as [string, string][]) : []),
-    ...((yours || p.kind === 'none'
+    ...((answer || p.kind === 'none'
       ? []
       : [
           ...(p.kind === 'hourly' ? [] : ([['Free time', p.freeMin != null ? hours(p.freeMin) : 'Not published']] as [string, string][])),
@@ -70,8 +78,8 @@ export default function CompanyPolicy() {
       {/* The answer, in one figure and one line: against yours when both rates are published,
           otherwise their own rate, otherwise what isn't published. */}
       {answer ? (
-        <View accessible accessibilityLabel={`${answer.figure}${answer.unit}. ${answer.line}`}>
-          {answer.unit ? <Big text={answer.figure} unit={answer.unit} /> : <T v="h2">{answer.figure}</T>}
+        <View accessible accessibilityLabel={`${answer.figure}${answer.unit ?? ''}. ${answer.line}`}>
+          {answer.tone ? <Big text={answer.figure} unit={answer.unit} tone={answer.tone} /> : <T v="h2">{answer.figure}</T>}
           <Gap h={8} />
           <T v="body" c={color.sub}>{answer.line}</T>
         </View>
@@ -104,13 +112,24 @@ export default function CompanyPolicy() {
       {/* The evidence: the two side by side, so you compare across, not down a list. While you
           wait you're paid only for the wait, at your company's detention rate or here at the hourly
           rate, so the two are the same kind of pay (Edward, 1 Dec). */}
-      {yours ? (
+      {/* What the rates come to: what each pays as the wait goes on, so free time counts too. A
+          lower rate with no free time can still pay you more for a short wait (Giant Eagle). */}
+      {answer && theirFree != null ? (
         <>
           <Gap h={24} />
-          <Card style={styles.pair}>
-            <Side name={p.company} pay={pay} />
-            <View style={styles.split} />
-            <Side name={yours} yours pay={{ rate: `${price(s.rules.rate)}/hr`, when: `after ${hours(s.rules.free)} free` }} />
+          <Card>
+            <Over
+              name={p.company}
+              rate={p.rate!}
+              rateText={pay.rate}
+              when={pay.when ?? ''}
+              free={theirFree}
+              yours={yours!}
+              myRate={s.rules.rate}
+              myFree={s.rules.free}
+              wait={wait}
+              example={usual == null}
+            />
           </Card>
         </>
       ) : null}
@@ -171,26 +190,139 @@ export default function CompanyPolicy() {
   );
 }
 
-/** A big figure with a small unit on the same baseline, like Today's timer: "$33.79" then "/hr". */
-function Big({ text, unit }: { text: string; unit: string }) {
+/**
+ * The big figure: lime when they'd pay you more, red when less (Edward, 3 Dec). The sign and the
+ * line under it say it too, so the colour is never the only cue.
+ */
+function Big({ text, unit, tone }: { text: string; unit?: string; tone?: 'up' | 'down' }) {
   return (
-    <Text style={[type.numberL, styles.figure]} numberOfLines={1} adjustsFontSizeToFit>
+    <Text style={[type.numberL, styles.figure, tone && { color: tone === 'up' ? color.signal : color.flag }]} numberOfLines={1} adjustsFontSizeToFit>
       {text}
-      <Text style={[type.numberS, styles.unit]}>{unit}</Text>
+      {unit ? <Text style={[type.numberS, styles.unit]}>{unit}</Text> : null}
     </Text>
   );
 }
 
-/** One side of the comparison: whose, the rate, and when it starts. */
-function Side({ name, pay, yours }: { name: string; pay: { rate: string; when?: string }; yours?: boolean }) {
+/** Pay for a wait of `m` minutes at `rate`/hr after `free` minutes. */
+const payFor = (rate: number, free: number, m: number) => (rate * Math.max(0, m - free)) / 60;
+/** With no stops logged, the comparison is for an example wait, and says so. */
+const EXAMPLE_WAIT = 180;
+/**
+ * The chart's hours in the app's own style: SVG text doesn't take the app font, so unset it fell
+ * back to a serif (Edward, 3 Dec).
+ */
+const AXIS = type.bodyTiny;
+/** Your line: the dim unit grey, 3.1:1 on the card (lines need 3:1), well apart from their white. */
+const MINE = color.unit;
+/** "$90" */
+const money0 = (v: number) => `$${Math.round(v).toLocaleString('en-US')}`;
+
+/** The minute the two lines cross after both start paying: one pays more before it, the other after. */
+function crossing(r1: number, f1: number, r2: number, f2: number): number | null {
+  if (r1 === r2) return null;
+  const t = (r1 * f1 - r2 * f2) / (r1 - r2);
+  return t > Math.max(f1, f2) ? t : null;
+}
+
+/**
+ * Pay over a wait (Edward, 3 Dec, option B): what each pays as the hours go by, theirs white and
+ * yours grey, your usual wait marked and both amounts at it. Where the lines cross, the line under
+ * the chart says which pays more past that point, since a rate alone can't.
+ */
+function Over({
+  name,
+  rate,
+  rateText,
+  when,
+  free,
+  yours,
+  myRate,
+  myFree,
+  wait,
+  example,
+}: {
+  name: string;
+  rate: number;
+  rateText: string;
+  when: string;
+  free: number;
+  yours: string;
+  myRate: number;
+  myFree: number;
+  wait: number;
+  example: boolean;
+}) {
+  // The card's own inner width, measured: a guess from the screen ran the lines into its edge.
+  const [W, setW] = useState(0);
+  const H = 168;
+  const cross = crossing(rate, free, myRate, myFree);
+  // Long enough for the marked wait, both free times running out, and a crossing nearby.
+  const hrs = Math.max(4, Math.ceil(Math.max(wait * 1.5, Math.max(free, myFree) + 120, cross != null && cross < 600 ? cross + 60 : 0) / 60));
+  const span = hrs * 60;
+  const top = Math.max(payFor(rate, free, span), payFor(myRate, myFree, span));
+  const x = (m: number) => (m / span) * W;
+  const y = (v: number) => H - 28 - (v / top) * (H - 40);
+  const line = (r: number, f: number) => `M0 ${y(0)} L${x(f)} ${y(0)} L${x(span)} ${y(payFor(r, f, span))}`;
+  const theirs = payFor(rate, free, wait);
+  const mine = payFor(myRate, myFree, wait);
+  // Their line carries the verdict for your usual wait, like the big number: lime when they'd pay
+  // you more, red when less (Edward, 3 Dec). Yours stays the dashed grey baseline, so solid
+  // against dashed still tells them apart for colour-blind eyes.
+  const best = Math.round(theirs) > Math.round(mine) ? 'theirs' : Math.round(mine) > Math.round(theirs) ? 'mine' : null;
+  const theirC = best === 'theirs' ? color.signal : best === 'mine' ? color.flag : color.ink;
+  const mineC = MINE;
+  const waitWords = `${example ? 'an example' : 'your usual'} ${durShort(Math.round(wait))} wait`;
+  const later = cross != null ? (rate > myRate ? name : 'yours') : null;
   return (
-    <View style={styles.side} accessible accessibilityLabel={`${yours ? `Yours, ${name}` : name}: ${pay.rate}, ${pay.when ?? ''}`}>
-      <T v="bodyTiny" numberOfLines={2}>{yours ? `Yours · ${name}` : name}</T>
-      <T v="numberS" c={color.ink}>{pay.rate}</T>
-      {pay.when ? <T v="bodyTiny">{pay.when}</T> : null}
+    <View accessible accessibilityLabel={`For ${waitWords}: ${name} pays ${money0(theirs)}, ${yours} pays you ${money0(mine)}.`}>
+      <T v="bodyTiny">{example ? `Pay for an example ${durShort(Math.round(wait))} wait` : `Pay for your usual wait, ${durShort(Math.round(wait))}`}</T>
+      <Gap h={10} />
+      <View onLayout={(e) => setW(Math.floor(e.nativeEvent.layout.width))} style={{ height: H }}>
+        {W ? (
+          <Svg width={W} height={H}>
+            <Line x1={0} y1={y(0)} x2={W} y2={y(0)} stroke={color.line} strokeWidth={1} />
+            <Line x1={x(wait)} y1={8} x2={x(wait)} y2={y(0)} stroke={color.line} strokeWidth={1} strokeDasharray="3 3" />
+            {Array.from({ length: hrs + 1 }, (_, h) => (
+              <SvgText key={h} x={x(h * 60)} y={H - 6} fill={color.sub} fontFamily={AXIS.fontFamily} fontSize={AXIS.fontSize} textAnchor={h === 0 ? 'start' : h === hrs ? 'end' : 'middle'}>
+                {`${h}h`}
+              </SvgText>
+            ))}
+            {/* Yours dashed and darker, theirs solid white: told apart by pattern, not only by shade
+                (Edward, 3 Dec: the two greys were too close). */}
+            <Path d={line(myRate, myFree)} stroke={mineC} strokeWidth={3} strokeDasharray="6 5" fill="none" strokeLinejoin="round" strokeLinecap="round" />
+            <Path d={line(rate, free)} stroke={theirC} strokeWidth={3} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+            <Circle cx={x(wait)} cy={y(mine)} r={4.5} fill={mineC} />
+            <Circle cx={x(wait)} cy={y(theirs)} r={4.5} fill={theirC} />
+          </Svg>
+        ) : null}
+      </View>
+      <Gap h={14} />
+      {/* The amounts at your usual wait sit here, as a table, not on the chart: on it they sat on
+          the lines and needed an outline (Edward, 3 Dec). */}
+      <View style={styles.legend}>
+        <View style={[styles.key, { backgroundColor: theirC }]} />
+        <T v="bodyTiny" c={color.ink} style={styles.flex}>{`${name} · ${rateText}, ${when}`}</T>
+        <T v="labelSmall" c={theirC}>{money0(theirs)}</T>
+      </View>
+      <Gap h={8} />
+      <View style={styles.legend}>
+        <View style={styles.keyDash}>
+          <View style={[styles.dash, { backgroundColor: mineC }]} />
+          <View style={[styles.dash, { backgroundColor: mineC }]} />
+        </View>
+        <T v="bodyTiny" style={styles.flex}>{`Yours · ${price(myRate)}/hr, after ${hours(myFree)} free`}</T>
+        <T v="labelSmall" c={color.sub}>{money0(mine)}</T>
+      </View>
+      {cross != null ? (
+        <>
+          <Gap h={12} />
+          <T v="bodySmall">{`For waits over ${durShort(Math.round(cross))}, ${later} pays more.`}</T>
+        </>
+      ) : null}
     </View>
   );
 }
+
 
 /** "$30" or "$33.79". */
 const price = (n: number) => (Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`);
@@ -211,35 +343,34 @@ function waitPay(p: Policy): { rate: string; when?: string } {
 }
 
 /**
- * The answer against yours, when both rates are published: the hourly difference as the figure,
- * and the free time in the line under it. Same rate: the words are the figure.
+ * The answer against yours: the hourly difference (Edward, 3 Dec: per hour, not a total for a
+ * wait), lime when their rate is higher and red when lower, and the free time in the line under
+ * it. The chart below shows what that comes to for your usual wait. A published range compares at
+ * its top, and says so.
  */
-function compare(p: Policy, r: Rules, yours: string): { figure: string; unit?: string; line: string } | null {
+function compare(p: Policy, r: Rules, yours: string): { figure: string; unit?: string; tone?: 'up' | 'down'; line: string } | null {
   if (p.rate == null || (p.kind !== 'hourly' && p.kind !== 'detention')) return null;
   const diff = Math.round((p.rate - r.rate) * 100) / 100;
   const free = p.kind === 'hourly' ? 0 : p.freeMin;
-  // A published range ("$7.25–$30/hr, by customer") compares at its top: say so. Short, so the
-  // sentence fits one line (Edward's rule, 3 Dec: a sentence never ends on a new line).
-  const more = diff > 0 ? 'more' : 'less';
-  const vs = p.headline.includes('–') ? `At its top rate, ${more} than ${yours}` : `${diff > 0 ? 'More' : 'Less'} than ${yours} pays you`;
-  let wait = 'Free time not published.';
-  if (free != null) {
-    const d = free - r.free;
-    wait = d < 0 ? (free === 0 ? 'No free time to wait out.' : `${hours(-d)} less free time to wait out.`) : d > 0 ? `But ${hours(d)} more free time to wait out.` : 'The same free time.';
-  }
-  if (diff === 0) return { figure: 'Same rate as yours', line: wait };
-  return { figure: `${diff > 0 ? '+' : '−'}${price(Math.abs(diff))}`, unit: '/hr', line: `${vs}. ${wait}` };
+  // One line: what the figure is against, with your rate so the sum checks at a glance. "More"
+  // and the free time went (Edward, 3 Dec): the sign and colour say more, the chart shows the
+  // free time. Only with no chart (their free time unpublished) does the free time stay here.
+  const top = p.headline.includes('–') ? ', at its top rate' : '';
+  const base = `vs. your ${price(r.rate)}/hr at ${yours}${top}`;
+  const unknown = free == null ? '. Free time not published.' : '';
+  if (diff === 0) return { figure: 'Same rate as yours', line: `${price(r.rate)}/hr at ${yours}${top}${unknown}` };
+  return { figure: `${diff > 0 ? '+' : '−'}${price(Math.abs(diff))}`, unit: '/hr', tone: diff > 0 ? 'up' : 'down', line: `${base}${unknown}` };
 }
 
 const styles = StyleSheet.create({
   who: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   flex: { flex: 1, minWidth: 0 },
+  legend: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  key: { width: 16, height: 3, borderRadius: 2 },
+  keyDash: { width: 16, flexDirection: 'row', justifyContent: 'space-between' },
+  dash: { width: 7, height: 3, borderRadius: 2 },
   figure: { color: color.ink, fontVariant: ['tabular-nums'] },
   unit: { color: color.unit },
-  pair: { flexDirection: 'row', padding: 0 },
-  // Bottom-aligned, so the rates line up across even when one name takes two lines.
-  side: { flex: 1, justifyContent: 'flex-end', paddingVertical: 16, paddingHorizontal: 18, gap: 4 },
-  split: { width: 1, backgroundColor: color.line, marginVertical: 16 },
   details: { paddingVertical: 4 },
   detail: { paddingVertical: 12, gap: 2 },
   rule: { height: 1, backgroundColor: color.line },
