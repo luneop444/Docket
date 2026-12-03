@@ -121,7 +121,9 @@ function CodeBox({ digit, on, ok, index, reduce }: { digit: string; on: boolean;
   useEffect(() => {
     if (!digit || reduce) return;
     pop.setValue(0.85);
-    Animated.timing(pop, { toValue: 1, duration: 120, easing: Easing.out(Easing.back(2)), useNativeDriver: true }).start();
+    // JS-driven like the lime fade below: both animate the same digit, and iOS throws (a crash
+    // in a release build) when one element mixes native- and JS-driven animations (build 8).
+    Animated.timing(pop, { toValue: 1, duration: 120, easing: Easing.out(Easing.back(2)), useNativeDriver: false }).start();
   }, [digit, reduce, pop]);
   useEffect(() => {
     if (!ok) return;
