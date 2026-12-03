@@ -55,7 +55,7 @@ export default function CompanyPolicy() {
       {logo ? (
         <>
           {/* White behind the logo in dark mode only: most logos vanish on black. */}
-          <View style={styles.plate}>
+          <View style={[styles.plate, logo.plate === 'dark' && { backgroundColor: color.logoPlateDark }]}>
             <Image source={logo.src} style={{ width: logo.w, height: logo.h, transform: [{ translateX: logo.nudge ?? 0 }] }} resizeMode="contain" accessibilityIgnoresInvertColors />
           </View>
           <Gap h={8} />

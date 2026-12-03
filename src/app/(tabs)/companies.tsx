@@ -6,7 +6,6 @@ import { PageHead, Screen } from '../../components/Chrome';
 import { EdgeLight } from '../../components/EdgeLight';
 import { ChevronRight, SearchIcon } from '../../components/Icons';
 import { Figure, RailList, RailRow } from '../../components/Slab';
-import { dialOf, PayDial } from '../../components/Thumbs';
 import { Tappable } from '../../components/Tappable';
 import { Gap, noFocusRing, T } from '../../components/ui';
 import { rulesShort } from '../../logic/detention';
@@ -43,12 +42,44 @@ function splitHeadline(h: string): { rate?: string; rest: string } {
   return { rate: m[1].replace('–$', '–'), rest: rest ? rest[0].toUpperCase() + rest.slice(1) : '' };
 }
 
+/** Plate for a row's logo, and the box the logo fits in, in points. */
+// 8pt of plate on every side at the most: wide wordmarks had 5 at the sides and 8 or more above.
+const MARK_W = 68;
+const MARK_H = 44;
+const INK_W = MARK_W - 16;
+const INK_H = MARK_H - 16;
+/** Every logo gets about this much area, so a wide thin wordmark and a squarish badge weigh the same. */
+const INK_AREA = 820;
+
+/**
+ * The company's logo on its plate (Edward, 2 Dec): drivers know carriers by the branding on the
+ * trailers around them, so the logo finds a row faster than its name. It replaced a pay dial that
+ * repeated the line next to it in a code nobody was taught.
+ */
+function CompanyMark({ name }: { name: string }) {
+  const l = LOGOS[name];
+  if (!l) return null;
+  const s = Math.min(INK_W / l.w, INK_H / l.h, Math.sqrt(INK_AREA / (l.w * l.h)));
+  const w = l.w * s;
+  return (
+    <View style={[styles.mark, l.plate === 'dark' && styles.markDark]}>
+      <Image
+        source={l.src}
+        style={{ width: w, height: l.h * s, transform: [{ translateX: (l.nudge ?? 0) * (w / l.w) }] }}
+        resizeMode="contain"
+        accessibilityIgnoresInvertColors
+      />
+    </View>
+  );
+}
+
 function PolicyRow({ p }: { p: Policy }) {
   const none = p.kind === 'none';
   const { rate, rest } = splitHeadline(p.headline);
   return (
     <RailRow
-      art={<PayDial kind={dialOf(p)} guaranteed={p.guaranteed} />}
+      art={<CompanyMark name={p.company} />}
+      plate
       title={p.company}
       figure={rate}
       line={rest || p.segment}
@@ -79,8 +110,12 @@ function Group({ title, list }: { title?: string; list: Policy[] }) {
   );
 }
 
-/** Width of the logo slot on your company's card, in points. */
-const LOGO_SLOT = 84;
+/**
+ * Your company's logo at its balanced size (carrierLogos: the same area for every logo), a little
+ * larger on this card. A fixed 84 width made a square logo (Old Dominion) 84 tall. FedEx stays the
+ * 84 by 36 it was.
+ */
+const LOGO_SCALE = 84 / 74;
 
 const SORTS: { key: CompanySort; label: string }[] = [
   { key: 'rate', label: 'Top rate' },
@@ -167,10 +202,10 @@ export default function Companies() {
         <EdgeLight at={0.55} to={1} small />
         <View style={styles.tileTop}>
           {logo ? (
-            <View style={styles.plate}>
+            <View style={[styles.plate, logo.plate === 'dark' && styles.markDark]}>
               <Image
                 source={logo.src}
-                style={{ width: LOGO_SLOT, height: LOGO_SLOT * (logo.h / logo.w), transform: [{ translateX: ((logo.nudge ?? 0) * LOGO_SLOT) / logo.w }] }}
+                style={{ width: logo.w * LOGO_SCALE, height: logo.h * LOGO_SCALE, transform: [{ translateX: (logo.nudge ?? 0) * LOGO_SCALE }] }}
                 resizeMode="contain"
                 accessibilityIgnoresInvertColors
               />
@@ -260,5 +295,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.slab,
   },
   chipOn: { backgroundColor: color.ink },
+  mark: { width: MARK_W, height: MARK_H, borderRadius: 12, borderCurve: 'continuous', backgroundColor: color.logoPlate, alignItems: 'center', justifyContent: 'center' },
+  markDark: { backgroundColor: color.logoPlateDark },
   link: { color: color.sub, textDecorationLine: 'underline' },
 });

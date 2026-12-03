@@ -10,11 +10,9 @@
  */
 import type { ReactNode } from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
 import type { Stage } from '../logic/claims';
-import type { Policy } from '../logic/policies';
 import { art, color } from '../theme/tokens';
-import { CheckIcon, DocIcon, EyeSlashIcon, HandTapIcon, HourglassIcon, KeyboardIcon, LocationIcon, MailIcon, MinusIcon, PersonIcon, ShareIcon, ShieldIcon } from './Icons';
+import { CheckIcon, DocIcon, EyeSlashIcon, HandTapIcon, HourglassIcon, KeyboardIcon, LocationIcon, MailIcon, MinusIcon, PersonIcon, ShareIcon } from './Icons';
 
 const HIDDEN =
   Platform.OS === 'web'
@@ -104,40 +102,6 @@ function Tile({ size, icon, children }: { size: number; icon: (c: string, z: num
         {icon(color.ink, Math.round(size * 0.46))}
       </View>
       {children}
-    </View>
-  );
-}
-
-export type DialKind = 'every' | 'after' | 'unknown';
-
-export function dialOf(p: Pick<Policy, 'kind' | 'freeMin'>): DialKind {
-  if (p.kind === 'none' || p.kind === 'listed') return 'unknown';
-  if (p.kind === 'hourly' || p.freeMin === 0) return 'every';
-  return 'after';
-}
-
-/** A point on the dial, clockwise from 12. */
-const at = (f: number, r: number) => {
-  const a = f * 2 * Math.PI - Math.PI / 2;
-  return `${(28 + r * Math.cos(a)).toFixed(2)} ${(27 + r * Math.sin(a)).toFixed(2)}`;
-};
-
-export function PayDial({ kind, guaranteed, size = 56, ring = color.slab }: ArtProps & { kind: DialKind; guaranteed?: boolean }) {
-  const R = 17;
-  return (
-    <View {...HIDDEN} style={{ width: size, height: size }}>
-      <Svg width={size} height={size} viewBox="0 0 56 56">
-        <Circle cx={28} cy={27} r={R} stroke={art.dialOff} strokeWidth={5} fill="none" strokeDasharray={kind === 'unknown' ? '2.5 4' : undefined} />
-        {kind === 'every' ? <Circle cx={28} cy={27} r={R} stroke={color.signal} strokeWidth={5} fill="none" /> : null}
-        {kind === 'after' ? (
-          <Path d={`M${at(0.5, R)} A${R} ${R} 0 0 1 ${at(0.999, R)}`} stroke={color.signal} strokeWidth={5} strokeLinecap="round" fill="none" />
-        ) : null}
-        <Path d="M28 27V17.5M28 27H35" stroke={kind === 'unknown' ? art.wait : art.bodyHi} strokeWidth={2.4} strokeLinecap="round" />
-        <Circle cx={28} cy={27} r={2.2} fill={kind === 'unknown' ? art.wait : art.bodyHi} />
-      </Svg>
-      {guaranteed ? (
-        <Cue tone="lime" ring={ring} at={styles.cueBottom}>{(c) => <ShieldIcon c={c} size={12} />}</Cue>
-      ) : null}
     </View>
   );
 }
