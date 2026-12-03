@@ -88,8 +88,8 @@ export default function CompanyPolicy() {
       {yours ? (
         <>
           <Gap h={24} />
-          <T v="bodyStrong">Waiting, compared with yours</T>
-          <Gap h={10} />
+          <T v="labelSmall">Waiting, compared with yours</T>
+          <Gap h={8} />
           <Card>
             <Compare name={p.company} pay={waitPay(p)} />
             <View style={styles.rule} />
