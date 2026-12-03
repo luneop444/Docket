@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, BackHandler, Easing, Platform, ScrollView, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 import { done as doneTap, tick } from '../logic/haptics';
-import { dur, money, rateShort } from '../logic/format';
+import { clock, dur, money, rateShort } from '../logic/format';
 import { applyFix, dockTimeline, orderDraft, stopCalc, stopTime, weekdayOf, type FixDraft, type Stop } from '../logic/stop';
 import { useStore } from '../state/AppStore';
 import { color, type } from '../theme/tokens';
@@ -47,8 +47,11 @@ const sheetOf = (W: number, H: number, top: number) => {
 };
 /** The content's left and right edge in the sheet: 20 inside it. */
 const CX = SHEET_INSET + 20;
-// The foot: its note (18), 12, the buttons (46), 8 under them, and 16 of air above it all.
-const FOOT_H = 8 + 46 + 12 + 18 + 16;
+// The foot: its buttons (46) and 16 of air above them. (Its note, "Your location's times stay
+// on record", went: Done's toast says it. Edward, 3 Dec.)
+const FOOT_H = 46 + 16;
+/** The title row starts 20 in from the sheet's top, as its sides are; Done sits at its top. */
+const HEAD_IN = 20;
 
 export function TimesEditor({ from }: { from: Rect }) {
   const { s, a } = useStore();
@@ -136,7 +139,10 @@ export function TimesEditor({ from }: { from: Rect }) {
   const better = paid ? gain > 0 : shift < 0;
 
   const events = dockTimeline(live, now, s.rules);
-  const said = (m: number | null | undefined) => (m == null ? '' : `Location said ${at(m)}`);
+  // The weekday only when it's another day than the time now set: with it, the line wrapped its
+  // time onto a line of its own.
+  const said = (m: number | null | undefined) =>
+    m == null ? '' : `Location said ${Math.floor(m / 1440) === Math.floor(draft.arrive / 1440) ? clock(((m % 1440) + 1440) % 1440) : at(m)}`;
   const origArrive = st.edited?.arrive ?? st.arrive;
 
   // The rows start in the card's column, 20 in from the card, and end in the screen's: the whole
@@ -144,7 +150,8 @@ export function TimesEditor({ from }: { from: Rect }) {
   const bw = box ? box.W : 0, bx = box ? box.rect.x : 0, bwid = box ? box.rect.w : 0;
   const x0 = bx + 20 - CX;
   const bodyX = p.interpolate({ inputRange: [0, 1], outputRange: [x0, 0] });
-  const timeX = p.interpolate({ inputRange: [0, 1], outputRange: [bx + bwid - 20 - (bw - CX) - x0, 0] });
+  // Every time's text sits 12 in from its column's edge (a pill's padding); the card's sat on it.
+  const timeX = p.interpolate({ inputRange: [0, 1], outputRange: [bx + bwid - 20 - (bw - CX) - x0 + 12, 0] });
   const slide = (node: ReactNode) => <Animated.View style={{ transform: [{ translateX: timeX }] }}>{node}</Animated.View>;
   const plainTime = (e: { time?: string; state: string }, moved?: boolean) =>
     e.time
@@ -238,8 +245,12 @@ export function TimesEditor({ from }: { from: Rect }) {
   const g = box;
   const W = g?.W ?? 0, H = g?.H ?? 0, R = g?.rect ?? { x: 0, y: 0, w: 0, h: 0 };
   const T = sheetOf(W, H, top);
-  const fullTop = top + 8 + 46 + 6 + 22 + 18;
-  const rowsY = p.interpolate({ inputRange: [0, 1], outputRange: [R.y + REST_TOP - fullTop, 0] });
+  // Everything is measured from the sheet's own edges: 20 in at the sides, top and bottom.
+  const headTop = T.y + HEAD_IN;
+  const listTop = headTop + 46 + 6 + 22 + 18;
+  // The buttons 20 above the sheet's bottom, or clear of the home indicator if that's more.
+  const footPad = Math.max(H - (T.y + T.h) + 20, footerBottom + 8);
+  const rowsY = p.interpolate({ inputRange: [0, 1], outputRange: [R.y + REST_TOP - listTop, 0] });
   const restHead = p.interpolate({ inputRange: [0, 0.25], outputRange: [1, 0], extrapolate: 'clamp' });
   const fullHead = p.interpolate({ inputRange: [0.45, 1], outputRange: [0, 1], extrapolate: 'clamp' });
   const late = p.interpolate({ inputRange: [0.6, 1], outputRange: [0, 1], extrapolate: 'clamp' });
@@ -361,7 +372,7 @@ export function TimesEditor({ from }: { from: Rect }) {
         </Animated.View>
 
         {/* Full screen: the title, Done, and what your change does. */}
-        <Animated.View style={[styles.fullHead, { top: top + 8, opacity: fullHead }]} pointerEvents={box ? 'box-none' : 'none'}>
+        <Animated.View style={[styles.fullHead, { top: headTop, opacity: fullHead }]} pointerEvents={box ? 'box-none' : 'none'}>
           <View style={styles.titleRow}>
             <Text style={[type.h2, { color: color.ink }]} accessibilityRole="header">
               Your times
@@ -375,7 +386,7 @@ export function TimesEditor({ from }: { from: Rect }) {
           </Text>
         </Animated.View>
 
-        <Animated.View style={[styles.body, { top: fullTop - 6, bottom: footerBottom + FOOT_H, transform: [{ translateX: bodyX }, { translateY: rowsY }] }]}>
+        <Animated.View style={[styles.body, { top: listTop - 6, bottom: footPad + FOOT_H, transform: [{ translateX: bodyX }, { translateY: rowsY }] }]}>
           <ScrollView
             style={[styles.flex, Platform.OS === 'web' ? ({ overflowX: 'hidden' } as object) : null]}
             contentContainerStyle={styles.list}
@@ -386,9 +397,7 @@ export function TimesEditor({ from }: { from: Rect }) {
         </Animated.View>
 
         {/* The other fixes the old sheet held: a break, or a stop that isn't one. */}
-        <Animated.View style={[styles.foot, { paddingBottom: footerBottom + 8, opacity: late }]} pointerEvents={box ? 'box-none' : 'none'}>
-          <Text style={[type.bodyTiny, { color: color.sub }]}>Your location’s times stay on record with any change.</Text>
-          <Gap h={12} />
+        <Animated.View style={[styles.foot, { paddingBottom: footPad, opacity: late }]} pointerEvents={box ? 'box-none' : 'none'}>
           <View style={styles.pair}>
             {draft.brk > 0 ? null : (
               <Button
@@ -591,8 +600,8 @@ const styles = StyleSheet.create({
   restHead: { position: 'absolute', height: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   editPill: { height: 32, paddingHorizontal: 14, borderRadius: 16, backgroundColor: color.slab2, justifyContent: 'center' },
   fullHead: { position: 'absolute', left: CX, right: CX },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 46 },
-  done: { width: 'auto', paddingHorizontal: 24, alignSelf: 'center' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 46 },
+  done: { width: 'auto', paddingHorizontal: 24, alignSelf: 'flex-start' },
   delta: { color: color.signal, fontFamily: type.labelSmall.fontFamily },
   body: { position: 'absolute', left: CX, right: CX, bottom: 0 },
   // 6 of room above the first row: its pill sits 3 above the row and the list clipped its top.
@@ -605,7 +614,8 @@ const styles = StyleSheet.create({
   pillOn: { backgroundColor: color.ink },
   pillText: { fontVariant: ['tabular-nums'] },
   // A plain time where a pill would be: 3 lower than the pill row, so it sits on the title's line.
-  plainTime: { fontVariant: ['tabular-nums'], paddingTop: 7 },
+  // 12 in from the right, as a pill's text is, so every time ends on one edge.
+  plainTime: { fontVariant: ['tabular-nums'], paddingTop: 7, paddingRight: 12 },
   // The wheel's box: it opens from nothing to the wheel's height, tucking 12 under the row above.
   underBox: { overflow: 'hidden' },
   under: { flexDirection: 'row', gap: 12, height: UNDER_H },
