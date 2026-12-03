@@ -68,15 +68,18 @@ export function LiveActivityBridge() {
   const copy = islandCopy(stage, s.stop, s.now, s.rules, placeOf(s.load));
   // Real-clock timer only for a live stop; the demo clock runs a minute a second.
   let until = 0;
+  let from = 0;
   if (copy && s.stop.live && s.stop.dayStart != null && (stage === 1 || stage === 2 || stage === 3)) {
     // A live stop counts minutes from its own day start, so this is exact.
-    until = s.stop.dayStart + stopCalc(s.stop, s.now, s.rules).freeEnd * 60000;
+    const c = stopCalc(s.stop, s.now, s.rules);
+    until = s.stop.dayStart + c.freeEnd * 60000;
+    from = s.stop.dayStart + c.start * 60000;
   }
   const props: DocketActivityProps | null = copy
     ? {
-        compact: copy.compact, compactLime: copy.compactLime, title: copy.title, sub: copy.sub,
-        value: copy.value, valueLime: copy.valueLime, line: copy.line, filled: copy.filled,
-        lockTitle: copy.lockTitle, lockLine: copy.lockLine, until, mark,
+        compact: copy.compact, compactLime: copy.compactLime, label: copy.label,
+        value: copy.value, valueLime: copy.valueLime, metaLabel: copy.metaLabel, meta: copy.meta,
+        progress: copy.progress ?? -1, action: copy.action ?? '', line: copy.line, until, from, mark,
       }
     : null;
   const key = props ? JSON.stringify(props) : '';

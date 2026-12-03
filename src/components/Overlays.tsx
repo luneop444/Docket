@@ -25,10 +25,11 @@ import { clock, clockBare, dur, durShort, rateShort } from '../logic/format';
 import { TODAY_LABEL } from '../logic/sampleData';
 import { headerDate } from '../logic/history';
 import { placeOf } from '../logic/state';
-import { islandCopy } from '../logic/island';
+import { islandCopy, type IslandCopy } from '../logic/island';
 import { apptOf, stopCalc, type FixDraft, type FixKey } from '../logic/stop';
 import { useStore, type MessageStep } from '../state/AppStore';
-import { color, fontFamily, glass, glassEdge, protoColor, radius, type } from '../theme/tokens';
+import { color, colorDark, fontFamily, glass, glassEdge, protoColor, radius, type } from '../theme/tokens';
+import Svg, { Circle } from 'react-native-svg';
 import { RollText } from './RollText';
 import { Tappable } from './Tappable';
 import { BandScrollView } from './BandScrollView';
@@ -367,14 +368,77 @@ function useIslandContent() {
   return copy ? { ...copy, stg } : null;
 }
 
-/** Off: matches iOS, which hides an app's own Live Activity while that app is open. */
-const OPEN_APP_SHOWS_ACTIVITY = false;
+/**
+ * Off: matches iOS, which hides an app's own Live Activity while that app is open. Prototype
+ * only: open the web build with ?island in the URL to show it in the frame for design review.
+ */
+const OPEN_APP_SHOWS_ACTIVITY =
+  typeof window !== 'undefined' && !!window.location && new URLSearchParams(window.location.search).has('island');
 
 const ISLAND = {
   idle: { w: 126, h: 37, r: 19 },
   live: { w: 250, h: 37, r: 19 },
-  expanded: { w: 369, h: 150, r: 44 },
+  expanded: { w: 369, h: 168, r: 44 },
+  /** With a call to action under the numbers (stage 4), the island grows to hold the button. */
+  expandedAction: { w: 369, h: 196, r: 44 },
 };
+
+/** Lime as a fill behind dark text: the same in both themes. */
+const LIME = '#D4F54C';
+const ON_LIME = '#1C1C1C';
+
+/** Free time draining, as a ring: the compact island's lead while pay hasn't started. */
+function Ring({ left, size = 20 }: { left: number; size?: number }) {
+  const sw = 3;
+  const rr = (size - sw) / 2;
+  const len = 2 * Math.PI * rr;
+  return (
+    <Svg width={size} height={size} style={{ transform: [{ rotate: '-90deg' }] }}>
+      <Circle cx={size / 2} cy={size / 2} r={rr} stroke={protoColor.islandOff} strokeWidth={sw} fill="none" />
+      <Circle
+        cx={size / 2} cy={size / 2} r={rr} stroke={colorDark.ink} strokeWidth={sw} fill="none"
+        strokeDasharray={`${len} ${len}`} strokeDashoffset={len * (1 - left)} strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
+/**
+ * The expanded island and the lock screen card share this shape: a small label over the big
+ * number, one fact on the right, then the free-time bar or the call to action, then where.
+ * `dark` is the island (always black); otherwise it takes the lock card's colors.
+ */
+function ActivityBody({ c, dark, logo }: { c: IslandCopy; dark: boolean; logo?: ReactNode }) {
+  const ink = dark ? colorDark.ink : color.ink;
+  const sub = dark ? colorDark.sub : color.sub;
+  const track = dark ? protoColor.islandOff : color.raise2;
+  return (
+    <View style={styles.abody}>
+      <View style={styles.abodyTop}>
+        {logo}
+        <View style={styles.abodyMain}>
+          <Text numberOfLines={1} style={[styles.aLabel, { color: sub }]}>{c.label}</Text>
+          <Text style={[type.numberM, styles.aValue, { color: c.valueLime && dark ? LIME : ink }]}>{c.value}</Text>
+        </View>
+        <View style={styles.abodyMeta}>
+          <Text style={[styles.aLabel, { color: sub }]}>{c.metaLabel}</Text>
+          <Text style={[styles.aMeta, { color: ink }]}>{c.meta}</Text>
+        </View>
+      </View>
+      {c.progress != null ? (
+        <View style={[styles.aBar, { backgroundColor: track }]}>
+          <View style={[styles.aBarFill, { width: `${c.progress * 100}%`, backgroundColor: ink }]} />
+        </View>
+      ) : null}
+      {c.action ? (
+        <View style={styles.aAction}>
+          <Text style={styles.aActionText}>{c.action}</Text>
+        </View>
+      ) : null}
+      <Text numberOfLines={1} style={[styles.aLine, { color: sub }]}>{c.line}</Text>
+    </View>
+  );
+}
 
 function Island() {
   const { ui, a } = useStore();
@@ -386,7 +450,7 @@ function Island() {
   const live = useIslandContent();
   const content = OPEN_APP_SHOWS_ACTIVITY ? live : null;
   const stg = content?.stg ?? 0;
-  const mode = !content ? 'idle' : ui.expanded ? 'expanded' : 'live';
+  const mode = !content ? 'idle' : ui.expanded ? (content.action ? 'expandedAction' : 'expanded') : 'live';
 
   const [w] = useState(() => new Animated.Value(ISLAND.idle.w));
   const [h] = useState(() => new Animated.Value(ISLAND.idle.h));
@@ -402,7 +466,7 @@ function Island() {
       w.setValue(t.w);
       h.setValue(t.h);
       r.setValue(t.r);
-      showExp.setValue(mode === 'expanded' ? 1 : 0);
+      showExp.setValue(mode === 'live' || mode === 'idle' ? 0 : 1);
       return;
     }
     const cfg = { duration: 350, easing: Easing.bezier(0.2, 0.9, 0.25, 1.1), useNativeDriver: false };
@@ -410,7 +474,7 @@ function Island() {
       Animated.timing(w, { toValue: t.w, ...cfg }),
       Animated.timing(h, { toValue: t.h, ...cfg }),
       Animated.timing(r, { toValue: t.r, ...cfg }),
-      Animated.timing(showExp, { toValue: mode === 'expanded' ? 1 : 0, duration: 200, delay: mode === 'expanded' ? 120 : 0, useNativeDriver: false }),
+      Animated.timing(showExp, { toValue: mode === 'live' || mode === 'idle' ? 0 : 1, duration: 200, delay: mode === 'live' || mode === 'idle' ? 0 : 120, useNativeDriver: false }),
     ]).start();
   }, [mode, w, h, r, showExp, reduce]);
 
@@ -426,7 +490,7 @@ function Island() {
   }
 
   const top = framed ? 11 : Math.max(8, insets.top) + 4;
-  const width = !framed && mode === 'expanded' ? '94%' : w;
+  const width = !framed && (mode === 'expanded' || mode === 'expandedAction') ? '94%' : w;
 
   return (
     <Animated.View style={[styles.island, { top, width, height: h, borderRadius: r, borderCurve: 'continuous' }, down && styles.islandDown]}>
@@ -436,44 +500,22 @@ function Island() {
         onPressIn={() => setDown(true)}
         onPressOut={() => setDown(false)}
         accessibilityRole="button"
-        accessibilityLabel={content ? `Docket Live Activity: ${content.title}, ${content.value}. ${content.line}` : 'Live Activity'}
+        accessibilityLabel={content ? `Docket Live Activity: ${content.label}, ${content.value}. ${content.metaLabel} ${content.meta}. ${content.action ? `${content.action}. ` : ''}${content.line}` : 'Live Activity'}
       >
         {content ? (
           <>
             <Animated.View
               style={[styles.compact, { opacity: showExp.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}
             >
-              {/* The app's logo leads, as on a real Live Activity. */}
+              {/* During free time a draining ring leads (how much is left, at a glance); after
+                  that the logo, as on a real Live Activity. */}
               <View style={styles.lead}>
-                <LogoMark height={22} />
+                {content.progress != null ? <Ring left={content.progress} /> : <LogoMark height={22} />}
               </View>
-              <Text style={[styles.islandVal, !content.compactLime && { color: color.bg }]}>{content.compact}</Text>
+              <Text style={[styles.islandVal, { color: content.compactLime ? LIME : colorDark.ink }]}>{content.compact}</Text>
             </Animated.View>
             <Animated.View style={[styles.exp, { opacity: showExp }]}>
-              <Row style={{ alignItems: 'center', gap: 0 }}>
-                <View style={[styles.lead, styles.leadL]}>
-                  <LogoMark height={36} />
-                </View>
-                <View style={styles.expText}>
-                  <T v="bodyStrong" c={color.bg}>{content.title}</T>
-                  <Text numberOfLines={1} style={styles.islandSub}>
-                    {content.sub}
-                  </Text>
-                </View>
-                <T v="numberM" c={content.valueLime ? color.signal : color.bg}>{content.value}</T>
-              </Row>
-              <View style={styles.ibar}>
-                {[0, 1, 2, 3].map((i) => (
-                  <View
-                    key={i}
-                    style={[
-                      styles.ibarSeg,
-                      { backgroundColor: i < content.filled ? (stg === 1 ? color.bg : color.signal) : protoColor.islandOff },
-                    ]}
-                  />
-                ))}
-              </View>
-              <Text style={[styles.islandSub, { marginTop: 10 }]}>{content.line}</Text>
+              <ActivityBody c={content} dark logo={<View style={styles.leadL}><LogoMark height={30} /></View>} />
             </Animated.View>
           </>
         ) : null}
@@ -555,7 +597,7 @@ function LockScreen() {
     st.phase === 'dock' && content?.stg === 1 && st.checkin == null ? (
       <LockActivity
         title="Free time left"
-        line={content.line}
+        line={`${content.metaLabel} ${content.meta}`}
         value={content.compact}
         buttons={[{ label: 'I checked in', primary: true, onPress: a.checkIn }]}
       />
@@ -578,18 +620,7 @@ function LockScreen() {
               <T v="labelSmall">Docket · {placeOf(s.load).name}</T>
             </Row>
             <Gap h={12} />
-            <Row base>
-              <T v="bodyStrong" style={{ fontSize: 19 }}>{content.lockTitle}</T>
-              <T v="numberL" style={{ fontSize: 40 }}>{content.stg === 1 ? content.compact : content.value}</T>
-            </Row>
-            <Gap h={12} />
-            <View style={styles.ibar}>
-              {[0, 1, 2, 3].map((i) => (
-                <View key={i} style={[styles.ibarSeg, { backgroundColor: i < content.filled ? color.ink : color.raise2 }]} />
-              ))}
-            </View>
-            <Gap h={8} />
-            <T v="bodyTiny">{content.lockLine}</T>
+            <ActivityBody c={content} dark={false} />
           </View>
         ) : null)}
         <Text style={styles.lockHint}>Simulated lock screen · tap to unlock</Text>
@@ -743,18 +774,28 @@ const styles = StyleSheet.create({
     paddingRight: 14,
   },
   lead: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center' },
-  leadL: { width: 44, height: 44 },
+  leadL: { width: 22, height: 40, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 4 },
   islandVal: {
     fontFamily: fontFamily.medium,
     fontSize: 17,
     color: color.signal,
     fontVariant: ['tabular-nums'],
   },
-  exp: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, paddingTop: 20, paddingHorizontal: 20, paddingBottom: 16 },
+  exp: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, paddingTop: 44, paddingHorizontal: 22, paddingBottom: 18 },
   expText: { flex: 1, minWidth: 0, marginLeft: 12 },
   islandSub: { fontFamily: fontFamily.regular, fontSize: 13, color: protoColor.islandSub },
-  ibar: { flexDirection: 'row', gap: 4, marginTop: 'auto' },
-  ibarSeg: { flex: 1, height: 4, borderRadius: 2, borderCurve: 'continuous' },
+  abody: { flex: 1, gap: 12 },
+  abodyTop: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
+  abodyMain: { flex: 1, minWidth: 0, gap: 2 },
+  abodyMeta: { alignItems: 'flex-end', gap: 2, paddingBottom: 3 },
+  aLabel: { fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 16 },
+  aValue: { fontVariant: ['tabular-nums'] },
+  aMeta: { fontFamily: fontFamily.semibold, fontSize: 17, lineHeight: 22, fontVariant: ['tabular-nums'] },
+  aBar: { height: 4, borderRadius: 2, overflow: 'hidden' },
+  aBarFill: { height: 4, borderRadius: 2 },
+  aAction: { height: 40, borderRadius: 20, borderCurve: 'continuous', backgroundColor: LIME, alignItems: 'center', justifyContent: 'center' },
+  aActionText: { fontFamily: fontFamily.semibold, fontSize: 15, color: ON_LIME },
+  aLine: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 16, marginTop: 'auto' },
   lock: { flex: 1, alignItems: 'center', paddingTop: 70, paddingHorizontal: 16, zIndex: 55 },
   lockDate: { fontFamily: fontFamily.semibold, fontSize: 21, color: color.bg },
   lockClock: {
