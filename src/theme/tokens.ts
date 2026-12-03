@@ -64,6 +64,9 @@ export const color = {
   detention: pick('#1C1C1C', '#FFFFFF'),
   flag: pick('#C9311F', '#FF6B5E'),
   flagBg: pick('#FDECEA', 'rgba(255,107,94,0.16)'),
+  /** Red text on flagBg: lighter than flag so it keeps 4.5:1 (WCAG 1.4.3) on the fill over a card
+   * (5.0:1) and over raise2 (4.5:1). Flag on flagBg was 3.96:1 on a card. */
+  flagInk: pick('#A8261A', '#FF8F85'),
   /** Text on a flag-red fill (the tab badge): white on the deep red, ink on the dark mode's lighter red. */
   onFlag: pick('#FFFFFF', '#1C1C1C'),
   /** The tab bar's glass tint, and its selected pill. Dark is denser, so the page under it can't fight the labels. */
