@@ -74,7 +74,7 @@ export function TimesEditor({ from }: { from: Rect }) {
     if (box)
       grow(1, () => {
         setUp(true);
-        Animated.timing(glassIn, { toValue: 1, duration: reduce ? 0 : 220, easing: Easing.out(Easing.quad), useNativeDriver: false }).start();
+        Animated.timing(glassIn, { toValue: 1, duration: reduce ? 0 : 320, easing: Easing.inOut(Easing.quad), useNativeDriver: false }).start();
         AccessibilityInfo.announceForAccessibility('Your times. Tap a time to change it.');
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -126,6 +126,18 @@ export function TimesEditor({ from }: { from: Rect }) {
   const said = (m: number | null | undefined) => (m == null ? '' : `Location said ${at(m)}`);
   const origArrive = st.edited?.arrive ?? st.arrive;
 
+  // The rows start in the card's column, 20 in from the card, and end in the screen's: the whole
+  // list slides left by the card's inset and each time slides right by the rest, both transforms.
+  const bw = box ? box.W : 0, bx = box ? box.rect.x : 0, bwid = box ? box.rect.w : 0;
+  const bodyX = p.interpolate({ inputRange: [0, 1], outputRange: [bx, 0] });
+  const timeX = p.interpolate({ inputRange: [0, 1], outputRange: [-(bw - bwid), 0] });
+  const slide = (node: ReactNode) => <Animated.View style={{ transform: [{ translateX: timeX }] }}>{node}</Animated.View>;
+  const plainTime = (e: { time?: string; state: string }, moved?: boolean) =>
+    e.time
+      ? slide(
+          <Text style={[type.body, styles.plainTime, { color: moved ? color.signal : e.state === 'upcoming' ? color.sub : color.ink }]}>{e.time}</Text>,
+        )
+      : undefined;
   const pill = (k: Exclude<Open, null>, text: string, name: string) => (
     <TimePill
       text={text}
@@ -147,7 +159,7 @@ export function TimesEditor({ from }: { from: Rect }) {
       const moved = draft.arrive !== st.arrive;
       rows.push(
         <View key={key}>
-          <TimelineEventRow {...e} detail={moved ? said(origArrive) : e.detail} trailing={pill('arrive', at(draft.arrive), 'Arrived')} />
+          <TimelineEventRow {...e} detail={moved ? said(origArrive) : e.detail} trailing={slide(pill('arrive', at(draft.arrive), 'Arrived'))} />
           {open === 'arrive' ? (
             <WheelUnder segment={e.segment}>
               <TimeWheel
@@ -165,7 +177,7 @@ export function TimesEditor({ from }: { from: Rect }) {
     } else if (e.icon === 'check' && draft.checkin != null) {
       rows.push(
         <View key={key}>
-          <TimelineEventRow {...e} trailing={pill('checkin', at(draft.checkin), 'Checked in')} />
+          <TimelineEventRow {...e} trailing={slide(pill('checkin', at(draft.checkin), 'Checked in'))} />
           {open === 'checkin' ? (
             <WheelUnder segment={e.segment}>
               <TimeWheel
@@ -182,10 +194,11 @@ export function TimesEditor({ from }: { from: Rect }) {
       );
     } else if (e.icon === 'hourglass') {
       const moved = Math.round(c.freeEnd) !== Math.round(was.freeEnd);
-      rows.push(<TimelineEventRow key={key} {...e} detail={fromAppt ? e.detail : 'Moves with arrival'} moved={moved} />);
+      // The card's own wording, so nothing swaps as it grows; the time turns lime when it moves.
+      rows.push(<TimelineEventRow key={key} {...e} trailing={plainTime(e, moved)} />);
     } else {
       // Not checked in yet: no "I checked in" button in here, that stays on Today.
-      rows.push(<TimelineEventRow key={key} {...e} action={undefined} />);
+      rows.push(<TimelineEventRow key={key} {...e} action={undefined} trailing={plainTime(e)} />);
     }
     // An off-duty break, once there is one, sits after the last thing that happened.
     if (draft.brk > 0 && i === events.length - 2) {
@@ -197,7 +210,7 @@ export function TimesEditor({ from }: { from: Rect }) {
             state="done"
             segment="upcoming"
             icon="clock"
-            trailing={pill('brk', dur(draft.brk), 'Off-duty break')}
+            trailing={slide(pill('brk', dur(draft.brk), 'Off-duty break'))}
           />
           {open === 'brk' ? (
             <WheelUnder segment="upcoming">
@@ -219,7 +232,6 @@ export function TimesEditor({ from }: { from: Rect }) {
   const fullTop = top + 8 + 46 + 6 + 22 + 18;
   const rowsY = p.interpolate({ inputRange: [0, 1], outputRange: [R.y + REST_TOP - fullTop, 0] });
   const restHead = p.interpolate({ inputRange: [0, 0.25], outputRange: [1, 0], extrapolate: 'clamp' });
-  const rowsIn = p.interpolate({ inputRange: [0, 0.04], outputRange: [0.6, 1], extrapolate: 'clamp' });
   const fullHead = p.interpolate({ inputRange: [0.45, 1], outputRange: [0, 1], extrapolate: 'clamp' });
   const late = p.interpolate({ inputRange: [0.6, 1], outputRange: [0, 1], extrapolate: 'clamp' });
   // Native: the glass shows through as it grows, as before.
@@ -351,7 +363,7 @@ export function TimesEditor({ from }: { from: Rect }) {
           </Text>
         </Animated.View>
 
-        <Animated.View style={[styles.body, { top: fullTop - 6, bottom: footerBottom + FOOT_H, opacity: rowsIn, transform: [{ translateY: rowsY }] }]}>
+        <Animated.View style={[styles.body, { top: fullTop - 6, bottom: footerBottom + FOOT_H, transform: [{ translateX: bodyX }, { translateY: rowsY }] }]}>
           <ScrollView
             style={[styles.flex, Platform.OS === 'web' ? ({ overflowX: 'hidden' } as object) : null]}
             contentContainerStyle={styles.list}
@@ -529,6 +541,8 @@ const styles = StyleSheet.create({
   pillBg: { borderRadius: 17, backgroundColor: color.slab2 },
   pillOn: { backgroundColor: color.ink },
   pillText: { fontVariant: ['tabular-nums'] },
+  // A plain time where a pill would be: 3 lower than the pill row, so it sits on the title's line.
+  plainTime: { fontVariant: ['tabular-nums'], paddingTop: 7 },
   under: { flexDirection: 'row', gap: 12, marginTop: -12, marginBottom: 8 },
   underRail: { width: 30, alignItems: 'center' },
   underLine: { flex: 1, width: 3 },

@@ -168,8 +168,9 @@ function AtTheDock() {
   const secondLabel = beforeClock ? `Clock starts at your ${fromAppt ? 'appointment' : 'arrival'}` : 'Detention starts';
   const secondAt = beforeClock ? c.start : c.freeEnd;
   const card = useRef<ViewInstance>(null);
-  // While Your times is open, the card hands over to its copy there: gone in the first moments.
-  const handOff = timesShown.interpolate({ inputRange: [0.03, 0.12], outputRange: [1, 0], extrapolate: 'clamp' });
+  // While Your times is open, the card hands over to its copy there in the first frame: a
+  // cross-fade dimmed the rows for a few frames on the phone (Edward's recording, 3 Dec).
+  const handOff = timesShown.interpolate({ inputRange: [0, 0.001], outputRange: [1, 0], extrapolate: 'clamp' });
   const events = dockTimeline(st, s.now, s.rules).map(({ canCheckIn, ...e }) =>
     canCheckIn ? { ...e, action: { label: 'I checked in', onPress: a.checkIn } } : e,
   );
