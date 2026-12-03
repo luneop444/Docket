@@ -108,7 +108,7 @@ export default function Claims() {
                 </T>
                 <Gap h={4} />
                 <T v="bodySmall">
-                  {`Did you forget to tap “I left”? ${toFix.length === 1 ? 'It’s' : 'They’re'} not in your claims until you fix when you left.`}
+                  {`Did you forget to tap “I left”? ${toFix.length === 1 ? 'It isn’t a claim' : 'They aren’t claims'} until you fix ${toFix.length === 1 ? 'it' : 'them'}.`}
                 </T>
               </Card>
             </>

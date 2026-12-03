@@ -13,6 +13,7 @@ import { heads } from '../../logic/haptics';
 import { clock, dur, durShort, money, rateShort } from '../../logic/format';
 import { placeOf, watchedStop } from '../../logic/state';
 import { dockTimeline, stopCalc, stopTime } from '../../logic/stop';
+import { tooLong } from '../../logic/history';
 import { useStore } from '../../state/AppStore';
 import { currentClaimId } from '../../state/currentClaim';
 import { useClaims } from '../../state/useClaims';
@@ -342,6 +343,27 @@ function Finished() {
   const claim = useClaims().find((x) => x.id === id);
   const freeUsed = Math.max(0, Math.min(leave, c.freeEnd) - c.start);
 
+  // Over a day at the dock almost always means "I left" wasn't tapped. Its money would be an
+  // impossible figure, so it isn't a claim until the leave time is fixed (as on Claims). It said
+  // "$1,426.33 Detention owed" with nothing to do next (Edward, 3 Dec): the fix is the next step.
+  if (tooLong({ arrive, leave })) {
+    return (
+      <View>
+        <T v="h2">{placeOf(s.load).name}</T>
+        <Gap h={4} />
+        <T v="bodySmall" c={color.sub}>{`${at(arrive)} – ${at(leave)}`}</T>
+        <Gap h={28} />
+        <Card flagged>
+          <T v="bodyStrong">{`${dur(leave - arrive)} at the dock`}</T>
+          <Gap h={4} />
+          <T v="bodySmall">Did you forget to tap “I left”? It isn’t a claim until you fix it.</T>
+        </Card>
+        <Gap h={28} />
+        <Button label="Fix when you left" onPress={a.openFix} />
+      </View>
+    );
+  }
+
   return (
     <View>
       <T v="h2">{placeOf(s.load).name}</T>
@@ -384,7 +406,7 @@ function Finished() {
               }}
               style={[styles.link, { color: color.ink }]}
             >
-              No BOL? Use my location times
+              No BOL? Use my times
             </Text>
           </T>
         </>
