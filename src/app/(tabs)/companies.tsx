@@ -307,9 +307,7 @@ const styles = StyleSheet.create({
   // Stand-in for a logo: the h2 face at 22, so it sits at a plate's height and shrinks to fit.
   wordmark: { ...type.h2, fontSize: 22, lineHeight: 28, flexShrink: 1 },
   tileTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 40 },
-  // The "$" carries its own side space, about 4pt at this size, so the rate sat in from the logo
-  // and the line under it. Pulled back to line up by eye (measured, 3 Dec).
-  tileFigure: { color: color.ink, fontVariant: ['tabular-nums'], marginLeft: -4 },
+  tileFigure: { color: color.ink, fontVariant: ['tabular-nums'] },
   // The same field as every field on the page itself (amount, phone, the company picker's search):
   // solid graphite with no edge at rest, a 2pt ring on focus.
   field: {
