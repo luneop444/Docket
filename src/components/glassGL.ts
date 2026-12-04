@@ -101,7 +101,9 @@ void main() {
     float ring = alpha - clamp(0.5 - (sd + 1.0) * scale, 0.0, 1.0);
     col = mix(col, vec3(1.0), ring * rimA);
   }
-  gl_FragColor = vec4(min(col, vec3(1.0)), alpha);
+  // Premultiplied: the pill's canvas is bigger than the pill, and iPhone Safari showed the
+  // unpremultiplied colour of its see-through corners as a box round it.
+  gl_FragColor = vec4(min(col, vec3(1.0)) * alpha, alpha);
 }
 `;
 
@@ -151,7 +153,7 @@ export function createGlass(canvas: HTMLCanvasElement): Glass | null {
 }
 
 function makeGlass(canvas: HTMLCanvasElement): Glass | null {
-  const gl = canvas.getContext('webgl', { premultipliedAlpha: false, antialias: false, preserveDrawingBuffer: false });
+  const gl = canvas.getContext('webgl', { premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: false });
   if (!gl || gl.isContextLost()) return null;
   const sh = (type: number, src: string) => {
     const s = gl.createShader(type)!;
