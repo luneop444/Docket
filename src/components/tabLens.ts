@@ -1,78 +1,161 @@
 /**
- * The tab bar's switch, frame by frame, as measured from Edward's screen recording of iOS 26's
- * Clock app (3 Dec, 60fps, 1320x2868). One sample per frame, starting at the frame before the
- * tap shows (rest). Between samples it's straight-line.
+ * The tab bar's switch as physics, fitted to Edward's screen recording of iOS 26's Clock app
+ * (3 Dec, 60fps, 1320x2868): the lens tracked frame by frame through its six switches.
  *
- * What the recording shows, in order:
- * 1. The grey selection pill lifts into a clear lens: its fill is gone within 2 frames, a bright
- *    rim comes in, and it grows taller than the bar (up to 1.46x the pill's height, centred on the
- *    bar, so it stands out above and below) while getting slightly narrower (0.92x).
- * 2. The lens slides to the new tab: fast at first, easing out, there in 11 frames (183ms).
- *    The selected colour shows only inside the lens, so icons change colour as it passes.
- * 3. The bar itself stretches while the lens moves: 2.3% wider, 1.6% taller, then back.
- * 4. The lens drops back to the pill's size (4 frames), its rim fading first.
- * 5. The grey fill fades back in (8 frames). The whole thing is 24 frames, 400ms.
- * Throughout, the lens magnifies what's in it (the tab's icon and label too), and at its edges
- * bends them round, as glass does.
- * In the recording the new screen shows from frame 11, as the lens arrives. Here it shows on the
- * tap, before the lens moves: rendering it holds the main thread, which draws the lens.
+ * - Position: a spring, omega 18.4 rad/s, damping 0.86 (SwiftUI: response 0.34s, damping
+ *   fraction 0.86). The same in the three switches that could be tracked throughout (each fits
+ *   within 0.5%): out smoothly, 99% there at 250ms, a 0.5% overshoot.
+ * - Lift: the pill rises into the lens while the tab's held and drops when it's let go (in the
+ *   recording a quick tap dropped it mid-slide). A spring, omega 17, damping 0.58 (fitted to the
+ *   cleanest switch). Lifted, it's 1.5x the pill's height and 4.5% narrower; it lands a little
+ *   off its width and springs back (10 frames in the recording).
+ * - Magnification: 1.16x lifted (icon 70 to 81px, label 101 to 117px), lagging the lift a
+ *   little, so it outlasts the lens by a few frames.
+ * - The bar stretches with the lens's speed (most at frames 4-6, when it's fastest: 2.3% wide,
+ *   1.6% tall for a one-tab move), and glows round the lens: 12% white beside it, falling off
+ *   smoothly (to 1/e at 520 device px, 173pt: still +8 levels 200pt away), up in 3 frames, fading with a 100ms time constant.
+ * - The grey fill fades back once the lens is down (8 frames).
  */
 
-const FRAME = 1000 / 60;
-
-/** How far along the slide is: 0 at the old tab, 1 at the new one. */
-const POS = [0, 0, 0.13, 0.27, 0.38, 0.49, 0.6, 0.7, 0.79, 0.86, 0.92, 0.96, 1];
-/** How lifted the lens is: 0 the resting pill, 1 the full lens (1.46x as tall). */
-const LIFT = [0, 0.07, 0.17, 0.29, 0.47, 0.63, 0.74, 0.84, 0.92, 0.97, 1, 1, 0.97, 0.86, 0.67, 0.5, 0.05, 0];
-/** The lens's width against the resting pill's. */
-const WIDE = [1, 1, 0.98, 0.97, 0.96, 0.95, 0.945, 0.945, 0.92, 0.92, 0.915, 0.92, 0.94, 0.95, 0.97, 0.99, 1];
-/** The lens's rim, 0 to full. */
-const RIM = [0, 0.3, 0.7, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.3, 0.15, 0];
-/** The pill's grey fill against its resting strength. */
-const FILL = [1, 0.7, 0.3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.15, 0.35, 0.5, 0.65, 0.8, 0.9, 0.95, 1];
+/** Spring constants: rad/s and damping ratio. */
+const POS = { w: 18.4, z: 0.86 };
+const LIFT = { w: 17, z: 0.58 };
+const WIDE = { w: 18, z: 0.6 };
+/** First-order time constants, s. */
+const MAG_TAU = 0.05;
+const BLOOM_UP = 0.02;
+const BLOOM_DOWN = 0.1;
+const FILL_TAU = 0.045;
 /**
- * How much the lens magnifies what's in it: the tab's icon and label too. Measured from the
- * orange icon's height (70px at rest, 81 lifted) and the label's width (101px, 117): 1.16x at
- * full lift. It outlasts the lens, easing back over the 7 frames after it's dropped.
+ * The shortest hold, s. A click has none; in the recording two of the three taps held the lens
+ * up ~180ms (it dropped from frame 11), the third ~100ms.
  */
-const MAG = [1, 1.011, 1.027, 1.046, 1.075, 1.101, 1.118, 1.134, 1.147, 1.155, 1.16, 1.16, 1.157, 1.155, 1.145, 1.115, 1.1, 1.075, 1.045, 1.035, 1.035, 1.03, 1.02, 1];
-/** How stretched the bar is, 0 to the most (see BAR_STRETCH). */
-const STRETCH = [0, 0.07, 0.21, 0.57, 0.79, 1, 1, 1, 0.86, 0.75, 0.64, 0.5, 0.36, 0.21, 0.14, 0.07, 0];
+const MIN_HOLD = 0.18;
 
-/** The lens at full lift, against the resting pill. */
-export const LENS_TALL = 1.455;
-/** The bar at its most stretched: 1222 x 189 against 1194 x 186 device px. */
+/** Lifted, against the resting pill. */
+export const LENS_TALL = 1.5;
+const LENS_NARROW = 0.045;
+const MAG = 0.16;
+/** The bar at its most stretched for a one-tab move: 1222 x 189 against 1194 x 186 device px. */
 export const BAR_STRETCH = { x: 1222 / 1194 - 1, y: 189 / 186 - 1 };
-/** The whole switch. */
-export const SWITCH_MS = (FILL.length - 1) * FRAME;
-
-function at(table: number[], ms: number) {
-  const f = Math.max(0, ms / FRAME);
-  const i = Math.floor(f);
-  if (i >= table.length - 1) return table[table.length - 1];
-  return table[i] + (table[i + 1] - table[i]) * (f - i);
-}
+/** The glow: its strength beside the lens, and how far (pt) it takes to fall to 1/e. */
+export const BLOOM = { a: 0.12, reach: 173 };
 
 export interface LensState {
-  pos: number;
+  /** The lens's centre, px along the bar. */
+  cx: number;
   lift: number;
   wide: number;
   rim: number;
   fill: number;
   stretch: number;
   mag: number;
+  bloom: number;
 }
 
-export const REST: LensState = { pos: 1, lift: 0, wide: 1, rim: 0, fill: 1, stretch: 0, mag: 1 };
+/** The fastest a one-tab move gets, in tab widths a second (for the stretch). */
+const PEAK_V = (() => {
+  const s = { x: 0, v: 0 };
+  let best = 0;
+  for (let i = 0; i < 240; i++) {
+    spring(s, 1, POS, 1 / 240);
+    best = Math.max(best, Math.abs(s.v));
+  }
+  return best;
+})();
 
-export function lensAt(ms: number): LensState {
-  return {
-    pos: at(POS, ms),
-    lift: at(LIFT, ms),
-    wide: at(WIDE, ms),
-    rim: at(RIM, ms),
-    fill: at(FILL, ms),
-    stretch: at(STRETCH, ms),
-    mag: at(MAG, ms),
-  };
+function spring(s: { x: number; v: number }, target: number, k: { w: number; z: number }, dt: number) {
+  // Small fixed steps: the same at 60 or 120 frames a second, or across a dropped frame.
+  let left = dt;
+  while (left > 1e-9) {
+    const h = Math.min(left, 1 / 240);
+    s.v += (-k.w * k.w * (s.x - target) - 2 * k.z * k.w * s.v) * h;
+    s.x += s.v * h;
+    left -= h;
+  }
+}
+const follow = (x: number, target: number, tau: number, dt: number) => target + (x - target) * Math.exp(-dt / tau);
+
+export class Lens {
+  private pos = { x: 0, v: 0 };
+  private lift = { x: 0, v: 0 };
+  private wide = { x: 1, v: 0 };
+  private mag = 0;
+  private bloom = 0;
+  private fill = 1;
+  private target = 0;
+  private tabW = 1;
+  private held = false;
+  private heldFor = 0;
+  private holdAtLeast = MIN_HOLD;
+
+  /** Straight to a tab, no motion (first layout, a link, reduced motion). */
+  place(cx: number, tabW: number) {
+    this.pos = { x: cx, v: 0 };
+    this.target = cx;
+    this.tabW = tabW;
+    this.lift = { x: 0, v: 0 };
+    this.wide = { x: 1, v: 0 };
+    this.mag = this.bloom = 0;
+    this.fill = 1;
+    this.held = false;
+  }
+
+  /**
+   * Off to a tab. The lens stays lifted as long as the finger was down (`hold`, s), and at
+   * least MIN_HOLD (a click has no hold).
+   */
+  go(cx: number, tabW: number, hold: number) {
+    this.target = cx;
+    this.tabW = tabW;
+    this.held = true;
+    this.heldFor = 0;
+    this.holdAtLeast = Math.max(MIN_HOLD, Math.min(hold, 0.6));
+  }
+
+  step(dt: number) {
+    dt = Math.min(dt, 1 / 30);
+    if (this.held) {
+      this.heldFor += dt;
+      if (this.heldFor >= this.holdAtLeast) this.held = false;
+    }
+    spring(this.pos, this.target, POS, dt);
+    spring(this.lift, this.held ? 1 : 0, LIFT, dt);
+    const l = Math.max(0, this.lift.x);
+    spring(this.wide, 1 - LENS_NARROW * l, WIDE, dt);
+    this.mag = follow(this.mag, l, MAG_TAU, dt);
+    this.bloom = follow(this.bloom, this.held ? 1 : 0, this.held ? BLOOM_UP : BLOOM_DOWN, dt);
+    // The fill goes at once and comes back only when the lens is (nearly) down.
+    const down = !this.held && l < 0.08;
+    this.fill = follow(this.fill, down ? 1 : 0, down ? FILL_TAU : 0.012, dt);
+  }
+
+  state(): LensState {
+    const l = Math.max(0, this.lift.x);
+    return {
+      cx: this.pos.x,
+      lift: l,
+      wide: this.wide.x,
+      rim: Math.min(1, l * 3),
+      fill: this.fill,
+      stretch: Math.min(1.6, Math.abs(this.pos.v) / (PEAK_V * this.tabW)),
+      mag: 1 + MAG * Math.min(1.1, this.mag),
+      bloom: this.bloom,
+    };
+  }
+
+  /** Still moving, so worth another frame? */
+  busy() {
+    return (
+      this.held ||
+      Math.abs(this.pos.x - this.target) > 0.05 ||
+      Math.abs(this.pos.v) > 0.5 ||
+      Math.abs(this.lift.x) > 0.002 ||
+      Math.abs(this.lift.v) > 0.01 ||
+      Math.abs(this.wide.x - 1) > 0.0005 ||
+      this.mag > 0.003 ||
+      this.bloom > 0.004 ||
+      this.fill < 0.995
+    );
+  }
 }

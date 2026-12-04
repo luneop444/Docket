@@ -12,11 +12,30 @@ import { forget, isStale, pictureFailure, pictureLeftOut, pictureOf, sliceAt, ty
 import { BEND, SPEC } from './glassPicture';
 import { TabCompaniesIcon, TabPaycheckIcon, TabTodayIcon } from './Icons';
 import { tabsPicture } from './tabsPicture';
-import { BAR_STRETCH, LENS_TALL, lensAt, REST, SWITCH_MS, type LensState } from './tabLens';
+import { BAR_STRETCH, BLOOM, Lens, LENS_TALL } from './tabLens';
 
 export { mapData, scrollerUnder };
 
 /** Debug only: draws the exact part of the picture the glass just took in, so a screenshot shows what it holds. */
+/**
+ * The glow round the lens (tabLens.ts BLOOM): white at BLOOM.a across the lens, falling off as
+ * e^(-d/reach) with the distance d from its edge. Drawn across three bar widths, centred.
+ */
+function bloomFill(width: number, tabW: number) {
+  if (!width) return 'none';
+  const W = width * 3, mid = W / 2, half = tabW / 2;
+  const stops: string[] = [];
+  for (const d of [600, 300, 200, 150, 110, 80, 55, 35, 18, 8, 0]) {
+    const a = (BLOOM.a * Math.exp(-d / BLOOM.reach)).toFixed(4);
+    stops.push(`rgba(255,255,255,${a}) ${(((mid - half - d) / W) * 100).toFixed(3)}%`);
+  }
+  const right = stops.map((st) => st).reverse().map((st) => {
+    const [c, pct] = st.split(') ');
+    return `${c}) ${(100 - parseFloat(pct)).toFixed(3)}%`;
+  });
+  return `linear-gradient(to right, ${stops.join(', ')}, ${right.join(', ')})`;
+}
+
 /** The plain page colour, for the glass to read until a screen's picture is in. */
 let blank: HTMLCanvasElement | null = null;
 function blankPage() {
@@ -113,7 +132,11 @@ export function TabBar() {
   // A switch under way (see tabLens.ts): from where, to which tab, since when.
   // t0 stays unset for the two frames the new screen takes to render, so none of the lens's
   // frames are lost to it.
-  const anim = useRef<{ on: boolean; from: number; to: number; t0: number | null; waited: number; href: string; since: number }>({ on: false, from: 0, to: routeIndex, t0: null, waited: 0, href: '', since: 0 });
+  const anim = useRef({ on: false, to: routeIndex, started: false, waited: 0, href: '', since: 0, last: 0, hold: 0 });
+  const lens = useRef(new Lens());
+  const placed = useRef(false);
+  const downAt = useRef(0);
+  const bloomRef = useRef<HTMLDivElement>(null);
   const pathRef = useRef(path);
   const [moving, setMoving] = useState(false);
   const geo = useRef({ tabW: 0, width: 0 });
@@ -166,11 +189,14 @@ export function TabBar() {
     if (!nav || !box || !bg) return;
     const { tabW: tw, width: nw } = geo.current;
     if (!tw) return;
-    // Where the lens is now (at rest when nothing's switching).
+    // Where the lens is now (tabLens.ts).
     const a = anim.current;
-    const st: LensState = !a.on ? REST : a.t0 === null ? lensAt(0) : lensAt(performance.now() - a.t0);
-    const to = PAD + a.to * tw + tw / 2;
-    const cx = a.on ? a.from + (to - a.from) * st.pos : to;
+    if (!placed.current) {
+      lens.current.place(PAD + a.to * tw + tw / 2, tw);
+      placed.current = true;
+    }
+    const st = lens.current.state();
+    const cx = st.cx;
     const lw = tw * st.wide, lh = PILL_H * (1 + (LENS_TALL - 1) * st.lift);
     const lr = lh / 2 - CORNER_LAG * (lh - PILL_H);
     const sx = 1 + BAR_STRETCH.x * st.stretch, sy = 1 + BAR_STRETCH.y * st.stretch;
@@ -179,7 +205,13 @@ export function TabBar() {
     const nr = nav.getBoundingClientRect(), xr = box.getBoundingClientRect();
     const br = { left: nr.left - (nr.width * (sx - 1)) / 2, top: nr.top - (nr.height * (sy - 1)) / 2, width: nr.width * sx, height: nr.height * sy };
     const pr = { left: nr.left + cx - lw / 2, top: nr.top + (TAB_PILL - lh) / 2, width: lw, height: lh };
-    bg.style.transform = st.stretch ? `scale(${sx}, ${sy})` : '';
+    bg.style.transform = st.stretch > 0.001 ? `scale(${sx}, ${sy})` : '';
+    // The glow round the lens, slid and faded on the compositor.
+    const bl = bloomRef.current;
+    if (bl) {
+      bl.style.transform = `translate3d(${cx - nw * 1.5}px, 0, 0)`;
+      bl.style.opacity = String(st.bloom);
+    }
     // On whole device pixels, so the tabs it draws stay as sharp as the row itself.
     const snap = (v: number) => Math.round(v * scale) / scale;
     const lx = snap(ROOM + cx - tw / 2), ly = snap(ROOM + (TAB_PILL - LENS_CV_H) / 2);
@@ -465,15 +497,24 @@ export function TabBar() {
   const run = useRef(0);
   const step = useCallback(() => {
     const a = anim.current;
-    if (a.t0 === null) {
+    const now = performance.now();
+    if (!a.started) {
       // The router commits the new screen a little after the tap (100ms+ for Companies): wait for
       // it, then two frames for it to render (at most half a second, should it never come).
-      const there = pathRef.current.startsWith(a.href) || performance.now() - a.since > 500;
-      if (there && ++a.waited >= 2) a.t0 = performance.now();
+      const there = pathRef.current.startsWith(a.href) || now - a.since > 500;
+      if (there && ++a.waited >= 2) {
+        a.started = true;
+        a.last = now;
+        const tw = geo.current.tabW;
+        lens.current.go(PAD + a.to * tw + tw / 2, tw, a.hold);
+      }
       run.current = requestAnimationFrame(step);
       return;
     }
-    if (performance.now() - a.t0 >= SWITCH_MS) {
+    lens.current.step((now - a.last) / 1000);
+    a.last = now;
+    frame();
+    if (!lens.current.busy()) {
       a.on = false;
       run.current = 0;
       frame();
@@ -485,7 +526,6 @@ export function TabBar() {
       }
       return;
     }
-    frame();
     run.current = requestAnimationFrame(step);
   }, [frame]);
   useEffect(() => () => cancelAnimationFrame(run.current), []);
@@ -494,6 +534,10 @@ export function TabBar() {
   useLayoutEffect(() => {
     if (anim.current.on) return;
     anim.current.to = index;
+    if (tabW) {
+      lens.current.place(PAD + index * tabW + tabW / 2, tabW);
+      placed.current = true;
+    }
     frame();
   }, [index, tabW, frame]);
 
@@ -506,15 +550,17 @@ export function TabBar() {
       // No lift and no slide for reduced motion (WCAG 2.3.3): it's just there.
       a.on = false;
       a.to = i;
+      if (tw) lens.current.place(PAD + i * tw + tw / 2, tw);
       frame();
       router.navigate(href);
       return;
     }
-    // From wherever the lens is now, so a second tap mid-switch carries on from there.
-    let from = PAD + a.to * tw + tw / 2;
-    if (a.on && a.t0 !== null) from = a.from + (from - a.from) * lensAt(performance.now() - a.t0).pos;
-    else if (a.on) from = a.from;
-    anim.current = { on: true, from, to: i, t0: null, waited: 0, href, since: performance.now() };
+    // The lens carries on from wherever it is (it's physics), so a second tap mid-switch just
+    // sends it somewhere new. It stays lifted as long as the finger was down.
+    const now = performance.now();
+    const hold = downAt.current && now - downAt.current < 1000 ? (now - downAt.current) / 1000 : 0;
+    downAt.current = 0;
+    anim.current = { on: true, to: i, started: false, waited: 0, href, since: now, last: now, hold };
     // The screen first, while nothing's moving: rendering it holds the main thread, where the
     // lens is drawn. As the old pill did (it slid on the compositor after the switch).
     router.navigate(href);
@@ -538,6 +584,7 @@ export function TabBar() {
         {/* Its blur is only for the stand-in: under the live glass it would be redone on every frame of the stretch. */}
         <div ref={barBgRef} style={live ? { ...S.bar, backdropFilter: 'none', WebkitBackdropFilter: 'none' } : S.bar}>
           <canvas ref={barCv} aria-hidden style={{ ...S.cv, opacity: live ? 1 : 0 }} />
+          <div ref={bloomRef} aria-hidden style={{ ...S.bloom, width: width * 3, background: bloomFill(width, tabW) }} />
           <div style={S.rim} />
         </div>
         {/* Every tab in its plain look. Under the lens they're hidden by it. */}
@@ -554,6 +601,7 @@ export function TabBar() {
                 type="button"
                 aria-current={on ? 'page' : undefined}
                 aria-label={href === '/paycheck' && todo ? `${label}, ${todo} need${todo === 1 ? 's' : ''} you` : undefined}
+                onPointerDown={() => (downAt.current = performance.now())}
                 onClick={() => go(i, href)}
                 style={S.tab}
               >
@@ -632,6 +680,8 @@ const S: Record<string, CSSProperties> = {
     pointerEvents: 'none',
     boxShadow: GLASS_RIM,
   },
+  // Three bar-widths wide, its middle on the lens: slid with transform, never re-laid out.
+  bloom: { position: 'absolute', left: 0, top: 0, bottom: 0, opacity: 0, pointerEvents: 'none', willChange: 'transform, opacity' },
   lensBox: { position: 'absolute', left: -ROOM, top: -ROOM, right: -ROOM, bottom: -ROOM, pointerEvents: 'none' },
   stand: { position: 'absolute', left: 0, top: 0, width: 0, height: 0, overflow: 'hidden' },
   lensCv: { position: 'absolute', left: 0, top: 0, height: LENS_CV_H, transition: 'opacity 120ms', pointerEvents: 'none', willChange: 'transform' },
