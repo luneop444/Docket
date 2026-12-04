@@ -12,7 +12,8 @@
  * 3. The bar itself stretches while the lens moves: 2.3% wider, 1.6% taller, then back.
  * 4. The lens drops back to the pill's size (4 frames), its rim fading first.
  * 5. The grey fill fades back in (8 frames). The whole thing is 24 frames, 400ms.
- * The new screen shows from frame 11 on, as the lens arrives.
+ * In the recording the new screen shows from frame 11, as the lens arrives. Here it shows on the
+ * tap, before the lens moves: rendering it holds the main thread, which draws the lens.
  */
 
 const FRAME = 1000 / 60;
@@ -36,8 +37,6 @@ export const LENS_TALL = 1.455;
 export const BAR_STRETCH = { x: 1222 / 1194 - 1, y: 189 / 186 - 1 };
 /** The whole switch. */
 export const SWITCH_MS = (FILL.length - 1) * FRAME;
-/** When the new screen shows: as the lens arrives. */
-export const SHOW_SCREEN_MS = 10 * FRAME;
 
 function at(table: number[], ms: number) {
   const f = Math.max(0, ms / FRAME);

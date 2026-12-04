@@ -37,7 +37,8 @@ uniform vec4 barTint;     // colour and strength of the bar's tint
 uniform vec4 pillTint;    // colour and strength of the pill's tint
 uniform float isPill;     // 0 draws the bar, 1 draws the pill
 uniform float pillR;      // the pill's corner radius, css px
-uniform vec2 bufPx;       // this canvas's buffer, device px (it may be drawn stretched)
+uniform vec2 bufPx;
+uniform float rimA;       // the pill's rim: a 1pt white line just inside its edge, this strong       // this canvas's buffer, device px (it may be drawn stretched)
 
 // Signed distance to a rounded box, css px: negative inside.
 float box(vec2 at, vec2 o, vec2 sz, float r) {
@@ -95,7 +96,10 @@ void main() {
     c *= max(0.0, 1.0 + pillSpec * 128.0 / 255.0 - pillSpec * m.b);
     col = mix(c, pillTint.rgb, pillTint.a);
     // The pill draws its own edge, so its canvas can be bigger than it and it can change shape.
-    alpha = clamp(0.5 - box(at, pillOrigin, pillSize, pillR) * scale, 0.0, 1.0);
+    float sd = box(at, pillOrigin, pillSize, pillR);
+    alpha = clamp(0.5 - sd * scale, 0.0, 1.0);
+    float ring = alpha - clamp(0.5 - (sd + 1.0) * scale, 0.0, 1.0);
+    col = mix(col, vec3(1.0), ring * rimA);
   }
   gl_FragColor = vec4(min(col, vec3(1.0)), alpha);
 }
@@ -122,6 +126,8 @@ export interface Frame {
   isPill: boolean;
   /** The pill's corner radius; defaults to a capsule. */
   pillR?: number;
+  /** The pill's rim line, 0 to 1 (white at that strength). */
+  rimA?: number;
   /** The canvas's own size, css px, when it's drawn stretched (outSize is then its size on screen). */
   bufSize?: [number, number];
 }
@@ -232,6 +238,7 @@ function makeGlass(canvas: HTMLCanvasElement): Glass | null {
       gl.uniform1f(u('isPill'), f.isPill ? 1 : 0);
       gl.uniform1f(u('pillR'), f.pillR ?? f.pillSize[1] / 2);
       gl.uniform2f(u('bufPx'), w, h);
+      gl.uniform1f(u('rimA'), f.rimA ?? 0);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     },
   };
