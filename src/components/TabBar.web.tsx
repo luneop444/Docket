@@ -11,7 +11,7 @@ import { CHANGE_EVENT, MOVE_EVENT } from './contentMove';
 import { forget, isStale, pictureFailure, pictureLeftOut, pictureOf, sliceAt, type PagePicture, type Slice } from './pagePicture';
 import { BEND, SPEC } from './glassPicture';
 import { TabCompaniesIcon, TabPaycheckIcon, TabTodayIcon } from './Icons';
-import { BAR_STRETCH, LENS_TALL, lensAt, REST, SHOW_SCREEN_MS, SWITCH_MS, type LensState } from './tabLens';
+import { BAR_STRETCH, LENS_TALL, lensAt, REST, SWITCH_MS, type LensState } from './tabLens';
 
 export { mapData, scrollerUnder };
 
@@ -43,10 +43,10 @@ const CORNER_LAG = 0.28;
 /** The lens's canvas: as big as the lens gets, moved with it, so it draws no more than it must. */
 const LENS_CV_H = Math.ceil(PILL_H * LENS_TALL) + 2;
 /**
- * The lifted lens's rim. Dark: measured from the recording, a 1pt line at 30% white (106-126
- * over the bar's 42). Light: the app's own glass rim, already a bright one.
+ * The lifted lens's rim, drawn by its glass. Dark: measured from the recording, a 1pt line at
+ * 30% white (106-126 over the bar's 42). Light: the all-round line of the app's glass rim (45%).
  */
-const LENS_RIM = isDark ? 'inset 0 0 0 1px rgba(255,255,255,0.30)' : GLASS_RIM;
+const LENS_RIM = isDark ? 0.3 : 0.45;
 
 /**
  * Tint, pill and icons from Edward's reference (Reddit's iOS 26 tab bar, 17 Nov): white
@@ -67,10 +67,7 @@ interface Current {
   p: PagePicture;
   /** The slice the glass has loaded. */
   slice: Slice | null;
-  /** Where the page was on the last frame. */
-  at?: DOMRect;
-  /** The screen it's of has been left: it carries on (held where it was) until the new one's ready. */
-  old?: boolean;
+
 }
 
 /**
@@ -90,7 +87,6 @@ export function TabBar() {
   const lensBoxRef = useRef<HTMLDivElement>(null);
   const standRef = useRef<HTMLDivElement>(null);
   const standFillRef = useRef<HTMLDivElement>(null);
-  const lensRimRef = useRef<HTMLDivElement>(null);
   const selRef = useRef<HTMLDivElement>(null);
   const barCv = useRef<HTMLCanvasElement>(null);
   const pillCv = useRef<HTMLCanvasElement>(null);
@@ -100,16 +96,17 @@ export function TabBar() {
   const [tapped, setTapped] = useState<number | null>(null);
   const index = tapped ?? routeIndex;
   // A switch under way (see tabLens.ts): from where, to which tab, since when.
-  const anim = useRef({ on: false, from: 0, to: routeIndex, t0: 0, shown: true, href: '' });
+  // t0 stays unset for the two frames the new screen takes to render, so none of the lens's
+  // frames are lost to it.
+  const anim = useRef<{ on: boolean; from: number; to: number; t0: number | null; waited: number }>({ on: false, from: 0, to: routeIndex, t0: null, waited: 0 });
   const [moving, setMoving] = useState(false);
   const geo = useRef({ tabW: 0, width: 0 });
   const liveRef = useRef(false);
   // The glass is live for the screen its picture was taken of.
   const [liveFor, setLiveFor] = useState<string | null>(null);
-  // Right after a switch the glass keeps its last frame for a moment rather than blinking to the
-  // stand-in, since the new screen's picture is usually ready within a few frames.
-  const [grace, setGrace] = useState(false);
-  const live = liveFor === path || (grace && liveFor !== null);
+  // Only ever for the screen that's showing. Holding the last screen's picture across a switch
+  // showed that screen through the glass (leaving Today: its lime card, round the bar).
+  const live = liveFor === path;
   // Prototype diagnosis: open any page with ?glass=debug to see what the glass did last.
   const [debug] = useState(() => {
     if (typeof window === 'undefined') return false;
@@ -148,7 +145,7 @@ export function TabBar() {
     if (!tw) return;
     // Where the lens is now (at rest when nothing's switching).
     const a = anim.current;
-    const st: LensState = a.on ? lensAt(performance.now() - a.t0) : REST;
+    const st: LensState = !a.on ? REST : a.t0 === null ? lensAt(0) : lensAt(performance.now() - a.t0);
     const to = PAD + a.to * tw + tw / 2;
     const cx = a.on ? a.from + (to - a.from) * st.pos : to;
     const lw = tw * st.wide, lh = PILL_H * (1 + (LENS_TALL - 1) * st.lift);
@@ -170,21 +167,19 @@ export function TabBar() {
       sel.style.clipPath = `inset(${t}px ${nw + ROOM * 2 - l - lw}px ${t}px ${l}px round ${lr}px)`;
     }
     // The plain stand-in, for when the glass isn't live.
-    const sd = standRef.current, sf = standFillRef.current, rm = lensRimRef.current;
-    for (const el of [sd, rm]) {
-      if (!el) continue;
-      el.style.transform = `translate3d(${ROOM + cx - lw / 2}px, ${ROOM + (TAB_PILL - lh) / 2}px, 0)`;
-      el.style.width = `${lw}px`;
-      el.style.height = `${lh}px`;
-      el.style.borderRadius = `${lr}px`;
+    // Hidden under live glass, so left alone then: resizing it is layout work on every frame.
+    const sd = standRef.current, sf = standFillRef.current;
+    if (sd && sf && (!liveRef.current || !a.on)) {
+      sd.style.transform = `translate3d(${ROOM + cx - lw / 2}px, ${ROOM + (TAB_PILL - lh) / 2}px, 0)`;
+      sd.style.width = `${lw}px`;
+      sd.style.height = `${lh}px`;
+      sd.style.borderRadius = `${lr}px`;
+      sd.style.boxShadow = st.rim > 0.01 ? GLASS_RIM : 'none';
+      sf.style.opacity = String(st.fill);
     }
-    if (sf) sf.style.opacity = String(st.fill);
-    if (rm) rm.style.opacity = String(st.rim);
     const g = gls.current, p = pic.current;
     if (!g || !p) return;
-    // A screen just left is held where it was until the new one's picture is in.
-    const cr = p.old && p.at ? p.at : p.p.el.getBoundingClientRect();
-    p.at = cr;
+    const cr = p.p.el.getBoundingClientRect();
     // The slice holding the bar and everything its rim reads.
     const reach = glassReach(TAB_PILL);
     const sl = sliceAt(p.p, br.top - cr.top - reach, TAB_PILL + reach * 2);
@@ -227,17 +222,21 @@ export function TabBar() {
       // Lifted into a lens it has the glass's full rim, as in the recording.
       pillSpec: SPEC * st.rim,
       pillR: lr,
+      rimA: LENS_RIM * st.rim,
       barTint: BAR_TINT_GL,
       pillTint: [PILL_TINT_GL[0], PILL_TINT_GL[1], PILL_TINT_GL[2], PILL_TINT_GL[3] * st.fill] as [number, number, number, number],
     };
-    g.bar.draw({ ...base, outOrigin: [br.left, br.top], outSize: [br.width, br.height], bufSize: [nr.width, nr.height], isPill: false });
+    // Mid-switch the bar's glass isn't redrawn: it only stretches (2.3%), which its canvas does
+    // with it, and each WebGL draw is a cost on the frame.
+    if (!a.on) g.bar.draw({ ...base, outOrigin: [br.left, br.top], outSize: [br.width, br.height], bufSize: [nr.width, nr.height], isPill: false });
     g.pill.draw({ ...base, outOrigin: [xr.left + lx, xr.top + ly], outSize: [tw, LENS_CV_H], isPill: true });
     // The content changed size (a section opened): its new picture comes once nothing scrolls.
-    if (!p.old && isStale(p.p.el)) takePicture.current();
+    if (isStale(p.p.el)) takePicture.current();
   }, [scale, debug]);
 
   // The screen's picture, shared and taken once it settles.
   const retries = useRef(0);
+  const picLater = useRef(false);
   const takePicture = useRef<() => void>(() => {});
   const picture = useCallback(() => {
     const bar = barRef.current;
@@ -252,6 +251,13 @@ export function TabBar() {
     // A screen too short to scroll: the whole app root, less the bar itself.
     const content = ((scroller?.firstElementChild as HTMLElement | null) ?? document.getElementById('root')) as HTMLElement | null;
     if (!content) return setNote('nothing under the bar to draw');
+    // Mid-switch, only a picture taken ahead of time (cheap to fetch). Taking one holds the main
+    // thread (most of a second on an iPhone), where the lens is drawn, so it would freeze: it's
+    // taken once the switch is done, and the plain stand-in shows until then.
+    if (anim.current.on && isStale(content)) {
+      picLater.current = true;
+      return;
+    }
     setNote('picturing the screen');
     const at = path;
     void pictureOf(content, bar.parentElement).then((p) => {
@@ -287,11 +293,16 @@ export function TabBar() {
         return oy === 'auto' || oy === 'scroll';
       });
       for (const e of all) {
+        // Not while a switch is drawing (see picture()).
+        while (anim.current.on) await new Promise((r) => setTimeout(r, 150));
         const content = e.firstElementChild as HTMLElement;
         if (!isStale(content)) continue;
         const p = await pictureOf(content, bar.parentElement);
         // Its frosted copy too: making that on the switch was most of what was left of the wait.
-        for (const sl of p?.slices ?? []) frostSlice(sl, p!.scale);
+        for (const sl of p?.slices ?? []) {
+          while (anim.current.on) await new Promise((r) => setTimeout(r, 150));
+          frostSlice(sl, p!.scale);
+        }
         await new Promise((r) => setTimeout(r, 300));
       }
       busy = false;
@@ -341,18 +352,13 @@ export function TabBar() {
   // for a screen still settling (a short one like Paycheck never scrolls to prompt another);
   // it costs nothing when the picture is unchanged.
   useEffect(() => {
-    // The last screen's picture carries on, held still, so the lens keeps drawing while it
-    // settles; the new one replaces it as soon as it's in.
-    if (pic.current) pic.current.old = true;
+    pic.current = null;
     retries.current = 0;
-    setGrace(true);
-    const g = setTimeout(() => setGrace(false), 400);
     let raf = requestAnimationFrame(() => (raf = requestAnimationFrame(() => picture())));
     const t = setTimeout(() => picture(), 900);
     return () => {
       cancelAnimationFrame(raf);
       clearTimeout(t);
-      clearTimeout(g);
     };
   }, [path, picture]);
 
@@ -370,7 +376,7 @@ export function TabBar() {
     // Re-sorted in place (same size): picture it again, keeping the old one up until then.
     const changed = () => {
       const p = pic.current;
-      if (!p || p.old) return;
+      if (!p) return;
       forget(p.p.el);
       void picture();
     };
@@ -395,17 +401,21 @@ export function TabBar() {
   const run = useRef(0);
   const step = useCallback(() => {
     const a = anim.current;
-    const t = performance.now() - a.t0;
-    if (!a.shown && t >= SHOW_SCREEN_MS) {
-      a.shown = true;
-      router.navigate(a.href as (typeof TABS)[number]['href']);
+    if (a.t0 === null) {
+      if (++a.waited >= 2) a.t0 = performance.now();
+      run.current = requestAnimationFrame(step);
+      return;
     }
-    if (t >= SWITCH_MS) {
+    if (performance.now() - a.t0 >= SWITCH_MS) {
       a.on = false;
       run.current = 0;
       frame();
       setMoving(false);
       setTapped(null);
+      if (picLater.current) {
+        picLater.current = false;
+        takePicture.current();
+      }
       return;
     }
     frame();
@@ -435,12 +445,12 @@ export function TabBar() {
     }
     // From wherever the lens is now, so a second tap mid-switch carries on from there.
     let from = PAD + a.to * tw + tw / 2;
-    if (a.on) {
-      const st = lensAt(performance.now() - a.t0);
-      from = a.from + (from - a.from) * st.pos;
-      if (!a.shown) router.navigate(a.href as (typeof TABS)[number]['href']);
-    }
-    anim.current = { on: true, from, to: i, t0: performance.now(), shown: false, href };
+    if (a.on && a.t0 !== null) from = a.from + (from - a.from) * lensAt(performance.now() - a.t0).pos;
+    else if (a.on) from = a.from;
+    anim.current = { on: true, from, to: i, t0: null, waited: 0 };
+    // The screen first, while nothing's moving: rendering it holds the main thread, where the
+    // lens is drawn. As the old pill did (it slid on the compositor after the switch).
+    router.navigate(href);
     setTapped(i);
     setMoving(true);
     cancelAnimationFrame(run.current);
@@ -494,7 +504,6 @@ export function TabBar() {
             <div ref={standFillRef} style={S.standFill} />
           </div>
           <canvas ref={pillCv} style={{ ...S.lensCv, width: tabW || 0, opacity: live ? 1 : 0 }} />
-          <div ref={lensRimRef} style={S.lensRim} />
         </div>
         {/* Every tab in its selected look, shown only inside the lens: colour comes on as it passes. */}
         <div ref={selRef} aria-hidden style={S.selBox}>
@@ -557,7 +566,6 @@ const S: Record<string, CSSProperties> = {
   lensBox: { position: 'absolute', left: -ROOM, top: -ROOM, right: -ROOM, bottom: -ROOM, pointerEvents: 'none' },
   stand: { position: 'absolute', left: 0, top: 0, width: 0, height: 0, overflow: 'hidden' },
   lensCv: { position: 'absolute', left: 0, top: 0, height: LENS_CV_H, transition: 'opacity 120ms', pointerEvents: 'none', willChange: 'transform' },
-  lensRim: { position: 'absolute', left: 0, top: 0, width: 0, height: 0, opacity: 0, boxShadow: LENS_RIM },
   standFill: { position: 'absolute', inset: 0, background: PILL_TINT },
   selBox: { position: 'absolute', left: -ROOM, top: -ROOM, right: -ROOM, bottom: -ROOM, pointerEvents: 'none' },
   selRow: { position: 'absolute', inset: ROOM, display: 'flex', padding: PAD },
