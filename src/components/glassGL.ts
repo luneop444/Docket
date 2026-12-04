@@ -36,6 +36,14 @@ uniform float pillSpec;   // the pill's own rim shading (0: none)
 uniform vec4 barTint;     // colour and strength of the bar's tint
 uniform vec4 pillTint;    // colour and strength of the pill's tint
 uniform float isPill;     // 0 draws the bar, 1 draws the pill
+uniform float pillR;      // the pill's corner radius, css px
+uniform vec2 bufPx;       // this canvas's buffer, device px (it may be drawn stretched)
+
+// Signed distance to a rounded box, css px: negative inside.
+float box(vec2 at, vec2 o, vec2 sz, float r) {
+  vec2 q = abs(at - (o + sz * 0.5)) - (sz * 0.5 - vec2(r));
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
 
 vec3 readPage(vec2 at) {
   // Past the picture (the screen's edge, or the end of a piece) the nearest edge carries on.
@@ -62,9 +70,10 @@ float barShade(vec2 at) {
 }
 
 void main() {
-  vec2 css = vec2(gl_FragCoord.x, outSize.y * scale - gl_FragCoord.y) / scale;
+  vec2 css = vec2(gl_FragCoord.x, bufPx.y - gl_FragCoord.y) / bufPx * outSize;
   vec2 at = outOrigin + css;
   vec3 col;
+  float alpha = 1.0;
   if (isPill < 0.5) {
     col = vec3(throughBar(at, 0, chroma.r), throughBar(at, 1, chroma.g), throughBar(at, 2, chroma.b));
     col *= barShade(at);
@@ -80,11 +89,15 @@ void main() {
     // Not the bar's rim shading: the pill sits 4pt inside the bar, right on the bar's bright rim
     // band, which then ran round the pill like an outline.
     if (pillSpec > 0.0) c *= barShade(at + d);
-    c = mix(c, barTint.rgb, barTint.a);
+    // The bar's tint only where the bar is: lifted, the lens stands out above and below it.
+    float inBar = clamp(0.5 - box(at, barOrigin, barSize, barSize.y * 0.5) * scale, 0.0, 1.0);
+    c = mix(c, mix(c, barTint.rgb, barTint.a), inBar);
     c *= max(0.0, 1.0 + pillSpec * 128.0 / 255.0 - pillSpec * m.b);
     col = mix(c, pillTint.rgb, pillTint.a);
+    // The pill draws its own edge, so its canvas can be bigger than it and it can change shape.
+    alpha = clamp(0.5 - box(at, pillOrigin, pillSize, pillR) * scale, 0.0, 1.0);
   }
-  gl_FragColor = vec4(min(col, vec3(1.0)), 1.0);
+  gl_FragColor = vec4(min(col, vec3(1.0)), alpha);
 }
 `;
 
@@ -107,6 +120,10 @@ export interface Frame {
   barTint: [number, number, number, number];
   pillTint: [number, number, number, number];
   isPill: boolean;
+  /** The pill's corner radius; defaults to a capsule. */
+  pillR?: number;
+  /** The canvas's own size, css px, when it's drawn stretched (outSize is then its size on screen). */
+  bufSize?: [number, number];
 }
 
 export interface Glass {
@@ -189,7 +206,8 @@ function makeGlass(canvas: HTMLCanvasElement): Glass | null {
     },
     ready: () => hasPage && hasMaps,
     draw(f) {
-      const w = Math.max(1, Math.round(f.outSize[0] * f.scale)), h = Math.max(1, Math.round(f.outSize[1] * f.scale));
+      const bs = f.bufSize ?? f.outSize;
+      const w = Math.max(1, Math.round(bs[0] * f.scale)), h = Math.max(1, Math.round(bs[1] * f.scale));
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
@@ -212,6 +230,8 @@ function makeGlass(canvas: HTMLCanvasElement): Glass | null {
       gl.uniform4f(u('barTint'), ...f.barTint);
       gl.uniform4f(u('pillTint'), ...f.pillTint);
       gl.uniform1f(u('isPill'), f.isPill ? 1 : 0);
+      gl.uniform1f(u('pillR'), f.pillR ?? f.pillSize[1] / 2);
+      gl.uniform2f(u('bufPx'), w, h);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     },
   };

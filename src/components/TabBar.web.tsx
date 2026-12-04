@@ -1,6 +1,6 @@
 import { router, usePathname } from 'expo-router';
 import { tapActiveTab } from './tabTop';
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createGlass, type Glass } from './glassGL';
 import { needsYou } from '../logic/claims';
 import { useClaims } from '../state/useClaims';
@@ -11,11 +11,13 @@ import { CHANGE_EVENT, MOVE_EVENT } from './contentMove';
 import { forget, isStale, pictureFailure, pictureLeftOut, pictureOf, sliceAt, type PagePicture, type Slice } from './pagePicture';
 import { BEND, SPEC } from './glassPicture';
 import { TabCompaniesIcon, TabPaycheckIcon, TabTodayIcon } from './Icons';
+import { BAR_STRETCH, LENS_TALL, lensAt, REST, SHOW_SCREEN_MS, SWITCH_MS, type LensState } from './tabLens';
 
 export { mapData, scrollerUnder };
 
 /** Debug only: draws the exact part of the picture the glass just took in, so a screenshot shows what it holds. */
-function showTexture(f: HTMLCanvasElement, sl: { top: number }, cr: DOMRect, br: DOMRect, scale: number) {
+type Box = { left: number; top: number; width: number; height: number };
+function showTexture(f: HTMLCanvasElement, sl: { top: number }, cr: Box, br: Box, scale: number) {
   const out = document.getElementById('glass-debug-texture') as HTMLCanvasElement | null;
   if (!out) return;
   out.width = Math.round(br.width * 2);
@@ -34,8 +36,17 @@ const TABS = [
 
 const PAD = 4;
 const PILL_H = TAB_PILL - PAD * 2;
-const SLIDE_MS = 320;
-const SLIDE = `transform ${SLIDE_MS}ms cubic-bezier(0.2, 0.8, 0.2, 1)`;
+/** Room round the bar for the lifted lens, which stands out above and below it. */
+const ROOM = Math.ceil((PILL_H * LENS_TALL - TAB_PILL) / 2) + 4;
+/** How much rounder than a capsule the lifted lens is (its corners grow less than its height). */
+const CORNER_LAG = 0.28;
+/** The lens's canvas: as big as the lens gets, moved with it, so it draws no more than it must. */
+const LENS_CV_H = Math.ceil(PILL_H * LENS_TALL) + 2;
+/**
+ * The lifted lens's rim. Dark: measured from the recording, a 1pt line at 30% white (106-126
+ * over the bar's 42). Light: the app's own glass rim, already a bright one.
+ */
+const LENS_RIM = isDark ? 'inset 0 0 0 1px rgba(255,255,255,0.30)' : GLASS_RIM;
 
 /**
  * Tint, pill and icons from Edward's reference (Reddit's iOS 26 tab bar, 17 Nov): white
@@ -56,6 +67,10 @@ interface Current {
   p: PagePicture;
   /** The slice the glass has loaded. */
   slice: Slice | null;
+  /** Where the page was on the last frame. */
+  at?: DOMRect;
+  /** The screen it's of has been left: it carries on (held where it was) until the new one's ready. */
+  old?: boolean;
 }
 
 /**
@@ -71,14 +86,24 @@ export function TabBar() {
   const todo = useClaims().filter(needsYou).length;
   const { pillBottom } = useTabSpace();
   const barRef = useRef<HTMLDivElement>(null);
-  const pillRef = useRef<HTMLDivElement>(null);
+  const barBgRef = useRef<HTMLDivElement>(null);
+  const lensBoxRef = useRef<HTMLDivElement>(null);
+  const standRef = useRef<HTMLDivElement>(null);
+  const standFillRef = useRef<HTMLDivElement>(null);
+  const lensRimRef = useRef<HTMLDivElement>(null);
+  const selRef = useRef<HTMLDivElement>(null);
   const barCv = useRef<HTMLCanvasElement>(null);
   const pillCv = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(0);
   const routeIndex = Math.max(0, TABS.findIndex((t) => t.href === path));
-  // The pill moves on the tap, before the next screen starts rendering.
+  // The lens leaves on the tap; the next screen shows as it arrives.
   const [tapped, setTapped] = useState<number | null>(null);
   const index = tapped ?? routeIndex;
+  // A switch under way (see tabLens.ts): from where, to which tab, since when.
+  const anim = useRef({ on: false, from: 0, to: routeIndex, t0: 0, shown: true, href: '' });
+  const [moving, setMoving] = useState(false);
+  const geo = useRef({ tabW: 0, width: 0 });
+  const liveRef = useRef(false);
   // The glass is live for the screen its picture was taken of.
   const [liveFor, setLiveFor] = useState<string | null>(null);
   // Right after a switch the glass keeps its last frame for a moment rather than blinking to the
@@ -106,6 +131,10 @@ export function TabBar() {
   }, []);
 
   const tabW = width ? (width - PAD * 2) / TABS.length : 0;
+  useLayoutEffect(() => {
+    geo.current = { tabW, width };
+    liveRef.current = live;
+  });
   const scale = typeof window === 'undefined' ? 1 : Math.min(2, window.devicePixelRatio || 1);
 
   const gls = useRef<{ bar: Glass; pill: Glass } | null>(null);
@@ -113,9 +142,49 @@ export function TabBar() {
 
   // One frame: where the page, the bar and the pill are now.
   const frame = useCallback(() => {
-    const g = gls.current, p = pic.current, bar = barRef.current, pill = pillRef.current;
-    if (!g || !p || !bar || !pill) return;
-    const cr = p.p.el.getBoundingClientRect(), br = bar.getBoundingClientRect(), pr = pill.getBoundingClientRect();
+    const nav = barRef.current, box = lensBoxRef.current, bg = barBgRef.current;
+    if (!nav || !box || !bg) return;
+    const { tabW: tw, width: nw } = geo.current;
+    if (!tw) return;
+    // Where the lens is now (at rest when nothing's switching).
+    const a = anim.current;
+    const st: LensState = a.on ? lensAt(performance.now() - a.t0) : REST;
+    const to = PAD + a.to * tw + tw / 2;
+    const cx = a.on ? a.from + (to - a.from) * st.pos : to;
+    const lw = tw * st.wide, lh = PILL_H * (1 + (LENS_TALL - 1) * st.lift);
+    const lr = lh / 2 - CORNER_LAG * (lh - PILL_H);
+    const sx = 1 + BAR_STRETCH.x * st.stretch, sy = 1 + BAR_STRETCH.y * st.stretch;
+    // Read before writing, so the frame doesn't lay the page out twice. The bar stretches about
+    // its centre, so its box is worked out rather than read.
+    const nr = nav.getBoundingClientRect(), xr = box.getBoundingClientRect();
+    const br = { left: nr.left - (nr.width * (sx - 1)) / 2, top: nr.top - (nr.height * (sy - 1)) / 2, width: nr.width * sx, height: nr.height * sy };
+    const pr = { left: nr.left + cx - lw / 2, top: nr.top + (TAB_PILL - lh) / 2, width: lw, height: lh };
+    bg.style.transform = st.stretch ? `scale(${sx}, ${sy})` : '';
+    const lx = ROOM + cx - tw / 2, ly = ROOM + (TAB_PILL - LENS_CV_H) / 2;
+    const lc = pillCv.current;
+    if (lc) lc.style.transform = `translate3d(${lx}px, ${ly}px, 0)`;
+    // The selected look shows only inside the lens.
+    const sel = selRef.current;
+    if (sel) {
+      const l = ROOM + cx - lw / 2, t = ROOM + (TAB_PILL - lh) / 2;
+      sel.style.clipPath = `inset(${t}px ${nw + ROOM * 2 - l - lw}px ${t}px ${l}px round ${lr}px)`;
+    }
+    // The plain stand-in, for when the glass isn't live.
+    const sd = standRef.current, sf = standFillRef.current, rm = lensRimRef.current;
+    for (const el of [sd, rm]) {
+      if (!el) continue;
+      el.style.transform = `translate3d(${ROOM + cx - lw / 2}px, ${ROOM + (TAB_PILL - lh) / 2}px, 0)`;
+      el.style.width = `${lw}px`;
+      el.style.height = `${lh}px`;
+      el.style.borderRadius = `${lr}px`;
+    }
+    if (sf) sf.style.opacity = String(st.fill);
+    if (rm) rm.style.opacity = String(st.rim);
+    const g = gls.current, p = pic.current;
+    if (!g || !p) return;
+    // A screen just left is held where it was until the new one's picture is in.
+    const cr = p.old && p.at ? p.at : p.p.el.getBoundingClientRect();
+    p.at = cr;
     // The slice holding the bar and everything its rim reads.
     const reach = glassReach(TAB_PILL);
     const sl = sliceAt(p.p, br.top - cr.top - reach, TAB_PILL + reach * 2);
@@ -150,19 +219,21 @@ export function TabBar() {
       pillSize: [pr.width, pr.height] as [number, number],
       scale,
       barK: glassK(TAB_PILL),
-      lensK: glassK(pr.height),
+      lensK: glassK(lh),
       chroma: GLASS_CHROMA,
       spec: SPEC,
-      // No rim on the selection pill: inside the bar its bright top and dark bottom read as an
+      // No rim on the resting pill: inside the bar its bright top and dark bottom read as an
       // outline. It's told apart by its grey against the bar's white, as in iOS 26's tab bar.
-      pillSpec: 0,
+      // Lifted into a lens it has the glass's full rim, as in the recording.
+      pillSpec: SPEC * st.rim,
+      pillR: lr,
       barTint: BAR_TINT_GL,
-      pillTint: PILL_TINT_GL,
+      pillTint: [PILL_TINT_GL[0], PILL_TINT_GL[1], PILL_TINT_GL[2], PILL_TINT_GL[3] * st.fill] as [number, number, number, number],
     };
-    g.bar.draw({ ...base, outOrigin: [br.left, br.top], outSize: [br.width, br.height], isPill: false });
-    g.pill.draw({ ...base, outOrigin: [pr.left, pr.top], outSize: [pr.width, pr.height], isPill: true });
+    g.bar.draw({ ...base, outOrigin: [br.left, br.top], outSize: [br.width, br.height], bufSize: [nr.width, nr.height], isPill: false });
+    g.pill.draw({ ...base, outOrigin: [xr.left + lx, xr.top + ly], outSize: [tw, LENS_CV_H], isPill: true });
     // The content changed size (a section opened): its new picture comes once nothing scrolls.
-    if (isStale(p.p.el)) takePicture.current();
+    if (!p.old && isStale(p.p.el)) takePicture.current();
   }, [scale, debug]);
 
   // The screen's picture, shared and taken once it settles.
@@ -270,7 +341,9 @@ export function TabBar() {
   // for a screen still settling (a short one like Paycheck never scrolls to prompt another);
   // it costs nothing when the picture is unchanged.
   useEffect(() => {
-    pic.current = null;
+    // The last screen's picture carries on, held still, so the lens keeps drawing while it
+    // settles; the new one replaces it as soon as it's in.
+    if (pic.current) pic.current.old = true;
     retries.current = 0;
     setGrace(true);
     const g = setTimeout(() => setGrace(false), 400);
@@ -297,7 +370,7 @@ export function TabBar() {
     // Re-sorted in place (same size): picture it again, keeping the old one up until then.
     const changed = () => {
       const p = pic.current;
-      if (!p) return;
+      if (!p || p.old) return;
       forget(p.p.el);
       void picture();
     };
@@ -317,27 +390,64 @@ export function TabBar() {
     };
   }, [frame, picture]);
 
-  useEffect(() => {
-    if (tapped === null) return;
-    let raf = 0;
-    const t0 = performance.now();
-    const step = () => {
+  // The switch, drawn every frame until it's done (tabLens.ts). The new screen shows as the
+  // lens arrives, as in the recording.
+  const run = useRef(0);
+  const step = useCallback(() => {
+    const a = anim.current;
+    const t = performance.now() - a.t0;
+    if (!a.shown && t >= SHOW_SCREEN_MS) {
+      a.shown = true;
+      router.navigate(a.href as (typeof TABS)[number]['href']);
+    }
+    if (t >= SWITCH_MS) {
+      a.on = false;
+      run.current = 0;
       frame();
-      if (performance.now() - t0 < SLIDE_MS + 80) raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [tapped, frame]);
+      setMoving(false);
+      setTapped(null);
+      return;
+    }
+    frame();
+    run.current = requestAnimationFrame(step);
+  }, [frame]);
+  useEffect(() => () => cancelAnimationFrame(run.current), []);
+
+  // Settled on a tab some other way (a link, the back button): the pill goes straight there.
+  useLayoutEffect(() => {
+    if (anim.current.on) return;
+    anim.current.to = index;
+    frame();
+  }, [index, tabW, frame]);
 
   const go = (i: number, href: (typeof TABS)[number]['href']) => {
     // Already here: back to the top, as on iOS.
     if (i === index) return tapActiveTab(href);
+    const a = anim.current, tw = geo.current.tabW;
+    const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || !tw) {
+      // No lift and no slide for reduced motion (WCAG 2.3.3): it's just there.
+      a.on = false;
+      a.to = i;
+      frame();
+      router.navigate(href);
+      return;
+    }
+    // From wherever the lens is now, so a second tap mid-switch carries on from there.
+    let from = PAD + a.to * tw + tw / 2;
+    if (a.on) {
+      const st = lensAt(performance.now() - a.t0);
+      from = a.from + (from - a.from) * st.pos;
+      if (!a.shown) router.navigate(a.href as (typeof TABS)[number]['href']);
+    }
+    anim.current = { on: true, from, to: i, t0: performance.now(), shown: false, href };
     setTapped(i);
-    // Let the slide start on the next frame, then switch screens.
-    requestAnimationFrame(() => requestAnimationFrame(() => router.navigate(href)));
+    setMoving(true);
+    cancelAnimationFrame(run.current);
+    run.current = requestAnimationFrame(step);
   };
 
-  const x = PAD + index * tabW;
+  const badge = todo ? <span aria-hidden style={S.badge}>{todo > 9 ? '9+' : todo}</span> : null;
   return (
     <div style={{ ...S.wrap, bottom: pillBottom }}>
       {debug ? (
@@ -346,20 +456,19 @@ export function TabBar() {
           <canvas id="glass-debug-texture" style={{ display: 'block', width: '100%', height: 48, marginTop: 4, background: '#f0f' }} />
         </div>
       ) : null}
-      <nav ref={barRef} style={S.bar} aria-label="Main">
-        <canvas ref={barCv} aria-hidden style={{ ...S.cv, opacity: live ? 1 : 0 }} />
-        <div
-          ref={pillRef}
-          aria-hidden
-          onTransitionEnd={() => setTapped(null)}
-          style={{ ...S.pill, width: tabW || 0, transform: `translate3d(${x}px, 0, 0)` }}
-        >
-          <canvas ref={pillCv} style={{ ...S.cv, opacity: live ? 1 : 0, borderRadius: PILL_H / 2 }} />
+      <nav ref={barRef} style={S.nav} aria-label="Main">
+        {/* The bar's glass, which stretches a little while the lens moves. */}
+        {/* Its blur is only for the stand-in: under the live glass it would be redone on every frame of the stretch. */}
+        <div ref={barBgRef} style={live ? { ...S.bar, backdropFilter: 'none', WebkitBackdropFilter: 'none' } : S.bar}>
+          <canvas ref={barCv} aria-hidden style={{ ...S.cv, opacity: live ? 1 : 0 }} />
+          <div style={S.rim} />
         </div>
-        <div style={S.rim} />
+        {/* Every tab in its plain look. Under the lens they're hidden by it. */}
         <div style={S.row}>
           {TABS.map(({ href, label, Icon }, i) => {
             const on = i === index;
+            // At rest the selected look above stands for this tab, and the two mustn't double up.
+            const under = on && !moving;
             return (
               // Screens, not panels: buttons in the nav, the current one marked as the page (WCAG
               // 1.3.1: role="tab" outside a tablist read as a broken group).
@@ -371,16 +480,48 @@ export function TabBar() {
                 onClick={() => go(i, href)}
                 style={S.tab}
               >
-                <span style={S.iconBox}>
-                  <Icon on={on} c={on ? color.tabOn : color.ink} />
-                  {/* The count is in the tab's name ("Claims, 1 needs you"), so the badge itself is hidden: its
-                      digit ahead of "Claims" made the visible text read "1Claims" (WCAG 2.5.3). */}
-                  {href === '/paycheck' && todo ? <span aria-hidden style={S.badge}>{todo > 9 ? '9+' : todo}</span> : null}
+                <span style={{ ...S.iconBox, visibility: under ? 'hidden' : undefined }}>
+                  <Icon on={false} c={color.ink} />
                 </span>
-                <span style={S.label}>{label}</span>
+                <span style={{ ...S.label, visibility: under ? 'hidden' : undefined }}>{label}</span>
               </button>
             );
           })}
+        </div>
+        {/* The pill, and the lens it lifts into. Its canvas has room round the bar to stand out. */}
+        <div ref={lensBoxRef} aria-hidden style={S.lensBox}>
+          <div ref={standRef} style={{ ...S.stand, opacity: live ? 0 : 1 }}>
+            <div ref={standFillRef} style={S.standFill} />
+          </div>
+          <canvas ref={pillCv} style={{ ...S.lensCv, width: tabW || 0, opacity: live ? 1 : 0 }} />
+          <div ref={lensRimRef} style={S.lensRim} />
+        </div>
+        {/* Every tab in its selected look, shown only inside the lens: colour comes on as it passes. */}
+        <div ref={selRef} aria-hidden style={S.selBox}>
+          <div style={S.selRow}>
+            {TABS.map(({ href, label, Icon }) => (
+              <span key={href} style={S.tab}>
+                <span style={S.iconBox}>
+                  <Icon on c={color.tabOn} />
+                </span>
+                <span style={S.label}>{label}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+        {/* The count stays on top of both looks. It's in the tab's name ("Claims, 1 needs you"), so
+            the badge itself is hidden: its digit ahead of "Claims" made the visible text read
+            "1Claims" (WCAG 2.5.3). */}
+        <div aria-hidden style={S.badgeRow}>
+          {TABS.map(({ href, label, Icon }) => (
+            <span key={href} style={S.tab}>
+              <span style={{ ...S.iconBox, visibility: 'hidden' }}>
+                <Icon on={false} c={color.ink} />
+                {href === '/paycheck' && badge ? <span style={{ ...S.badgeAt, visibility: 'visible' }}>{badge}</span> : null}
+              </span>
+              <span style={{ ...S.label, visibility: 'hidden' }}>{label}</span>
+            </span>
+          ))}
         </div>
       </nav>
     </div>
@@ -390,19 +531,20 @@ export function TabBar() {
 const S: Record<string, CSSProperties> = {
   wrap: { position: 'absolute', left: 20, right: 20, pointerEvents: 'none' },
   debug: { position: 'absolute', bottom: TAB_PILL + 8, left: 0, right: 0, textAlign: 'center', fontSize: 12, color: color.ink, background: 'rgba(255,255,255,0.9)', borderRadius: 8, padding: 4 },
+  nav: { position: 'relative', height: TAB_PILL, pointerEvents: 'auto' },
   // Stand-in glass while things move: the same tint over the page, frosted the same.
   bar: {
-    position: 'relative',
-    height: TAB_PILL,
+    position: 'absolute',
+    inset: 0,
     borderRadius: TAB_PILL / 2,
     overflow: 'hidden',
-    pointerEvents: 'auto',
     ...GLASS_STANDIN,
     // No dark hairline round the bar. The selection pill sits 4pt inside it, so the hairline and
     // the 4pt of bright bar between them drew a ring round the pill, read as a stroke. The bar
     // floats over scrolling content and is held apart by its lift and blur; cards keep the
     // hairline, where it's their edge against the canvas.
     boxShadow: glassLift,
+    willChange: 'transform',
   },
   cv: { position: 'absolute', inset: 0, width: '100%', height: '100%', transition: 'opacity 120ms', pointerEvents: 'none' },
   rim: {
@@ -412,17 +554,14 @@ const S: Record<string, CSSProperties> = {
     pointerEvents: 'none',
     boxShadow: GLASS_RIM,
   },
-  pill: {
-    position: 'absolute',
-    top: PAD,
-    left: 0,
-    height: PILL_H,
-    borderRadius: PILL_H / 2,
-    background: PILL_TINT,
-    pointerEvents: 'none',
-    transition: SLIDE,
-    willChange: 'transform',
-  },
+  lensBox: { position: 'absolute', left: -ROOM, top: -ROOM, right: -ROOM, bottom: -ROOM, pointerEvents: 'none' },
+  stand: { position: 'absolute', left: 0, top: 0, width: 0, height: 0, overflow: 'hidden' },
+  lensCv: { position: 'absolute', left: 0, top: 0, height: LENS_CV_H, transition: 'opacity 120ms', pointerEvents: 'none', willChange: 'transform' },
+  lensRim: { position: 'absolute', left: 0, top: 0, width: 0, height: 0, opacity: 0, boxShadow: LENS_RIM },
+  standFill: { position: 'absolute', inset: 0, background: PILL_TINT },
+  selBox: { position: 'absolute', left: -ROOM, top: -ROOM, right: -ROOM, bottom: -ROOM, pointerEvents: 'none' },
+  selRow: { position: 'absolute', inset: ROOM, display: 'flex', padding: PAD },
+  badgeRow: { position: 'absolute', inset: 0, display: 'flex', padding: PAD, pointerEvents: 'none' },
   row: { position: 'absolute', inset: 0, display: 'flex', padding: PAD },
   tab: {
     flex: 1,
@@ -441,10 +580,9 @@ const S: Record<string, CSSProperties> = {
   label: { ...(type.labelTab as CSSProperties), lineHeight: `${type.labelTab.lineHeight}px`, color: color.ink },
   iconBox: { position: 'relative', display: 'flex' },
   // iOS's tab badge: a count on the icon's top right, in the app's flag red (what needs you).
+  badgeAt: { position: 'absolute', top: -5, left: 14 },
   badge: {
-    position: 'absolute',
-    top: -5,
-    left: 14,
+    display: 'block',
     minWidth: 18,
     height: 18,
     padding: '0 5px',
