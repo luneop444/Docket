@@ -144,6 +144,14 @@ export class Lens {
     };
   }
 
+  /**
+   * Still sliding or lifted? Past this only the fill and the glow are settling: nothing that
+   * moves, so other work can go ahead without it showing.
+   */
+  moving() {
+    return this.held || Math.abs(this.pos.x - this.target) > 0.5 || Math.abs(this.pos.v) > 5 || this.lift.x > 0.05;
+  }
+
   /** Still moving, so worth another frame? */
   busy() {
     return (
