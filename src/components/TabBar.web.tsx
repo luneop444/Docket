@@ -137,9 +137,9 @@ export function TabBar() {
   const placed = useRef(false);
   const downAt = useRef(0);
   const bloomRef = useRef<HTMLDivElement>(null);
-  // Heavy work (taking, frosting, uploading a picture) waits while the lens slides or is
-  // lifted, since it would freeze it; not for the glow and fill settling after.
-  const holdHeavy = () => anim.current.on && (!anim.current.started || lens.current.moving());
+  // Heavy work (taking, frosting, uploading a picture) waits till the switch is settled to the
+  // eye: it holds the main thread, where the lens, fill and glow are drawn.
+  const holdHeavy = () => anim.current.on && (!anim.current.started || !lens.current.quiet());
   const pathRef = useRef(path);
   const [moving, setMoving] = useState(false);
   const geo = useRef({ tabW: 0, width: 0 });
@@ -347,7 +347,7 @@ export function TabBar() {
     // Not while the lens slides or is lifted: taking a picture holds the main thread (most of a
     // second on an iPhone), where the lens is drawn. And mid-switch the screen being left can
     // still be the one found under the bar: a picture "ready" then was the old screen's, and
-    // showed in the bar (Edward's recording, 4 Dec). The plain colour shows till the lens is down.
+    // showed in the bar (Edward's recording, 4 Dec). The plain colour shows till it's settled.
     if (holdHeavy()) {
       picLater.current = true;
       return;
@@ -521,8 +521,8 @@ export function TabBar() {
     lens.current.step((now - a.last) / 1000);
     a.last = now;
     frame();
-    // Down and arrived: the new screen's picture now, while the glow and fill settle.
-    if (picLater.current && !lens.current.moving()) {
+    // Settled to the eye: the new screen's picture now, not after the last trace of glow.
+    if (picLater.current && lens.current.quiet()) {
       picLater.current = false;
       takePicture.current();
     }

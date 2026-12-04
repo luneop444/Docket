@@ -152,6 +152,14 @@ export class Lens {
     return this.held || Math.abs(this.pos.x - this.target) > 0.5 || Math.abs(this.pos.v) > 5 || this.lift.x > 0.05;
   }
 
+  /**
+   * Settled to the eye: down, arrived, the fill back and the glow all but gone (under 1.5%
+   * white). Heavy work waits for this: a hitch while the fill or glow still fades shows.
+   */
+  quiet() {
+    return !this.moving() && this.fill > 0.95 && this.bloom < 0.12;
+  }
+
   /** Still moving, so worth another frame? */
   busy() {
     return (
