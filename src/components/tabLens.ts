@@ -12,6 +12,8 @@
  * 3. The bar itself stretches while the lens moves: 2.3% wider, 1.6% taller, then back.
  * 4. The lens drops back to the pill's size (4 frames), its rim fading first.
  * 5. The grey fill fades back in (8 frames). The whole thing is 24 frames, 400ms.
+ * Throughout, the lens magnifies what's in it (the tab's icon and label too), and at its edges
+ * bends them round, as glass does.
  * In the recording the new screen shows from frame 11, as the lens arrives. Here it shows on the
  * tap, before the lens moves: rendering it holds the main thread, which draws the lens.
  */
@@ -28,6 +30,12 @@ const WIDE = [1, 1, 0.98, 0.97, 0.96, 0.95, 0.945, 0.945, 0.92, 0.92, 0.915, 0.9
 const RIM = [0, 0.3, 0.7, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.3, 0.15, 0];
 /** The pill's grey fill against its resting strength. */
 const FILL = [1, 0.7, 0.3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.15, 0.35, 0.5, 0.65, 0.8, 0.9, 0.95, 1];
+/**
+ * How much the lens magnifies what's in it: the tab's icon and label too. Measured from the
+ * orange icon's height (70px at rest, 81 lifted) and the label's width (101px, 117): 1.16x at
+ * full lift. It outlasts the lens, easing back over the 7 frames after it's dropped.
+ */
+const MAG = [1, 1.011, 1.027, 1.046, 1.075, 1.101, 1.118, 1.134, 1.147, 1.155, 1.16, 1.16, 1.157, 1.155, 1.145, 1.115, 1.1, 1.075, 1.045, 1.035, 1.035, 1.03, 1.02, 1];
 /** How stretched the bar is, 0 to the most (see BAR_STRETCH). */
 const STRETCH = [0, 0.07, 0.21, 0.57, 0.79, 1, 1, 1, 0.86, 0.75, 0.64, 0.5, 0.36, 0.21, 0.14, 0.07, 0];
 
@@ -52,9 +60,10 @@ export interface LensState {
   rim: number;
   fill: number;
   stretch: number;
+  mag: number;
 }
 
-export const REST: LensState = { pos: 1, lift: 0, wide: 1, rim: 0, fill: 1, stretch: 0 };
+export const REST: LensState = { pos: 1, lift: 0, wide: 1, rim: 0, fill: 1, stretch: 0, mag: 1 };
 
 export function lensAt(ms: number): LensState {
   return {
@@ -64,5 +73,6 @@ export function lensAt(ms: number): LensState {
     rim: at(RIM, ms),
     fill: at(FILL, ms),
     stretch: at(STRETCH, ms),
+    mag: at(MAG, ms),
   };
 }

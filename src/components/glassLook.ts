@@ -200,6 +200,9 @@ export function frostSlice(sl: Slice, scale: number, frost = FROST): HTMLCanvasE
   return sl.canvas;
 }
 
+/** Whether a slice is frosted already (frostSlice is then free). */
+export const isFrosted = (sl: Slice) => frostedAlready.has(sl.canvas);
+
 /** The glass's rims with a given shade on the lower inner rim (the system's is 4%). */
 export const rimWith = (shade: number) => (isDark ? glassRim : `inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -1px 0 rgba(0,0,0,${shade}), inset 0 0 0 1px rgba(255,255,255,0.45)`);
 /** The system's colour split, scaled. */
