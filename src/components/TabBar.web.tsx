@@ -137,6 +137,9 @@ export function TabBar() {
   const placed = useRef(false);
   const downAt = useRef(0);
   const bloomRef = useRef<HTMLDivElement>(null);
+  // Heavy work (taking, frosting, uploading a picture) waits while the lens slides or is
+  // lifted, since it would freeze it; not for the glow and fill settling after.
+  const holdHeavy = () => anim.current.on && (!anim.current.started || lens.current.moving());
   const pathRef = useRef(path);
   const [moving, setMoving] = useState(false);
   const geo = useRef({ tabW: 0, width: 0 });
@@ -252,8 +255,8 @@ export function TabBar() {
       const sl = sliceAt(p.p, br.top - cr.top - reach, TAB_PILL + reach * 2);
       // Mid-switch a new slice waits: frosting it and handing it to the GPU hold the main thread,
       // where the lens is drawn (an upload alone cost 50-130ms). The plain colour shows till the
-      // switch is done.
-      if (sl !== p.slice && a.on) {
+      // lens is down.
+      if (sl !== p.slice && holdHeavy()) {
         if (!blankIn.current) {
           const b = blankPage();
           g.bar.setPage(b);
@@ -315,7 +318,10 @@ export function TabBar() {
     };
     // Mid-switch the bar's glass isn't redrawn: it only stretches (2.3%), which its canvas does
     // with it, and each WebGL draw is a cost on the frame.
-    if (!a.on) g.bar.draw({ ...base, outOrigin: [br.left, br.top], outSize: [br.width, br.height], bufSize: [nr.width, nr.height], isPill: false });
+    // Every frame, the bar too. Skipping it mid-switch (it only stretches) left the last screen
+    // in the bar after a switch (Edward's recording, 4 Dec: Companies' logos under Claims):
+    // Safari doesn't reliably keep a single WebGL frame, and can show the one before.
+    g.bar.draw({ ...base, outOrigin: [br.left, br.top], outSize: [br.width, br.height], bufSize: [nr.width, nr.height], isPill: false });
     g.pill.draw({ ...base, outOrigin: [xr.left + lx, xr.top + ly], outSize: [tw, LENS_CV_H], isPill: true });
     // The content changed size (a section opened): its new picture comes once nothing scrolls.
     if (p && isStale(p.p.el)) takePicture.current();
@@ -338,10 +344,11 @@ export function TabBar() {
     // A screen too short to scroll: the whole app root, less the bar itself.
     const content = ((scroller?.firstElementChild as HTMLElement | null) ?? document.getElementById('root')) as HTMLElement | null;
     if (!content) return setNote('nothing under the bar to draw');
-    // Mid-switch, only a picture taken ahead of time (cheap to fetch). Taking one holds the main
-    // thread (most of a second on an iPhone), where the lens is drawn, so it would freeze: it's
-    // taken once the switch is done, and the plain stand-in shows until then.
-    if (anim.current.on && isStale(content)) {
+    // Not while the lens slides or is lifted: taking a picture holds the main thread (most of a
+    // second on an iPhone), where the lens is drawn. And mid-switch the screen being left can
+    // still be the one found under the bar: a picture "ready" then was the old screen's, and
+    // showed in the bar (Edward's recording, 4 Dec). The plain colour shows till the lens is down.
+    if (holdHeavy()) {
       picLater.current = true;
       return;
     }
@@ -381,13 +388,13 @@ export function TabBar() {
       });
       for (const e of all) {
         // Not while a switch is drawing (see picture()).
-        while (anim.current.on) await new Promise((r) => setTimeout(r, 150));
+        while (holdHeavy()) await new Promise((r) => setTimeout(r, 150));
         const content = e.firstElementChild as HTMLElement;
         if (!isStale(content)) continue;
         const p = await pictureOf(content, bar.parentElement);
         // Its frosted copy too: making that on the switch was most of what was left of the wait.
         for (const sl of p?.slices ?? []) {
-          while (anim.current.on) await new Promise((r) => setTimeout(r, 150));
+          while (holdHeavy()) await new Promise((r) => setTimeout(r, 150));
           frostSlice(sl, p!.scale);
         }
         await new Promise((r) => setTimeout(r, 300));
@@ -514,6 +521,11 @@ export function TabBar() {
     lens.current.step((now - a.last) / 1000);
     a.last = now;
     frame();
+    // Down and arrived: the new screen's picture now, while the glow and fill settle.
+    if (picLater.current && !lens.current.moving()) {
+      picLater.current = false;
+      takePicture.current();
+    }
     if (!lens.current.busy()) {
       a.on = false;
       run.current = 0;
