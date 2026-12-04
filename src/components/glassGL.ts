@@ -37,8 +37,14 @@ uniform vec4 barTint;     // colour and strength of the bar's tint
 uniform vec4 pillTint;    // colour and strength of the pill's tint
 uniform float isPill;     // 0 draws the bar, 1 draws the pill
 uniform float pillR;      // the pill's corner radius, css px
-uniform vec2 bufPx;
-uniform float rimA;       // the pill's rim: a 1pt white line just inside its edge, this strong       // this canvas's buffer, device px (it may be drawn stretched)
+uniform vec2 bufPx;       // this canvas's buffer, device px (it may be drawn stretched)
+uniform float rimA;       // the pill's rim: a 1pt white line just inside its edge, this strong
+uniform sampler2D tabs;   // the tabs in their selected look, which the pill shows bent and magnified
+uniform vec2 tabsOrigin;  // where that picture's top-left is, viewport px
+uniform vec2 tabsSize;
+uniform float hasTabs;
+uniform float mag;        // how much the pill magnifies what's in it
+uniform float tabsBend;   // how much the pill's edge bends the tabs (0 at rest, 1 lifted)
 
 // Signed distance to a rounded box, css px: negative inside.
 float box(vec2 at, vec2 o, vec2 sz, float r) {
@@ -83,10 +89,13 @@ void main() {
     // Glass on glass: the pill bends what the bar shows, so a point goes through both lenses.
     vec4 m = texture2D(lensMap, (at - pillOrigin) / pillSize);
     vec2 d = (m.rg - 0.5) * lensK;
+    // Magnified about its centre: it reads from nearer the centre than it draws.
+    vec2 ctr = pillOrigin + pillSize * 0.5;
+    vec2 src = ctr + (at - ctr) / mag;
     vec3 c;
-    c.r = throughBar(at + d * chroma.r, 0, chroma.r);
-    c.g = throughBar(at + d * chroma.g, 1, chroma.g);
-    c.b = throughBar(at + d * chroma.b, 2, chroma.b);
+    c.r = throughBar(src + d * chroma.r, 0, chroma.r);
+    c.g = throughBar(src + d * chroma.g, 1, chroma.g);
+    c.b = throughBar(src + d * chroma.b, 2, chroma.b);
     // Not the bar's rim shading: the pill sits 4pt inside the bar, right on the bar's bright rim
     // band, which then ran round the pill like an outline.
     if (pillSpec > 0.0) c *= barShade(at + d);
@@ -95,6 +104,21 @@ void main() {
     c = mix(c, mix(c, barTint.rgb, barTint.a), inBar);
     c *= max(0.0, 1.0 + pillSpec * 128.0 / 255.0 - pillSpec * m.b);
     col = mix(c, pillTint.rgb, pillTint.a);
+    // The selected tab, through the same glass: magnified, and bent round at the edge.
+    // As in the recording: at rest the tab isn't bent at all; lifted, the middle is evenly
+    // magnified and only an 8pt band at the edge bends it round.
+    if (hasTabs > 0.5) {
+      float edge = 1.0 - smoothstep(0.0, 8.0, -box(at, pillOrigin, pillSize, pillR));
+      vec2 dt = d * edge * tabsBend;
+      vec4 tr = texture2D(tabs, (src + dt * chroma.r - tabsOrigin) / tabsSize);
+      vec4 tg = texture2D(tabs, (src + dt * chroma.g - tabsOrigin) / tabsSize);
+      vec4 tb = texture2D(tabs, (src + dt * chroma.b - tabsOrigin) / tabsSize);
+      // Only over the bar: where the lifted lens stands out above and below it, the recording
+      // shows what's outside the bar there, not the tab.
+      tr *= inBar; tg *= inBar; tb *= inBar;
+      // Premultiplied (setTabs), so the soft edges of the glyphs don't pick up black.
+      col = vec3(col.r * (1.0 - tr.a) + tr.r, col.g * (1.0 - tg.a) + tg.g, col.b * (1.0 - tb.a) + tb.b);
+    }
     // The pill draws its own edge, so its canvas can be bigger than it and it can change shape.
     float sd = box(at, pillOrigin, pillSize, pillR);
     alpha = clamp(0.5 - sd * scale, 0.0, 1.0);
@@ -132,12 +156,21 @@ export interface Frame {
   rimA?: number;
   /** The canvas's own size, css px, when it's drawn stretched (outSize is then its size on screen). */
   bufSize?: [number, number];
+  /** Where the tabs' picture (setTabs) is, viewport px, and its size. */
+  tabsOrigin?: [number, number];
+  tabsSize?: [number, number];
+  /** How much the pill magnifies; 1 by default. */
+  mag?: number;
+  /** How much the pill's edge bends the tabs: 0 at rest, 1 lifted. */
+  tabsBend?: number;
 }
 
 export interface Glass {
   /** Uploads the page; returns the WebGL error code (0 when it went in). */
   setPage(src: TexImageSource): number;
   setMaps(bar: ImageData, lens: ImageData): void;
+  /** The tabs in their selected look, for the pill to show through its glass. */
+  setTabs(src: TexImageSource): void;
   draw(f: Frame): void;
   ready(): boolean;
 }
@@ -186,11 +219,12 @@ function makeGlass(canvas: HTMLCanvasElement): Glass | null {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     return t;
   };
-  const pageT = tex(0), barT = tex(1), lensT = tex(2);
+  const pageT = tex(0), barT = tex(1), lensT = tex(2), tabsT = tex(3);
   gl.uniform1i(u('page'), 0);
   gl.uniform1i(u('barMap'), 1);
   gl.uniform1i(u('lensMap'), 2);
-  let hasPage = false, hasMaps = false;
+  gl.uniform1i(u('tabs'), 3);
+  let hasPage = false, hasMaps = false, hasTabs = false;
 
   const upload = (unit: number, t: WebGLTexture, src: TexImageSource) => {
     gl.activeTexture(gl.TEXTURE0 + unit);
@@ -211,6 +245,12 @@ function makeGlass(canvas: HTMLCanvasElement): Glass | null {
       upload(1, barT, bar);
       upload(2, lensT, lens);
       hasMaps = true;
+    },
+    setTabs(src) {
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      upload(3, tabsT, src);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      hasTabs = gl.getError() === gl.NO_ERROR;
     },
     ready: () => hasPage && hasMaps,
     draw(f) {
@@ -241,6 +281,11 @@ function makeGlass(canvas: HTMLCanvasElement): Glass | null {
       gl.uniform1f(u('pillR'), f.pillR ?? f.pillSize[1] / 2);
       gl.uniform2f(u('bufPx'), w, h);
       gl.uniform1f(u('rimA'), f.rimA ?? 0);
+      gl.uniform1f(u('hasTabs'), hasTabs && f.tabsOrigin ? 1 : 0);
+      gl.uniform2f(u('tabsOrigin'), ...(f.tabsOrigin ?? [0, 0]));
+      gl.uniform2f(u('tabsSize'), ...(f.tabsSize ?? [1, 1]));
+      gl.uniform1f(u('mag'), f.mag ?? 1);
+      gl.uniform1f(u('tabsBend'), f.tabsBend ?? 0);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     },
   };
