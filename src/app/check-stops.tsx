@@ -161,9 +161,7 @@ export default function CheckStops() {
         ) : null}
       </Screen>
       {fixing ? (
-        <SheetShell scroll onClose={() => setFixing(false)}>
-          <T v="h2">Fix a stop</T>
-          <Gap h={6} />
+        <SheetShell scroll title="Fix a stop" onClose={() => setFixing(false)}>
           <T v="bodySmall">Change anything the rate con got wrong.</T>
           <Gap h={16} />
           <StopsEditor number={number} onNumber={setNumber} stops={stops} onStops={setStops} />

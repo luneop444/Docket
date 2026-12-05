@@ -151,7 +151,9 @@ function NoStop() {
 
 /** Parked somewhere new; the "Loading here?" question is the sheet over Home. */
 function Parked() {
-  const { s } = useStore();
+  const { s, ui, a } = useStore();
+  // The question can be closed (its X, or dragged down); then it's here to answer.
+  const hidden = ui.arrivalHiddenAt === s.stop.arrive;
   return (
     <View>
       <Head name={placeOf(s.load).name} right={`since ${clock(s.stop.arrive ?? s.now)}`} />
@@ -159,6 +161,12 @@ function Parked() {
       <T v="bodySmall" c={color.sub}>
         Parked 30 min. Answer the question to start counting from when you pulled in
       </T>
+      {hidden ? (
+        <>
+          <Gap h={16} />
+          <Button label="Loading or unloading here?" onPress={a.showArrival} />
+        </>
+      ) : null}
     </View>
   );
 }

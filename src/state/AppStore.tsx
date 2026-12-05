@@ -57,6 +57,8 @@ interface Ui {
   photoUri: string | null;
   /** "Still here" on the left-the-stop question: don't ask again before this time (epoch ms). */
   leftSnooze: number;
+  /** The arrival question was closed for the stop that arrived at this minute; Today offers it again. */
+  arrivalHiddenAt?: number | null;
   /**
    * Your times, open: the timeline card grown to fill the screen. `from` is where the card was,
    * in window points, so it can grow from there and go back to it.
@@ -106,6 +108,9 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
       setLock: (lock: boolean) => setUi((u) => ({ ...u, lock })),
       setPhoto: (photoUri: string | null) => setUi((u) => ({ ...u, photoUri })),
       closeSheet: () => setUi((u) => ({ ...u, sheet: null })),
+      /** Close the arrival question without answering it (its X, or dragged down). */
+      hideArrival: (at: number | null) => setUi((u) => ({ ...u, arrivalHiddenAt: at })),
+      showArrival: () => setUi((u) => ({ ...u, arrivalHiddenAt: null })),
       setSheetText: (text: string) =>
         setUi((u) => (u.sheet?.kind === 'message' ? { ...u, sheet: { ...u.sheet, text } } : u)),
 
