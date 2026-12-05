@@ -9,6 +9,7 @@ import { DRUM_H, DrumBand, DrumColumn } from './Drum';
 import { EdgeLight } from './EdgeLight';
 import { LiquidPane } from './LiquidPane';
 import { useInsets } from './Chrome';
+import { settled, SYSTEM_SPRING_RN, stepSpring, type SpringState } from './spring';
 import { useReduceMotion } from './stepMotion';
 import { Tappable } from './Tappable';
 import { TimelineEventRow } from './Timeline';
@@ -466,41 +467,99 @@ const UNDER_H = DRUM_H;
  */
 function WheelUnder({ shown, segment, children }: { shown: boolean; segment: 'past' | 'upcoming' | 'none'; children: ReactNode }) {
   const reduce = useReduceMotion();
-  const [v] = useState(() => new Animated.Value(0));
   const [mounted, setMounted] = useState(shown);
   // Mounted as soon as it's asked for (set during render, not in an effect), and kept until it
   // has closed.
   if (shown && !mounted) setMounted(true);
-  useEffect(() => {
-    if (shown) {
-      Animated.timing(v, { toValue: 1, duration: reduce ? 0 : 320, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
-    } else {
-      Animated.timing(v, { toValue: 0, duration: reduce ? 0 : 220, easing: Easing.in(Easing.cubic), useNativeDriver: false }).start(({ finished }) => {
-        if (finished) setMounted(false);
+  // With reduced motion it just goes.
+  if (!shown && mounted && reduce) setMounted(false);
+  const box = useRef<ViewInstance>(null);
+  const inner = useRef<ViewInstance>(null);
+  const spring = useRef<SpringState>({ x: 0, v: 0 });
+  const [native] = useState(() => new Animated.Value(0));
+
+  // Opens and closes on the system spring (spring.ts), from wherever it is, so a tap mid-way
+  // turns it round smoothly. On the web it's written straight to the page each frame: driven
+  // through Animated (six interpolations on the JS thread, React in the loop) it ran at 20-40ms
+  // a frame. Its height grows from the top, uncovering the wheel; the wheel fades in over the
+  // first 60% and drifts the last 12pt down into place, so on the way back it's gone before
+  // it's squeezed.
+  useLayoutEffect(() => {
+    if (!mounted) return;
+    const target = shown ? 1 : 0;
+    if (Platform.OS !== 'web') {
+      const anim = reduce
+        ? Animated.timing(native, { toValue: target, duration: 0, useNativeDriver: false })
+        : Animated.spring(native, { toValue: target, ...SYSTEM_SPRING_RN, useNativeDriver: false });
+      anim.start(({ finished }) => {
+        if (finished && !shown) setMounted(false);
       });
+      return () => anim.stop();
     }
-  }, [shown, v, reduce]);
+    const el = box.current as unknown as HTMLElement | null, content = inner.current as unknown as HTMLElement | null;
+    if (!el || !content) return;
+    const apply = (x: number) => {
+      const p = Math.max(0, x), q = Math.min(1, p);
+      el.style.height = `${UNDER_H * p}px`;
+      el.style.marginTop = `${-12 * q}px`;
+      el.style.marginBottom = `${8 * q}px`;
+      content.style.opacity = String(Math.min(1, q / 0.6));
+      content.style.transform = `translate3d(0, ${-12 * (1 - q)}px, 0)`;
+    };
+    const s = spring.current;
+    if (reduce) {
+      s.x = target;
+      s.v = 0;
+      apply(target);
+      return;
+    }
+    let raf = 0, last = performance.now();
+    const tick = (now: number) => {
+      stepSpring(s, target, (now - last) / 1000);
+      last = now;
+      if (settled(s, target)) {
+        s.x = target;
+        s.v = 0;
+        apply(target);
+        if (!shown) setMounted(false);
+        return;
+      }
+      apply(s.x);
+      raf = requestAnimationFrame(tick);
+    };
+    apply(s.x);
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [shown, mounted, reduce, native]);
+
   if (!mounted) return null;
+  const web = Platform.OS === 'web';
   return (
     <Animated.View
+      ref={box}
       style={[
         styles.underBox,
-        {
-          height: v.interpolate({ inputRange: [0, 1], outputRange: [0, UNDER_H] }),
-          marginTop: v.interpolate({ inputRange: [0, 1], outputRange: [0, -12] }),
-          marginBottom: v.interpolate({ inputRange: [0, 1], outputRange: [0, 8] }),
-        },
+        web
+          ? styles.underStart
+          : {
+              height: native.interpolate({ inputRange: [0, 1], outputRange: [0, UNDER_H], extrapolateLeft: 'clamp' }),
+              marginTop: native.interpolate({ inputRange: [0, 1], outputRange: [0, -12], extrapolate: 'clamp' }),
+              marginBottom: native.interpolate({ inputRange: [0, 1], outputRange: [0, 8], extrapolate: 'clamp' }),
+            },
       ]}
     >
       <View style={styles.under}>
         <View style={styles.underRail}>{segment === 'none' ? null : <View style={[styles.underLine, { backgroundColor: segment === 'past' ? color.ink : color.line }]} />}</View>
         <Animated.View
+          ref={inner}
           style={[
             styles.flex,
-            {
-              opacity: v.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, 0.5, 1] }),
-              transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-24, 0] }) }, { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }],
-            },
+            web
+              ? styles.underContentStart
+              : {
+                  opacity: native.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' }),
+                  transform: [{ translateY: native.interpolate({ inputRange: [0, 1], outputRange: [-12, 0], extrapolate: 'clamp' }) }],
+                },
           ]}
         >
           {children}
@@ -618,6 +677,9 @@ const styles = StyleSheet.create({
   plainTime: { fontVariant: ['tabular-nums'], paddingTop: 7, paddingRight: 12 },
   // The wheel's box: it opens from nothing to the wheel's height, tucking 12 under the row above.
   underBox: { overflow: 'hidden' },
+  // Where it starts: closed. From there its spring writes it (WheelUnder).
+  underStart: { height: 0 },
+  underContentStart: { opacity: 0 },
   under: { flexDirection: 'row', gap: 12, height: UNDER_H },
   underRail: { width: 30, alignItems: 'center' },
   underLine: { flex: 1, width: 3 },
