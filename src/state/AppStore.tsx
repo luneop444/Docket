@@ -27,7 +27,7 @@ import {
   type AppState,
   type LocationMode,
 } from '../logic/state';
-import { applyFix, type BolTimes, freshStop, startLiveStop, stepFix, stopCalc, stopNow, type FixDraft, type FixKey } from '../logic/stop';
+import { applyFix, type BolTimes, freshStop, simStopId, startLiveStop, stepFix, stopCalc, stopNow, type FixDraft, type FixKey } from '../logic/stop';
 import { clockBare } from '../logic/format';
 
 /** What sending a message does to the claims it's about. */
@@ -151,7 +151,8 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
           ...x,
           load,
           knownPlaces: known ? remember(x.knownPlaces, place.name) : x.knownPlaces.filter((n) => n !== place.name),
-          stop: { ...freshStop(), phase: known ? 'dock' : 'arriving', arrive, appt: loadAppt(load) },
+          // Its own id, so a claim made from it never picks up an earlier stop's steps (simStopId).
+          stop: { ...freshStop(), id: simStopId(), phase: known ? 'dock' : 'arriving', arrive, appt: loadAppt(load) },
           now: START_NOW + 1,
           islandAlerted: false,
         }));

@@ -29,7 +29,7 @@ export default function ClaimDetail() {
 
   if (!c) {
     return (
-      <Screen header={<BackBar label="Claims" onPress={back} />}>
+      <Screen header={<BackBar fallback="Claims" onPress={back} />}>
         <T v="h2">No claim here</T>
         <Gap h={8} />
         <T v="bodySmall">It was removed, or the stop isn’t owed detention.</T>
@@ -50,7 +50,7 @@ export default function ClaimDetail() {
   const amount = money(c.stage === 'paid' ? c.owed : c.left);
 
   return (
-    <Screen header={<BackBar label="Claims" onPress={back} />}>
+    <Screen header={<BackBar fallback="Claims" onPress={back} />}>
       <T v="h2">{c.load.name}</T>
       <T v="bodySmall" c={color.sub}>
         {no ? `Load ${no} · ` : ''}

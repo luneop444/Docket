@@ -3,7 +3,7 @@
  * scroll + footer scaffold every screen uses.
  */
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useIsFocused, usePathname } from 'expo-router';
+import { router, useIsFocused, useNavigation, usePathname } from 'expo-router';
 import { createContext, isValidElement, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   Animated,
@@ -30,6 +30,7 @@ import { Tappable } from './Tappable';
 import { useTabTop } from './tabTop';
 import { T } from './ui';
 import { LogoMark } from './Logo';
+import { titleOfRoute } from './titles';
 
 /** True when the app is drawn inside the desktop phone frame. */
 export const FrameContext = createContext(false);
@@ -139,7 +140,29 @@ const HeaderUnder = createContext(false);
  * the page scrolls under it: bare at rest, in a glass pill (the nav bar's glass) once
  * something is under it. Same as the onboarding back button.
  */
-export function BackBar({ onPress, label = 'Back' }: { onPress: () => void; label?: string }) {
+/**
+ * The name of the screen Back returns to: the one under this one in the stack, as iOS labels its
+ * back button. A fixed label lied whenever a screen could be reached two ways: a claim opened from
+ * Today said "Claims" and went back to Today (Edward, 5 Dec). `fallback` is for a screen opened
+ * straight from a link, with nothing under it.
+ */
+export function useBackLabel(fallback: string) {
+  const nav = useNavigation();
+  const st = nav.getState();
+  if (!st || st.index < 1) return fallback;
+  const under = st.routes[st.index - 1] as Parameters<typeof titleOfRoute>[0];
+  const t = titleOfRoute(under);
+  // iOS shortens a long one to "Back" so the pill never crowds the page.
+  return t ? (t.length > 14 ? 'Back' : t) : fallback;
+}
+
+/**
+ * `label`: only where Back goes somewhere fixed (not to the screen underneath); then it names
+ * that place. Otherwise leave it out and give `fallback`, where Back goes when nothing is under it.
+ */
+export function BackBar({ onPress, label: fixed, fallback = 'Back' }: { onPress: () => void; label?: string; fallback?: string }) {
+  const backTo = useBackLabel(fallback);
+  const label = fixed ?? backTo;
   const { top } = useInsets();
   const under = useContext(HeaderUnder);
   // The pill hugs the label: measured once it's laid out (a fair guess until then).

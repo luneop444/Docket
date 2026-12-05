@@ -77,6 +77,13 @@ export function startLiveStop(ms: number, appt: number): Stop {
 
 export const apptOf = (stop: Stop): number => stop.appt ?? APPT;
 
+/**
+ * An id for a simulated stop. Every simulated stop at a place used to share one claim id
+ * ("today-<load>"), so a new stop there showed the last one's history: sent Nov 25, paid Dec 1,
+ * on a stop from Dec 5 (Edward, 5 Dec).
+ */
+export const simStopId = () => `sim-${Date.now()}`;
+
 export const freshStop = (): Stop => ({
   phase: 'idle', arrive: null, checkin: null, leave: null, brk: 0, edited: null, bol: false,
 });

@@ -49,7 +49,7 @@ export default function ClaimSheet() {
 
   if (!c) {
     return (
-      <Screen header={<BackBar label="Back" onPress={back} />}>
+      <Screen header={<BackBar label={sends > 0 ? 'Claims' : undefined} fallback="Claims" onPress={back} />}>
         <T v="h2">No claim here</T>
         <Gap h={8} />
         <T v="bodySmall">This stop isn’t owed detention, or it was removed.</T>
@@ -68,7 +68,7 @@ export default function ClaimSheet() {
 
   return (
     <Screen
-      header={<BackBar label="Back" onPress={back} />}
+      header={<BackBar label={sends > 0 ? 'Claims' : undefined} fallback="Claims" onPress={back} />}
       footer={<Button label={sent ? 'Send it again' : 'Send claim'} onPress={send} />}
     >
       <Row base>
