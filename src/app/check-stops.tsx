@@ -69,9 +69,8 @@ export default function CheckStops() {
       recurring: weekly,
       stops: stops.map((st) => ({ ...st, name: st.name.trim() })),
     });
-    // The first load is when location starts to matter, so that's when it's asked.
-    if (!s.location) router.replace('/location');
-    else router.dismissTo('/today');
+    // Today asks for location itself (askLocation.ts) when it's still undecided.
+    router.dismissTo('/today');
   }
 
   const startLabel = weekly ? 'Use every run' : 'Start watching';

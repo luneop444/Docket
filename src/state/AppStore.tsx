@@ -59,6 +59,8 @@ interface Ui {
   leftSnooze: number;
   /** The arrival question was closed for the stop that arrived at this minute; Today offers it again. */
   arrivalHiddenAt?: number | null;
+  /** Web prototype: the iPhone's own location alert, drawn, since a browser can't show it. */
+  locationAlert?: 'ask' | 'always' | null;
   /**
    * Your times, open: the timeline card grown to fill the screen. `from` is where the card was,
    * in window points, so it can grow from there and go back to it.
@@ -138,6 +140,8 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
         })),
       setRule: <K extends keyof Rules>(k: K, v: Rules[K]) => setS((s) => ({ ...s, rules: { ...s.rules, [k]: v } })),
       setLocation: (location: LocationMode) => setS((s) => ({ ...s, location })),
+      /** Show (web) or close the drawn system location alert. */
+      locationAlert: (k: 'ask' | 'always' | null) => setUi((u) => ({ ...u, locationAlert: k })),
 
 
       /* loads */
