@@ -114,7 +114,10 @@ function apply(el: HTMLElement) {
   // background-image to none (!important, from the browser), which wiped the redrawn ring and
   // left the square ring under the clip, cut off at the corners (24 Nov).
   const field = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA';
-  if (!rounded || inline || circle || outerShadow || field || !w || !h) {
+  // A frame holding glass (a sheet): a clip on it would stop the glass's blur reaching the page
+  // behind (a clipped ancestor is a backdrop root). Its glass layers are clipped instead.
+  const glassFrame = el.dataset.squircle === 'none';
+  if (!rounded || inline || circle || outerShadow || field || glassFrame || !w || !h) {
     release(el);
     return;
   }

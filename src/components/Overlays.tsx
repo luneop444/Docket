@@ -39,6 +39,7 @@ import { useFramed, useInsets, useIslandStage } from './Chrome';
 import { CheckIcon, DollarIcon, HourglassIcon, PinIcon } from './Icons';
 import { AppIcon, LogoMark } from './Logo';
 import { LiquidGroup, LiquidPill } from './LiquidGlass';
+import { LiquidPane } from './LiquidPane';
 import { useReduceMotion } from './stepMotion';
 import { BreakWheel, TimePill, TimesEditor, TimeWheel, WheelUnder } from './TimesEditor';
 import { Button, Gap, press, Row, T } from './ui';
@@ -80,23 +81,44 @@ export function SheetShell({
   scroll?: boolean;
 }) {
   const { footerBottom } = useInsets();
+  const reduce = useReduceMotion();
   const fade = useEnter(180);
   const up = useEnter(220);
+  // Glass, as Your times: it slides up solid, and once it's still the frost comes on under it and
+  // the solid fades away. A fade on the sheet or on anything round it stops the blur reaching the
+  // page (the page showed through sharp, then snapped to frost), and a blur under a moving sheet
+  // is redone every frame (what made Your times choppy on the phone).
+  const [still, setStill] = useState(reduce);
+  const [solid] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    if (reduce) return;
+    const t = setTimeout(() => setStill(true), 240);
+    return () => clearTimeout(t);
+  }, [reduce]);
+  useEffect(() => {
+    if (!still) return;
+    Animated.timing(solid, { toValue: 0, duration: reduce ? 0 : 160, easing: Easing.inOut(Easing.quad), useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [still, solid, reduce]);
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, { opacity: fade }]}>
+    <View style={[StyleSheet.absoluteFill, styles.scrimFrame]}>
+      {/* The dim behind, faded on its own layer: faded round the sheet, it stopped the glass. */}
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.scrimDim, { opacity: fade }]} />
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
       {/* Keeps text fields (the fleet-manager message) above the iOS keyboard. */}
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.keyboard}>
         <Animated.View
+          // Not clipped to a squircle: its glass is (see Squircles, glassFrame).
+          // dataSet is React Native Web's data-* attributes; native ignores it.
+          {...({ dataSet: { squircle: 'none' } } as object)}
           style={[
             styles.sheet,
             { paddingBottom: footerBottom },
-            {
-              opacity: up.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }),
-              transform: [{ translateY: up.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }],
-            },
+            { transform: [{ translateY: up.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }] },
           ]}
         >
+          {/* Glass: a sheet floats over the page (glass is for what floats), as Your times does. */}
+          {still ? <LiquidPane radius={radius.sheet} topOnly /> : null}
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.sheetSolid, { opacity: solid }]} />
           <View style={styles.grab} />
           {scroll ? (
             <BandScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={styles.sheetScroll}>
@@ -107,7 +129,7 @@ export function SheetShell({
           )}
         </Animated.View>
       </KeyboardAvoidingView>
-    </Animated.View>
+    </View>
   );
 }
 
@@ -777,11 +799,13 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   keyboard: { width: '100%', maxHeight: '92%' },
   sheetScroll: { flexGrow: 0, flexShrink: 1 },
-  scrim: { backgroundColor: protoColor.scrim, zIndex: 40, justifyContent: 'flex-end' },
+  scrimFrame: { zIndex: 40, justifyContent: 'flex-end' },
+  scrimDim: { backgroundColor: protoColor.scrim },
+  // The sheet as it slides, before its glass comes on.
+  sheetSolid: { backgroundColor: color.bg, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, borderCurve: 'continuous' },
   sheet: {
     width: '100%',
     maxHeight: '100%',
-    backgroundColor: color.bg,
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
     paddingTop: 10,

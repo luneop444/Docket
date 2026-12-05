@@ -18,12 +18,14 @@ import { BAR_TINT_GL, GLASS_RIM } from './glassLook';
 const PANE_FROST = 30;
 const TINT = `rgba(${Math.round(BAR_TINT_GL[0] * 255)},${Math.round(BAR_TINT_GL[1] * 255)},${Math.round(BAR_TINT_GL[2] * 255)},0.6)`;
 
-export function LiquidPane({ radius = 0 }: { radius?: number; build?: boolean }) {
+export function LiquidPane({ radius = 0, topOnly }: { radius?: number; build?: boolean; topOnly?: boolean }) {
+  // A bottom sheet's glass is rounded at the top only: its bottom is the screen's edge.
+  const r = topOnly ? `${radius}px ${radius}px 0 0` : radius;
   return (
     <div style={S.fill} aria-hidden>
-      <div data-frost="1" style={{ ...S.fill, ...S.frost, borderRadius: radius }} />
+      <div data-frost="1" style={{ ...S.fill, ...S.frost, borderRadius: r }} />
       {/* The rim, and light along the top edge as glass catches it. */}
-      <div data-frost="1" style={{ ...S.fill, borderRadius: radius, boxShadow: `${GLASS_RIM}, inset 0 1px 0 rgba(255,255,255,0.32), inset 0 0 0 0.5px rgba(255,255,255,0.18)` }} />
+      <div data-frost="1" style={{ ...S.fill, borderRadius: r, boxShadow: `${GLASS_RIM}, inset 0 1px 0 rgba(255,255,255,0.32), inset 0 0 0 0.5px rgba(255,255,255,0.18)` }} />
     </div>
   );
 }
