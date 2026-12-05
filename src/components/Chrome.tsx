@@ -129,6 +129,11 @@ export const BAR_H = 52;
 const TITLE_DROP = 9;
 /** Room under a screen's content, above its footer. */
 const PAD_BOTTOM = 28;
+/**
+ * How far above the footer content fades out, as TOP_FADE does under the status bar. The same as
+ * the room under the content, so scrolled to the end nothing is left faded.
+ */
+const FOOT_FADE = PAD_BOTTOM;
 /** Content starts 10 under the header row; the 44 pills end (52 − 44) / 2 above its bottom. */
 const UNDER_AT = 10 + (BAR_H - 44) / 2 + TITLE_DROP;
 /** Whether content has scrolled under the onboarding header (its pills turn to glass). */
@@ -397,7 +402,21 @@ export function Screen({
           {children}
         </BandScrollView>
         {overlay}
-        {footer ? <View style={[styles.footer, { paddingBottom: footerBottom }]}>{footer}</View> : null}
+        {footer ? (
+          <View style={[styles.footer, { paddingBottom: footerBottom }]}>
+            {/* Content scrolling down to the footer fades out above it, as it does under the status
+                bar, instead of being cut off by a hard edge mid-card (Edward, 5 Dec). Only when
+                the page scrolls: with everything on screen there's nothing to fade. */}
+            {needsScroll ? (
+              <LinearGradient
+                pointerEvents="none"
+                colors={[`${color.canvas}00`, color.canvas]}
+                style={styles.footFade}
+              />
+            ) : null}
+            {footer}
+          </View>
+        ) : null}
       </Push>
       {/* Content passing under the status bar fades out instead of running into it: hidden through
           the whole status strip (time, island, battery), then a soft fade below it. The solid part
@@ -424,6 +443,7 @@ const styles = StyleSheet.create({
   scroll: { paddingHorizontal: 20, paddingBottom: PAD_BOTTOM },
   // Onboarding: 16 from the dashes to the title (6 from the bar's own padding + 10).
   stepTop: { paddingTop: 10 },
+  footFade: { position: 'absolute', left: 0, right: 0, top: -FOOT_FADE, height: FOOT_FADE },
   footer: {
     paddingTop: 24,
     paddingHorizontal: 20,
