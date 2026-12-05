@@ -1,17 +1,15 @@
 /**
- * The iPhone's own location alerts, drawn for the web prototype (a browser can't show them). The
- * words are iOS's, with Docket's purpose strings from app.json; on a phone the real alerts show
+ * The iPhone's own location alerts, drawn for the web prototype (a browser can't show them), with
+ * no prototype tag so they read as the real thing (Edward, 5 Dec). The words are iOS's, with
+ * Docket's purpose strings from app.json; on a phone the real alerts show
  * instead (askLocation.ts). Dark mode, as the app is.
  */
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useStore } from '../state/AppStore';
 import { fontFamily } from '../theme/tokens';
-import { Fake } from './ui';
 
-const WHEN_IN_USE =
-  'Docket notices when you pull into and leave the stops on your load, so it can time your detention. Location stays on your phone and is never shared with your company.';
-const ALWAYS =
-  'Choose Always Allow so Docket can start and stop your detention clock at the stops on your load, even when the app is closed. Location stays on your phone and is never shared with your company.';
+const WHEN_IN_USE = 'Docket times your detention by noticing when you pull into and leave your stops. It’s never shared with your company.';
+const ALWAYS = 'So Docket notices your stops even when it’s closed. It’s never shared with your company.';
 
 export function SystemAlert() {
   const { ui, a } = useStore();
@@ -42,9 +40,6 @@ export function SystemAlert() {
               : 'Allow “Docket” to also use your location even when you are not using the app?'}
           </Text>
           <Text style={styles.message}>{k === 'ask' ? WHEN_IN_USE : ALWAYS}</Text>
-          <View style={styles.tag}>
-            <Fake label="Web" />
-          </View>
         </View>
         {buttons.map((b) => (
           <Pressable
@@ -69,7 +64,6 @@ const styles = StyleSheet.create({
   body: { paddingTop: 19, paddingBottom: 18, paddingHorizontal: 16, alignItems: 'center', gap: 4 },
   title: { fontFamily: fontFamily.semibold, fontSize: 17, lineHeight: 22, color: '#fff', textAlign: 'center' },
   message: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: '#fff', textAlign: 'center' },
-  tag: { marginTop: 6 },
   button: { height: 44, alignItems: 'center', justifyContent: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.18)' },
   pressed: { backgroundColor: 'rgba(255,255,255,0.08)' },
   label: { fontFamily: fontFamily.regular, fontSize: 17, color: '#0A84FF' },
