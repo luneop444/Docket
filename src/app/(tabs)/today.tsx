@@ -52,7 +52,7 @@ export default function Today() {
       }
       overlay={linked ? null : <DemoDrawer />}
     >
-      <Gap h={16} />
+      {/* Same space under the title as Claims and Companies (Edward, 5 Dec): Today sat 16pt lower. */}
       <Current />
       <PaydayCard />
       <Gap h={40} />
