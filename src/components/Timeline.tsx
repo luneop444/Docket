@@ -19,6 +19,10 @@ export interface TimelineEvent {
   segment: EventSegment;
   icon: EventIcon;
   action?: { label: string; onPress: () => void };
+  /** In place of the time: Your times puts the time in a pill you can tap. */
+  trailing?: ReactNode;
+  /** The time in lime: it moved with a change you're making (Your times). */
+  moved?: boolean;
 }
 
 /**
@@ -64,7 +68,7 @@ const web = Platform.OS === 'web';
 const STATE_WORD: Record<EventState, string> = { done: 'done', current: 'current step', upcoming: 'not yet' };
 
 /** Figma "Timeline / Event" (State × Segment): a 30 node with its icon, title, detail, time. */
-export function TimelineEventRow({ title, detail, time, state, segment, icon, action }: TimelineEvent) {
+export function TimelineEventRow({ title, detail, time, state, segment, icon, action, trailing, moved }: TimelineEvent) {
   const upcoming = state === 'upcoming';
   const Glyph = GLYPH[icon];
   // The current node is lime, so its icon is onSignal (dark): white on lime is 1.2:1 in dark mode.
@@ -95,9 +99,11 @@ export function TimelineEventRow({ title, detail, time, state, segment, icon, ac
           </Tappable>
         ) : null}
       </View>
-      {time ? (
+      {trailing ? (
+        <View style={styles.trailing}>{trailing}</View>
+      ) : time ? (
         <View style={styles.timeWrap}>
-          <Text style={[type.body, styles.time, upcoming ? styles.sub : styles.ink]}>{time}</Text>
+          <Text style={[type.body, styles.time, moved ? styles.moved : upcoming ? styles.sub : styles.ink]}>{time}</Text>
         </View>
       ) : null}
     </View>
@@ -112,7 +118,18 @@ export function TimelineEventRow({ title, detail, time, state, segment, icon, ac
  * the pay part of the stop: where it's coming in free time, where it's running in detention.
  * See paidGlow in tokens.
  */
-export function Timeline({ events, footer, glow: lit }: { events: TimelineEvent[]; footer?: ReactNode; glow?: boolean }) {
+export function Timeline({
+  events,
+  footer,
+  glow: lit,
+  head,
+}: {
+  events: TimelineEvent[];
+  footer?: ReactNode;
+  glow?: boolean;
+  /** A line over the events: Your times and its Edit pill, on Today. */
+  head?: ReactNode;
+}) {
   const glow = lit && paidGlow ? paidGlow : null;
   const start = events.findIndex((e) => e.icon === 'hourglass');
   // Where the light starts: the top of "Free time ends", measured, as a share of the card.
@@ -124,6 +141,7 @@ export function Timeline({ events, footer, glow: lit }: { events: TimelineEvent[
       {/* Rim on every edge, top included (Edward liked it there, 1 Dec). The light from "Free time
           ends" down ramps to full only at the bottom edge, so the last row stays readable. */}
       {glow && at !== null ? <EdgeLight at={at} to={1} /> : null}
+      {head}
       {events.map((e, i) => (
         <View key={e.title} onLayout={glow && i === start ? (ev) => setFrom(ev.nativeEvent.layout.y) : undefined}>
           <TimelineEventRow {...e} />
@@ -147,8 +165,9 @@ const styles = StyleSheet.create({
     paddingLeft: 20,
   },
   ev: { flexDirection: 'row', gap: 12 },
-  // Under the event text (rail 30 + gap 12), 20 from the card's bottom like every event.
-  glowRoom: { height: 32 },
+  // Room for the glow under the last event: with its own 20, 32 below the text, 20 above the
+  // card's first line (Edward, 3 Dec: 52 below made the card bottom-heavy).
+  glowRoom: { height: 12 },
   footer: { paddingLeft: 42, paddingBottom: 20, alignItems: 'flex-start' },
   rail: { width: 30, alignItems: 'center' },
   node: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
@@ -170,6 +189,9 @@ const styles = StyleSheet.create({
   text: { flex: 1, minWidth: 0, gap: 2, paddingTop: 4, paddingBottom: 20 },
   // Times are data, not titles: Body/Regular, lined up with the title (09 · clarity pass).
   timeWrap: { paddingTop: 4 },
+  // A pill sits 6 higher than a plain time, so its text lines up with the title.
+  trailing: { marginTop: -3 },
+  moved: { color: color.signal },
   ink: { color: color.ink },
   sub: { color: color.sub },
   upcoming_: { color: color.sub, fontFamily: fontFamily.regular },

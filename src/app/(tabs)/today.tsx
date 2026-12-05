@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Fragment, useEffect, useRef } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Animated, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 import { ProfileTrailing, Screen, TopBar } from '../../components/Chrome';
 import { DemoDrawer, DemoTab } from '../../components/DemoDrawer';
 import { FreeBar } from '../../components/FreeBar';
@@ -20,6 +20,7 @@ import { useClaims } from '../../state/useClaims';
 import { PaydayCard } from '../../components/PaydayCard';
 import { color, type } from '../../theme/tokens';
 import { Tappable } from '../../components/Tappable';
+import { timesShown } from '../../components/TimesEditor';
 
 /** "Sunday, Nov 15": the title is the day, not the app's name. */
 const TITLE = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
@@ -147,7 +148,7 @@ function Head({ name, right }: { name: string; right: string }) {
  * timeline of the stop.
  */
 function AtTheDock() {
-  const { s, a } = useStore();
+  const { s, ui, a } = useStore();
   const st = s.stop;
   const c = stopCalc(st, s.now, s.rules);
   const place = placeOf(s.load);
@@ -166,6 +167,10 @@ function AtTheDock() {
   // In free time the second fact is when the money starts: the clock, or detention itself.
   const secondLabel = beforeClock ? `Clock starts at your ${fromAppt ? 'appointment' : 'arrival'}` : 'Detention starts';
   const secondAt = beforeClock ? c.start : c.freeEnd;
+  const card = useRef<ViewInstance>(null);
+  // While Your times is open, the card hands over to its copy there in the first frame: a
+  // cross-fade dimmed the rows for a few frames on the phone (Edward's recording, 3 Dec).
+  const handOff = timesShown.interpolate({ inputRange: [0, 0.001], outputRange: [1, 0], extrapolate: 'clamp' });
   const events = dockTimeline(st, s.now, s.rules).map(({ canCheckIn, ...e }) =>
     canCheckIn ? { ...e, action: { label: 'I checked in', onPress: a.checkIn } } : e,
   );
@@ -185,7 +190,7 @@ function AtTheDock() {
           </T>
         ) : null}
       </View>
-      <Gap h={44} />
+      <Gap h={40} />
       <View
         accessible
         accessibilityRole="timer"
@@ -211,7 +216,8 @@ function AtTheDock() {
               ) : (
                 <WaitFigure min={waited} />
               )}
-              <Gap h={32} />
+              {/* 24: the big figure's tall line already adds about 8 below its digits. */}
+              <Gap h={24} />
               <T v="bodySmall" c={color.sub}>
                 {ph === 'paid' ? 'Waited' : secondLabel}
               </T>
@@ -221,20 +227,39 @@ function AtTheDock() {
           )}
         />
       </View>
-      <Gap h={56} />
-      <Gap h={24} />
-      <Timeline events={events} glow />
+      {/* 40 from the figures to the card, as from the place to the figures (Edward, 3 Dec: it was
+          80, twice any other gap, and the figures floated off the card). */}
+      <Gap h={40} />
+      {/* The card is the way to fix a time (Edward, 3 Dec): tap it and it grows into Your times,
+          where each time you can change is a pill. It replaced "Something wrong? Fix it" here. */}
+      <Animated.View ref={card} collapsable={false} style={ui.times ? { opacity: handOff } : null}>
+        <Tappable
+          accessibilityRole="button"
+          accessibilityLabel="Your times"
+          accessibilityHint="Opens them to change a time, add a break, or cancel the stop"
+          onPress={() => card.current?.measureInWindow((x: number, y: number, w: number, h: number) => a.openTimes({ x, y, w, h }))}
+          highlight="none"
+          give={0.985}
+        >
+          <Timeline events={events} glow head={<TimesHead />} />
+        </Tappable>
+      </Animated.View>
       <Gap h={16} />
-      {st.live ? (
-        <>
-          <Button label="I left" onPress={() => a.leave()} />
-          <Gap h={16} />
-        </>
-      ) : null}
-      {/* The times can be fixed (arrival, leaving, break), or a wrong stop cancelled from the same
-          sheet. Under the card, not in it: inside, it sat in the brightest part of the glow and read
-          at about 4:1 (Edward, 1 Dec). Same place as on every other stop screen. */}
-      <Link label={FIX_LABEL} onPress={a.openFix} />
+      {st.live ? <Button label="I left" onPress={() => a.leave()} /> : null}
+    </View>
+  );
+}
+
+/** The card's own line: what it is, and that it opens (the whole card is the button). */
+function TimesHead() {
+  return (
+    <View style={styles.timesHead} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <T v="labelSmall" c={color.sub}>
+        Your times
+      </T>
+      <View style={styles.editPill}>
+        <T v="labelSmall">Edit</T>
+      </View>
     </View>
   );
 }
@@ -547,6 +572,9 @@ const styles = StyleSheet.create({
   // Secondary actions: quieter than the figure and the section title, underlined so they read as tappable.
   link: { textDecorationLine: 'underline' },
   pair: { gap: 8 },
+  // 32 tall and 8 above the first event: TimesEditor starts its rows from the same place.
+  timesHead: { height: 32, marginBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  editPill: { height: 32, paddingHorizontal: 14, borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.slab2, justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16 },
   // Every divider in the app: 1pt in the line colour (a hairline is ⅓pt on an iPhone, so the
   // two widths looked different on the phone; Edward, 3 Dec).

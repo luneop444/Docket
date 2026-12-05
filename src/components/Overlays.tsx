@@ -28,19 +28,19 @@ import { TODAY_LABEL } from '../logic/sampleData';
 import { headerDate } from '../logic/history';
 import { placeOf } from '../logic/state';
 import { islandCopy, type IslandCopy, type Seg, type StepState } from '../logic/island';
-import { apptOf, stopCalc, type FixDraft, type FixKey } from '../logic/stop';
+import { applyFix, apptOf, orderDraft, stopCalc, stopTime, type FixDraft, type Stop } from '../logic/stop';
+import { tick } from '../logic/haptics';
 import { useStore, type MessageStep } from '../state/AppStore';
 import { color, colorDark, fontFamily, flat, protoColor, radius, type } from '../theme/tokens';
 import Svg, { Circle } from 'react-native-svg';
-import { RollText } from './RollText';
 import { Tappable } from './Tappable';
 import { BandScrollView } from './BandScrollView';
 import { useFramed, useInsets, useIslandStage } from './Chrome';
-import { CheckIcon, DollarIcon, HourglassIcon, MinusIcon, PinIcon, PlusIcon } from './Icons';
+import { CheckIcon, DollarIcon, HourglassIcon, PinIcon } from './Icons';
 import { AppIcon, LogoMark } from './Logo';
 import { LiquidGroup, LiquidPill } from './LiquidGlass';
 import { useReduceMotion } from './stepMotion';
-import { useRepeat } from './useRepeat';
+import { BreakWheel, TimePill, TimesEditor, TimeWheel, WheelUnder } from './TimesEditor';
 import { Button, Gap, press, Row, T } from './ui';
 
 /* =========================================================
@@ -170,63 +170,80 @@ function MessageSheet({ text, ids, step }: { text: string; ids: string[]; step: 
   );
 }
 
-/** One time on Fix a time: − and + step it, and holding either keeps stepping. */
-function FixRow({ label, value, last, onStep }: { label: string; value: string; last: boolean; onStep: (dir: 1 | -1) => void }) {
-  const earlier = useRepeat(() => onStep(-1));
-  const later = useRepeat(() => onStep(1));
-  return (
-    <View style={[styles.timeRow, !last && styles.timeRowLine]}>
-      <T v="body" c={color.sub}>{label}</T>
-      <View style={styles.stepper}>
-        <Tappable accessibilityRole="button" accessibilityLabel={`${label} earlier`} {...earlier} instant style={styles.step}>
-          {({ lit }) => <MinusIcon size={24} c={lit ? color.onSignal : color.ink} />}
-        </Tappable>
-        <View style={styles.stepValue} accessibilityLiveRegion="polite">
-          <RollText text={value} style={[type.bodyStrong, styles.tabular, { color: color.ink }]} />
-        </View>
-        <Tappable accessibilityRole="button" accessibilityLabel={`${label} later`} {...later} instant style={styles.step}>
-          {({ lit }) => <PlusIcon size={24} c={lit ? color.onSignal : color.ink} />}
-        </Tappable>
-      </View>
-    </View>
-  );
-}
+type FixOpen = 'arrive' | 'leave' | 'brk' | null;
 
-/** The day you left, counted from the day you arrived. */
-function leftOn(leave: number): string {
-  const d = Math.floor(leave / (24 * 60));
-  return d === 0 ? 'Same day' : d === 1 ? 'Next day' : `${d} days later`;
-}
-
-/** Figma C6 Fix a time: reachable from every auto-logged time and every Undo toast. */
-function FixSheet({ draft, id }: { draft: FixDraft; id?: string }) {
+/**
+ * Figma C6 Fix a time: reachable from every auto-logged time and every Undo toast. Built from
+ * Your times' own parts (Edward, 4 Dec: "make sure this page is like my system"): each time is a
+ * pill that opens the wheel under its row. It was −/+ steppers in a boxed list with 1px lines,
+ * hours of taps to move a time far, under a line saying "tap any time" that a tap didn't do.
+ * A stop that runs past midnight gets a day on the wheel, which is what "Left on" stepped.
+ */
+function FixSheet({ draft: start, id }: { draft: FixDraft; id?: string }) {
   const { s, a } = useStore();
   // The way out when Docket started a stop it shouldn't have (testing: "give users a way out").
   // Only while a stop runs; two taps, like "Remove it" in Your stops, so it's never by accident.
   const [sure, setSure] = useState(false);
-  // A stop in history can have run days ("I left" never tapped), so it gets the day you left too.
-  const rows: { k: FixKey; label: string; value: string }[] = [
-    { k: 'arrive', label: 'Arrived', value: clock(draft.arrive) },
-    ...(id && draft.leave != null ? [{ k: 'leaveDay' as const, label: 'Left on', value: leftOn(draft.leave) }] : []),
-    ...(draft.leave != null ? [{ k: 'leave' as const, label: 'Left', value: clock(draft.leave) }] : []),
-    { k: 'brk', label: 'Off-duty break', value: dur(draft.brk) },
-  ];
+  const [draft, setDraft] = useState<FixDraft>(start);
+  const [open, setOpen] = useState<FixOpen>(null);
+  const [shown] = useState(() => new Animated.Value(1));
+  // The stop these times belong to, and "now" on its clock: today's, or one in history (its
+  // minutes count from its own midnight).
+  const logged = id ? s.history.find((h) => h.id === id) : undefined;
+  const [openedAt] = useState(() => Date.now());
+  const now = logged ? Math.floor((openedAt - logged.dayStart) / 60000) : s.now;
+  const stop: Stop = applyFix(logged ? { ...s.stop, dayStart: logged.dayStart, arrive: logged.arrive, leave: logged.leave, checkin: null, brk: logged.brk } : s.stop, draft);
+  const at = stopTime(stop, now);
+  const set = (d: FixDraft, moved: 'arrive' | 'leave') => setDraft(orderDraft(d, now, moved));
+  const toggle = (k: Exclude<FixOpen, null>) => {
+    tick();
+    setSure(false);
+    setOpen(open === k ? null : k);
+  };
+  const row = (k: Exclude<FixOpen, null>, label: string, text: string, wheel: ReactNode) => (
+    <View key={k}>
+      <View style={styles.fixRow}>
+        <T v="body" c={color.sub}>
+          {label}
+        </T>
+        <TimePill text={text} on={open === k} shown={shown} label={`${label}, ${text}`} onPress={() => toggle(k)} />
+      </View>
+      <WheelUnder shown={open === k} segment="none" rail={false}>
+        {wheel}
+      </WheelUnder>
+    </View>
+  );
   return (
     <SheetShell onClose={a.closeSheet}>
       <T v="h2">Fix a time</T>
       <Gap h={6} />
       <T v="bodySmall">
-        {id ? 'Set the day and time you really left.' : 'Tap any time to fix it. The GPS time stays on record next to your change.'}
+        {id ? 'Set the day and time you really left.' : 'Tap a time to change it. Your location’s times stay on record.'}
       </T>
-      <Gap h={16} />
-      <View style={styles.times}>
-        {rows.map(({ k, label, value }, i) => (
-          <FixRow key={k} label={label} value={value} last={i === rows.length - 1} onStep={(d) => a.fixStep(k, d)} />
-        ))}
-      </View>
+      <Gap h={12} />
+      {row(
+        'arrive',
+        'Arrived',
+        at(draft.arrive),
+        <TimeWheel value={draft.arrive} now={now} stop={stop} name="Arrived" onChange={(m) => set({ ...draft, arrive: m }, 'arrive')} onSet={() => setOpen(null)} />,
+      )}
+      {draft.leave != null
+        ? row(
+            'leave',
+            'Left',
+            at(draft.leave),
+            <TimeWheel value={draft.leave} now={now} stop={stop} name="Left" onChange={(m) => set({ ...draft, leave: m }, 'leave')} onSet={() => setOpen(null)} />,
+          )
+        : null}
+      {row(
+        'brk',
+        'Off-duty break',
+        draft.brk ? dur(draft.brk) : 'None',
+        <BreakWheel value={draft.brk} onChange={(m) => setDraft({ ...draft, brk: m })} onSet={() => setOpen(null)} />,
+      )}
       <Gap h={20} />
       <Button label="Done" onPress={() => a.saveFix(draft, id)} />
-      {!id && (s.stop.phase === 'arriving' || s.stop.phase === 'dock' ? (
+      {!id && (s.stop.phase === 'arriving' || s.stop.phase === 'dock') ? (
         <Button
           label={sure ? 'Tap again to cancel this stop' : 'Not a real stop? Cancel it'}
           variant="text"
@@ -236,7 +253,7 @@ function FixSheet({ draft, id }: { draft: FixDraft; id?: string }) {
             a.cancelArrival();
           }}
         />
-      ) : null)}
+      ) : null}
     </SheetShell>
   );
 }
@@ -745,6 +762,7 @@ export function Overlays() {
       {ui.sheet?.kind === 'message' ? <MessageSheet text={ui.sheet.text} ids={ui.sheet.ids} step={ui.sheet.step} /> : null}
       {ui.sheet?.kind === 'fix' ? <FixSheet draft={ui.sheet.draft} id={ui.sheet.id} /> : null}
       {ui.sheet?.kind === 'left' && !ui.lock ? <LeftSheet at={ui.sheet.at} /> : null}
+      {ui.times && !ui.lock ? <TimesEditor from={ui.times.from} /> : null}
       {ui.undo && !ui.sheet && !ui.lock ? <UndoToast key={ui.undo} text={ui.undo} /> : null}
       {ui.toast ? <Toast key={ui.toast} text={ui.toast} atTop={!!ui.sheet} undo={ui.toastUndo ? a.undoRemove : undefined} /> : null}
       <Island />
@@ -780,24 +798,11 @@ const styles = StyleSheet.create({
     ...flat,
     padding: 14,
   },
-  times: { ...flat, borderRadius: radius.control, borderCurve: 'continuous', paddingHorizontal: 18, paddingVertical: 4 },
-  timeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 56, paddingVertical: 6 },
-  timeRowLine: { borderBottomWidth: 1, borderBottomColor: color.line },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  // On the sheet itself, no box or lines: a label and its time pill, as in Your times.
+  fixRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 52 },
   stepPressed: { backgroundColor: color.signal },
   // The rules page's stepper button (RuleEditor stepBtn): a 52 by 44 pill, since every button is
   // a pill. It was a rounded square.
-  step: {
-    width: 52,
-    height: 44,
-    borderRadius: 22,
-    borderCurve: 'continuous',
-    backgroundColor: color.raise2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepValue: { minWidth: 80, alignItems: 'center' },
-  tabular: { fontVariant: ['tabular-nums'] },
   details: { ...flat, borderRadius: 14, borderCurve: 'continuous', padding: 14 },
   undo: { position: 'absolute', left: 16, right: 16, bottom: 96, zIndex: 60 },
   undoText: { flex: 1, minWidth: 0, color: color.ink },
