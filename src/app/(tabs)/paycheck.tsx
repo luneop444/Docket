@@ -55,19 +55,13 @@ export default function Claims() {
     <Screen tabs header={<PageHead title="Claims" />} scrollRef={scroll}>
       {!claims.length ? (
         // First run: nothing owed yet, so no big $0.00 standing in for a figure. Plain text, not a
-        // card: a card here read like a claim you could open. The rules line is the same short one
-        // the list shows once there are claims (Edward, 3 Dec: the long sentence was hard to scan).
+        // card: a card here read like a claim you could open. No rules line: it explains how an
+        // amount was worked out, and there's no amount yet; the rules are under the profile
+        // button (Edward, 5 Dec).
         <>
           <T v="h2">No claims yet</T>
           <Gap h={6} />
           <T v="bodySmall">Stops that run past free time show up here, ready to send to dispatch.</T>
-          <Gap h={12} />
-          <View style={styles.rulesLine}>
-            <T v="bodyTiny">{rulesShort(s.rules)}</T>
-            <Tappable highlight="fade" accessibilityRole="button" accessibilityLabel="Change rules" onPress={() => router.push('/rules')} hitSlop={10} give={1} style={press.hit}>
-              <T v="bodyTiny" c={color.ink} style={styles.link}>Change</T>
-            </Tappable>
-          </View>
         </>
       ) : (
         <>
