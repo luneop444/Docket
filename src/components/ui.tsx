@@ -601,14 +601,17 @@ export function ChoiceTile({
 }
 
 /** Figma "Promise": an icon tile beside a bold line and a short sub line. Not tappable. */
-export function IconRow({ icon, label, sub }: { icon: IconFn; label: string; sub?: string }) {
+export function IconRow({ icon, label, sub, quiet }: { icon: IconFn; label: string; sub?: string; quiet?: boolean }) {
   return (
     <View style={styles.iconRow}>
       {/* A bare icon in a fixed column, no tile: a rounded tile is the shape of a button, and
           these rows are information (Edward, 2 Dec). The column keeps the labels lined up. */}
-      <View style={styles.iconCol}>{icon(color.ink)}</View>
+      <View style={styles.iconCol}>{icon(quiet ? color.sub : color.ink)}</View>
       <View style={styles.flexGap1}>
-        <T v="bodyStrong">{label}</T>
+        {/* Quiet: a supporting line under a headline, a step down from it in weight and colour. */}
+        <T v={quiet ? 'body' : 'bodyStrong'} c={quiet ? color.sub : undefined}>
+          {label}
+        </T>
         {sub ? <T v="bodySmall">{sub}</T> : null}
       </View>
     </View>
