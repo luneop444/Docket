@@ -606,10 +606,11 @@ export function IconRow({ icon, label, sub, quiet }: { icon: IconFn; label: stri
     <View style={styles.iconRow}>
       {/* A bare icon in a fixed column, no tile: a rounded tile is the shape of a button, and
           these rows are information (Edward, 2 Dec). The column keeps the labels lined up. */}
-      <View style={styles.iconCol}>{icon(quiet ? color.sub : color.ink)}</View>
+      <View style={styles.iconCol}>{icon(color.ink)}</View>
       <View style={styles.flexGap1}>
-        {/* Quiet: a supporting line under a headline, a step down from it in weight and colour. */}
-        <T v={quiet ? 'body' : 'bodyStrong'} c={quiet ? color.sub : undefined}>
+        {/* Quiet: supporting lines under a headline, a step down from it in size and weight, still
+            white. Grey as well dropped them to fine print, cut off from the headline (4 Dec). */}
+        <T v={quiet ? 'body' : 'bodyStrong'}>
           {label}
         </T>
         {sub ? <T v="bodySmall">{sub}</T> : null}
