@@ -442,7 +442,7 @@ export function TimesEditor({ from }: { from: Rect }) {
 }
 
 /** A time you can change: a grey pill, white while its wheel is open. Fades in as the card grows. */
-function TimePill({ text, on, shown, label, onPress }: { text: string; on: boolean; shown: Animated.Value; label: string; onPress: () => void }) {
+export function TimePill({ text, on, shown, label, onPress }: { text: string; on: boolean; shown: Animated.Value; label: string; onPress: () => void }) {
   // Grey to white, and its text white to dark, as its wheel opens (Edward, 3 Dec: it snapped).
   const reduce = useReduceMotion();
   const [lit] = useState(() => new Animated.Value(on ? 1 : 0));
@@ -465,7 +465,7 @@ const UNDER_H = DRUM_H;
  * unfolds: the room under the row opens (the rows below glide down), and the wheel comes down
  * out of the pill and fades in; closing runs back, a little quicker (Edward, 3 Dec).
  */
-function WheelUnder({ shown, segment, children }: { shown: boolean; segment: 'past' | 'upcoming' | 'none'; children: ReactNode }) {
+export function WheelUnder({ shown, segment, rail = true, children }: { shown: boolean; segment: 'past' | 'upcoming' | 'none'; rail?: boolean; children: ReactNode }) {
   const reduce = useReduceMotion();
   const [mounted, setMounted] = useState(shown);
   // Mounted as soon as it's asked for (set during render, not in an effect), and kept until it
@@ -558,7 +558,8 @@ function WheelUnder({ shown, segment, children }: { shown: boolean; segment: 'pa
       ]}
     >
       <View style={styles.under}>
-        <View style={styles.underRail}>{segment === 'none' ? null : <View style={[styles.underLine, { backgroundColor: segment === 'past' ? color.ink : color.line }]} />}</View>
+        {/* The timeline's rail carries on beside it; a list with no rail (Fix a time) has none. */}
+        {rail ? <View style={styles.underRail}>{segment === 'none' ? null : <View style={[styles.underLine, { backgroundColor: segment === 'past' ? color.ink : color.line }]} />}</View> : null}
         <Animated.View
           ref={inner}
           style={[
@@ -586,7 +587,7 @@ const HALF = ['AM', 'PM'];
  * A time of day as hour, minute and AM/PM drums, with a day drum first when the stop runs past
  * midnight. Minutes are counted from the stop's own midnight, so the next day is 24 × 60 on.
  */
-function TimeWheel({ value, now, stop, name, onChange, onSet }: { value: number; now: number; stop: Stop; name: string; onChange: (m: number) => void; onSet: () => void }) {
+export function TimeWheel({ value, now, stop, name, onChange, onSet }: { value: number; now: number; stop: Stop; name: string; onChange: (m: number) => void; onSet: () => void }) {
   const day = Math.floor(value / 1440);
   const inDay = ((value % 1440) + 1440) % 1440;
   const h24 = Math.floor(inDay / 60);
@@ -630,7 +631,7 @@ const BREAK_H = [0, 1, 2, 3, 4];
 const BREAK_M = [0, 15, 30, 45];
 
 /** An off-duty break in hours and quarter hours, as free time is set in onboarding. */
-function BreakWheel({ value, onChange, onSet }: { value: number; onChange: (m: number) => void; onSet: () => void }) {
+export function BreakWheel({ value, onChange, onSet }: { value: number; onChange: (m: number) => void; onSet: () => void }) {
   const h = Math.min(4, Math.floor(value / 60));
   const m = Math.round((value % 60) / 15) * 15;
   const spoken = `${h} hr ${m} min`;
