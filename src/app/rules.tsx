@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import { BackBar, Screen } from '../components/Chrome';
-import { RuleEditor } from '../components/RuleEditor';
-import { Button, Card, Fake, Gap, Seg, T } from '../components/ui';
+import { RuleEditor, Switch } from '../components/RuleEditor';
+import { StyleSheet, View } from 'react-native';
+import { Button, Card, Fake, Gap, Row, Seg, T } from '../components/ui';
 import { formatPhone } from '../logic/account';
-import { setsStopsOnce, type LoadStyle, type LocationMode } from '../logic/state';
+import { setsStopsOnce, type LoadStyle } from '../logic/state';
 import { useStore } from '../state/AppStore';
 
 /** v1 19 Your rules (from the profile button) */
@@ -58,17 +59,14 @@ export default function YourRules() {
         </>
       ) : null}
       <Gap h={24} />
-      <T v="bodyStrong">Noticing your stops</T>
-      <Gap h={10} />
-      <Seg<LocationMode>
-        label="Noticing your stops"
-        options={[
-          { key: 'always', label: 'Use location' },
-          { key: 'manual', label: 'By hand' },
-        ]}
-        value={s.location}
-        onChange={a.setLocation}
-      />
+      {/* On or off, so a switch, like the breaks switch below (Edward, 4 Dec): "By hand" wasn't a
+          second way of noticing stops, just location off. The line under it says what off means. */}
+      <Row style={styles.switchRow}>
+        <View style={styles.grow}>
+          <T v="bodyStrong">Use location</T>
+        </View>
+        <Switch label="Use location to notice your stops" on={s.location === 'always'} onChange={(on) => a.setLocation(on ? 'always' : 'manual')} />
+      </Row>
       <Gap h={8} />
       <T v="bodyTiny">
         {s.location === 'always'
@@ -130,3 +128,9 @@ export default function YourRules() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  // As the breaks switch's row (RuleEditor ruleHead).
+  switchRow: { minHeight: 28 },
+  grow: { flex: 1 },
+});
