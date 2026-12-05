@@ -186,6 +186,21 @@ export function AmountCard({
   );
 }
 
+/**
+ * The head of a card of times: what it holds, and an Edit pill, as the whole card opens Fix a
+ * time (Today at the dock and after leaving, the stop summary).
+ */
+export function TimesHead({ label = 'Your times' }: { label?: string }) {
+  return (
+    <View style={styles.timesHead} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Text style={[type.labelSmall, { color: color.sub }]}>{label}</Text>
+      <View style={styles.editPill}>
+        <Text style={[type.labelSmall, { color: color.ink }]}>Edit</Text>
+      </View>
+    </View>
+  );
+}
+
 export function GlowCard({ children, tone = 'lit', style }: { children: ReactNode; tone?: 'lit' | 'plain' | 'paid'; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[styles.glow, tone === 'lit' && paidGlow?.card, tone === 'paid' && styles.paid, style]}>
@@ -196,6 +211,8 @@ export function GlowCard({ children, tone = 'lit', style }: { children: ReactNod
 }
 
 const styles = StyleSheet.create({
+  timesHead: { height: 32, marginBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  editPill: { height: 32, paddingHorizontal: 14, borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.slab2, justifyContent: 'center' },
   go: { alignItems: 'center', justifyContent: 'center' },
   slab: {
     flexDirection: 'row',

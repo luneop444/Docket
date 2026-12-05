@@ -1,4 +1,4 @@
-import { AmountCard } from '../../components/Slab';
+import { AmountCard, TimesHead } from '../../components/Slab';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { Fragment, useEffect, useRef } from 'react';
 import { Animated, Platform, StyleSheet, Text, View, type ViewInstance } from 'react-native';
@@ -327,19 +327,6 @@ function AtTheDock() {
 }
 
 /** The card's own line: what it is, and that it opens (the whole card is the button). */
-function TimesHead() {
-  return (
-    <View style={styles.timesHead} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <T v="labelSmall" c={color.sub}>
-        Your times
-      </T>
-      <View style={styles.editPill}>
-        <T v="labelSmall">Edit</T>
-      </View>
-    </View>
-  );
-}
-
 /**
  * "16h 54m" on one line: digits at Display/Timer, the units at Number/M, so the digits are
  * what's read and the units only label them (Figma 09 · clarity pass).
@@ -639,8 +626,6 @@ const styles = StyleSheet.create({
   // Secondary actions: quieter than the figure and the section title, underlined so they read as tappable.
   link: { textDecorationLine: 'underline' },
   // 32 tall and 8 above the first event: TimesEditor starts its rows from the same place.
-  timesHead: { height: 32, marginBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  editPill: { height: 32, paddingHorizontal: 14, borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.slab2, justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16 },
   // Every divider in the app: 1pt in the line colour (a hairline is ⅓pt on an iPhone, so the
   // two widths looked different on the phone; Edward, 3 Dec).
