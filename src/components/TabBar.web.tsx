@@ -6,9 +6,9 @@ import { needsYou } from '../logic/claims';
 import { useClaims } from '../state/useClaims';
 import { color, fontFamily, glassLift, isDark, type } from '../theme/tokens';
 import { TAB_PILL, useTabSpace } from './Chrome';
-import { BAR_TINT_GL, GLASS_CHROMA, frostSlice, GLASS_RIM, GLASS_STANDIN, glassK, glassReach, lensMap, mapData, scrollerUnder } from './glassLook';
+import { BAR_TINT_GL, GLASS_CHROMA, frostSlice, GLASS_RIM, isFrosted, GLASS_STANDIN, glassK, glassReach, lensMap, mapData, scrollerUnder } from './glassLook';
 import { CHANGE_EVENT, MOVE_EVENT } from './contentMove';
-import { forget, isStale, pictureFailure, pictureLeftOut, pictureOf, sliceAt, type PagePicture, type Slice } from './pagePicture';
+import { forget, isStale, pictureFailure, pictureLeftOut, pictureNow, pictureOf, sliceAt, type PagePicture, type Slice } from './pagePicture';
 import { BEND, SPEC } from './glassPicture';
 import { TabCompaniesIcon, TabPaycheckIcon, TabTodayIcon } from './Icons';
 import { tabsPicture } from './tabsPicture';
@@ -253,10 +253,10 @@ export function TabBar() {
       // The slice holding the bar and everything its rim reads.
       const reach = glassReach(TAB_PILL);
       const sl = sliceAt(p.p, br.top - cr.top - reach, TAB_PILL + reach * 2);
-      // Mid-switch a new slice waits: frosting it and handing it to the GPU hold the main thread,
-      // where the lens is drawn (an upload alone cost 50-130ms). The plain colour shows till the
-      // lens is down.
-      if (sl !== p.slice && holdHeavy()) {
+      // Mid-switch a slice that still needs frosting waits (that holds the main thread, where the
+      // lens is drawn); one frosted ahead of time (warm) goes straight in. The plain colour shows
+      // till then.
+      if (sl !== p.slice && holdHeavy() && !isFrosted(sl)) {
         if (!blankIn.current) {
           const b = blankPage();
           g.bar.setPage(b);
@@ -344,16 +344,24 @@ export function TabBar() {
     // A screen too short to scroll: the whole app root, less the bar itself.
     const content = ((scroller?.firstElementChild as HTMLElement | null) ?? document.getElementById('root')) as HTMLElement | null;
     if (!content) return setNote('nothing under the bar to draw');
-    // Not while the lens slides or is lifted: taking a picture holds the main thread (most of a
-    // second on an iPhone), where the lens is drawn. And mid-switch the screen being left can
-    // still be the one found under the bar: a picture "ready" then was the old screen's, and
-    // showed in the bar (Edward's recording, 4 Dec). The plain colour shows till it's settled.
-    if (holdHeavy()) {
+    // A picture taken ahead of time (warm, below) is used at once, mid-switch too: the bar shows
+    // the new screen the moment the page changes. Taking a new one holds the main thread (most
+    // of a second on an iPhone), where the lens is drawn, so that waits till the switch has
+    // settled; the plain colour shows till then.
+    if (holdHeavy() && isStale(content)) {
       picLater.current = true;
       return;
     }
-    setNote('picturing the screen');
     const at = path;
+    // Taken ahead of time: in now, this frame.
+    const ready = pictureNow(content);
+    if (ready) {
+      pic.current = { path: at, p: ready, slice: null };
+      setLiveFor(at);
+      frame();
+      return;
+    }
+    setNote('picturing the screen');
     void pictureOf(content, bar.parentElement).then((p) => {
       if (!p) return setNote(`no picture: ${pictureFailure() || 'superseded or empty'}`);
       if (at !== path) return;
@@ -361,7 +369,8 @@ export function TabBar() {
       setLiveFor(at);
       warmSoon.current();
       setNote(`live · of "${(content.textContent || '').trim().slice(0, 14)}" · ${scroller ? 'scrolling list' : 'whole screen'} · ${p.slices.length} slice(s) at ${p.scale.toFixed(2)}x · left out ${pictureLeftOut()}`);
-      requestAnimationFrame(frame);
+      // Drawn now, not next frame, so the bar changes with the page.
+      frame();
     });
   }, [path, frame]);
   useEffect(() => {
@@ -450,20 +459,25 @@ export function TabBar() {
     };
   }, [width, tabW, scale, frame]);
 
-  // A new screen needs its picture: as soon as it's laid out (two frames), which is at once if
-  // it was pictured ahead of time. Until then the plain tints stand in. A second look follows,
-  // for a screen still settling (a short one like Paycheck never scrolls to prompt another);
-  // it costs nothing when the picture is unchanged.
-  useEffect(() => {
+  // A new screen needs its picture the moment it's shown, so the bar changes with the page
+  // (Edward, 4 Dec: it changed only once the switch had settled). Straight after the router
+  // commits it, before it's painted: at once if it was pictured ahead of time. Two more looks
+  // follow, for a screen still laying out or settling (a short one like Paycheck never scrolls
+  // to prompt another); they cost nothing when the picture is unchanged.
+  useLayoutEffect(() => {
     pic.current = null;
     retries.current = 0;
+    picture();
+    // Drawn now, before the new screen's first paint: its picture if it was taken ahead of time,
+    // else the plain colour. Never the last screen's, for even a frame.
+    frame();
     let raf = requestAnimationFrame(() => (raf = requestAnimationFrame(() => picture())));
     const t = setTimeout(() => picture(), 900);
     return () => {
       cancelAnimationFrame(raf);
       clearTimeout(t);
     };
-  }, [path, picture]);
+  }, [path, picture, frame]);
 
   // Every frame something moves: scrolling, and the pill's slide.
   useEffect(() => {
@@ -515,6 +529,9 @@ export function TabBar() {
         const tw = geo.current.tabW;
         lens.current.go(PAD + a.to * tw + tw / 2, tw, a.hold);
       }
+      // Drawn while it waits too: the bar has to show the new screen from its first frame, and
+      // Safari can bring back an older frame of a canvas that isn't drawn again.
+      frame();
       run.current = requestAnimationFrame(step);
       return;
     }
