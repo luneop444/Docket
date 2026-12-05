@@ -1,30 +1,47 @@
-import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { StyleSheet, Text, View } from 'react-native';
 import { Screen, TopBar } from '../components/Chrome';
-import { ChecklistIcon, DocIcon, LocationIcon } from '../components/Icons';
-import { Button, Gap, IconRow, T, type IconFn } from '../components/ui';
+import { Timeline, type TimelineEvent } from '../components/Timeline';
+import { Button, Gap, T } from '../components/ui';
+import { color, type } from '../theme/tokens';
 
 /**
- * v1 01 Welcome. The headline, then what Docket does as three short rows (24 Nov: the time bar,
- * icon rows with subtitles and a privacy paragraph read as a wall of text, and the paragraph ran
- * under the button). The labels say it alone; "your company's rules", not "your rules", since a
- * driver doesn't set them.
+ * v1 01 Welcome. Edward, 4 Dec: the middle of the screen was empty, and the headline and three
+ * rows said what Docket does without showing it. Now it shows it: the Today card itself, lime
+ * where the time is paid, with an example stop in detention. The card shows "timed" (the times
+ * down its rail) and "checked" (what's owed), so the rows went. The glow is the app's own, on
+ * the card where it means paid time, not a decoration on the screen.
  *
- * Edward, 4 Dec: the rows were bold white, as loud as the headline; then grey and regular, which
- * read as fine print cut off from it. Now regular white, 24 under it: a step down in size and
- * weight is enough. No privacy line under the buttons: the scanner says it where it
- * applies, over the shutter ("Sent once to Claude to read…"); here, before any scan, it was noise.
- *
- * Plain icon rows, not cards (Edward, 2 Dec: they looked tappable). A filled card is what the
- * app's tappable rows look like; information is plain IconRow, as on the location screen.
+ * No privacy line under the buttons: the scanner says it where it applies, over the shutter.
  */
-const STEPS: { icon: IconFn; label: string }[] = [
-  { icon: (c) => <LocationIcon c={c} />, label: 'Times your stops' },
-  { icon: (c) => <ChecklistIcon c={c} />, label: 'Uses your company’s rules' },
-  { icon: (c) => <DocIcon c={c} />, label: 'Checks your pay' },
+const EXAMPLE: TimelineEvent[] = [
+  { title: 'Arrived at gate', detail: 'From your location', time: '11:40 AM', state: 'done', segment: 'past', icon: 'pin' },
+  { title: 'Checked in', detail: 'You tapped at the dock', time: '11:52 AM', state: 'done', segment: 'past', icon: 'check' },
+  { title: 'Free time ends', detail: '2 hours free after arrival', time: '1:40 PM', state: 'done', segment: 'past', icon: 'hourglass' },
+  { title: 'Detention', detail: '2h 4m so far', time: 'Now', state: 'current', segment: 'none', icon: 'dollar' },
 ];
 
+function Example() {
+  return (
+    <View accessible accessibilityLabel="An example stop: two hours of free time, then detention, $41.25 so far at $20 an hour" pointerEvents="none">
+      {/* What's owed, as Today shows it: the reason for the app, the biggest thing on the screen. */}
+      <View style={styles.figure}>
+        <T v="bodySmall" c={color.sub}>
+          Detention since 1:40 PM · $20/hr
+        </T>
+        <Gap h={6} />
+        <Text style={[type.displayTimer, styles.tabular, { color: color.ink }]}>$41.25</Text>
+      </View>
+      <Gap h={24} />
+      <Timeline events={EXAMPLE} glow />
+    </View>
+  );
+}
+
 export default function Welcome() {
+  // Two layouts to compare (removed once one is picked).
+  const { v } = useLocalSearchParams<{ v?: string }>();
+  const cardFirst = v === 'b';
   return (
     <Screen
       header={<TopBar />}
@@ -36,19 +53,24 @@ export default function Welcome() {
       }
     >
       <Gap h={24} />
-      {/* Broken on the phrases: wrapping by width split "every / hour". */}
-      <T v="h1">{'Know what you’re\nowed for every hour\nat the dock.'}</T>
-      <Gap h={24} />
-      <View style={styles.steps}>
-        {STEPS.map((s) => (
-          <IconRow key={s.label} icon={s.icon} label={s.label} quiet />
-        ))}
-      </View>
+      {cardFirst ? (
+        <>
+          <Example />
+          <Gap h={32} />
+          <T v="h1">{'Your detention,\ntimed and checked.'}</T>
+        </>
+      ) : (
+        <>
+          <T v="h1">{'Your detention,\ntimed and checked.'}</T>
+          <Gap h={32} />
+          <Example />
+        </>
+      )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  // The location screen's spacing for the same kind of rows.
-  steps: { gap: 18 },
+  figure: { alignItems: 'center' },
+  tabular: { fontVariant: ['tabular-nums'] },
 });
