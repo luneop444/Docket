@@ -5,8 +5,8 @@ import { OnboardingBar, Screen } from '../components/Chrome';
 import { CheckIcon } from '../components/Icons';
 import { useReduceMotion } from '../components/stepMotion';
 import { Tappable } from '../components/Tappable';
-import { Button, Fake, Gap, noFocusRing, press, T } from '../components/ui';
-import { cleanCode, codeAccepted, CODE_LENGTH, maskPhone } from '../logic/account';
+import { Button, Gap, noFocusRing, press, T } from '../components/ui';
+import { cleanCode, codeAccepted, CODE_LENGTH, formatPhone } from '../logic/account';
 import { done } from '../logic/haptics';
 import { setupStep } from '../logic/state';
 import { useStore } from '../state/AppStore';
@@ -63,8 +63,9 @@ export default function Verify() {
       <T v="h2">Enter the code</T>
       <Gap h={8} />
       <T v="body" c={color.sub}>
-        {`Sent by text to ${s.phone ? maskPhone(s.phone) : 'your phone'}.`}
-        <Fake label="Faked: any 6 digits" />
+        {/* The whole number, not •••-•••-1667: it was typed a moment ago, so hiding it guarded
+            nothing, and shown it can be checked for a typo beside "Change number" (Edward, 4 Dec). */}
+        {s.phone ? `Sent to ${formatPhone(s.phone)}.` : 'Sent to your phone.'}
       </T>
       <Gap h={24} />
       <Pressable accessible={false} style={styles.boxes}>
@@ -121,7 +122,9 @@ function CodeBox({ digit, on, ok, index, reduce }: { digit: string; on: boolean;
   useEffect(() => {
     if (!digit || reduce) return;
     pop.setValue(0.85);
-    Animated.timing(pop, { toValue: 1, duration: 120, easing: Easing.out(Easing.back(2)), useNativeDriver: true }).start();
+    // JS-driven like the lime fade below: both animate the same digit, and iOS throws (a crash
+    // in a release build) when one element mixes native- and JS-driven animations (build 8).
+    Animated.timing(pop, { toValue: 1, duration: 120, easing: Easing.out(Easing.back(2)), useNativeDriver: false }).start();
   }, [digit, reduce, pop]);
   useEffect(() => {
     if (!ok) return;
