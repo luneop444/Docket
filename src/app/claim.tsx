@@ -8,6 +8,7 @@ import { followUpText, shortDate, stageWords, type Claim, type ClaimEvent } from
 import { dur, money } from '../logic/format';
 import { loadNo } from '../logic/sampleData';
 import { useStore } from '../state/AppStore';
+import { useSendClaim } from '../state/useSendClaim';
 import { useClaims } from '../state/useClaims';
 import { useNow } from '../state/useNow';
 import { color } from '../theme/tokens';
@@ -23,6 +24,7 @@ export default function ClaimDetail() {
   const { s, a } = useStore();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const c = useClaims().find((x) => x.id === id);
+  const sendClaim = useSendClaim(c);
   const [removing, setRemoving] = useState(false);
   const now = useNow();
   const back = () => (router.canGoBack() ? router.back() : router.navigate('/paycheck'));
@@ -41,7 +43,7 @@ export default function ClaimDetail() {
   const no = loadNo(c.load);
   const next = nextStep(c);
   const act = () => {
-    if (next.k === 'sent') router.push(`/claim-sheet?id=${encodeURIComponent(c.id)}`);
+    if (next.k === 'sent') sendClaim();
     else if (next.k === 'check') router.push('/settlement');
     else if (next.k === 'asked' || next.k === 'payroll') a.openClaimMessage([c.id], next.k, followUpText([c], s.rules, next.k));
   };

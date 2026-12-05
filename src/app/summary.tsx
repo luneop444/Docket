@@ -10,6 +10,7 @@ import { placeOf } from '../logic/state';
 import { tooLong } from '../logic/history';
 import { bolGap, bolTimesOf, stopCalc, stopTime } from '../logic/stop';
 import { useStore } from '../state/AppStore';
+import { useSendClaim } from '../state/useSendClaim';
 import { currentClaimId } from '../state/currentClaim';
 import { useClaims } from '../state/useClaims';
 import { color, fontFamily, type } from '../theme/tokens';
@@ -65,6 +66,7 @@ export default function StopSummary() {
   // Owed detention: the claim goes to dispatch from here, while the deadline is far off.
   const id = currentClaimId(s);
   const claim = useClaims().find((c) => c.id === id);
+  const sendClaim = useSendClaim(claim);
   const sendable = claim && claim.stage === 'unsent';
   // The BOL's own wait, when it has both times.
   const bolWait = bol && bol.in != null && bol.out != null && bol.out >= bol.in ? bol.out - bol.in : null;
@@ -195,7 +197,7 @@ export default function StopSummary() {
       ) : sendable ? (
         <Button
           label="Send claim to dispatch"
-          onPress={() => router.push(`/claim-sheet?id=${encodeURIComponent(claim.id)}`)}
+          onPress={sendClaim}
         />
       ) : (
         <Button label="Done" onPress={() => router.navigate('/today')} />

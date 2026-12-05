@@ -16,6 +16,7 @@ import { placeOf, watchedStop } from '../../logic/state';
 import { dockTimeline, stopCalc, stopTime } from '../../logic/stop';
 import { tooLong } from '../../logic/history';
 import { useStore } from '../../state/AppStore';
+import { useSendClaim } from '../../state/useSendClaim';
 import { askLocationOnce, turnOnLocation } from '../../state/askLocation';
 import { currentClaimId } from '../../state/currentClaim';
 import { useClaims } from '../../state/useClaims';
@@ -429,6 +430,7 @@ function Finished() {
   const leave = st.leave ?? s.now;
   const id = currentClaimId(s);
   const claim = useClaims().find((x) => x.id === id);
+  const sendClaim = useSendClaim(claim);
   const freeUsed = Math.max(0, Math.min(leave, c.freeEnd) - c.start);
   const freeAll = Math.max(0, c.freeEnd - c.start);
   // Done inside free time: nothing to claim, so nothing to prove. No BOL, no claim, no summary
@@ -508,7 +510,7 @@ function Finished() {
         </>
       ) : claim?.stage === 'unsent' ? (
         <>
-          <Button label="Send claim to dispatch" onPress={() => router.push(`/claim-sheet?id=${encodeURIComponent(claim.id)}`)} />
+          <Button label="Send claim to dispatch" onPress={sendClaim} />
           <Gap h={8} />
           <T v="bodyTiny">Many companies set a 24 to 48 hour deadline for detention claims.</T>
         </>
