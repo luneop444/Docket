@@ -166,7 +166,7 @@ export interface DockEvent {
   state: 'done' | 'current' | 'upcoming';
   segment: 'past' | 'upcoming' | 'none';
   /** Figma "Icon/Timeline/…" for the node. */
-  icon: 'pin' | 'clock' | 'check' | 'hourglass' | 'dollar';
+  icon: 'pin' | 'clock' | 'check' | 'hourglass' | 'dollar' | 'doc';
   /** The "I checked in" button. */
   canCheckIn?: boolean;
 }
@@ -250,11 +250,22 @@ export function dockTimeline(stop: Stop, now: number, rules: Rules): DockEvent[]
   // What happened, in the order it happened; then what hasn't, in the order it will.
   const done = events.filter((e) => e.state === 'done').sort((a, b) => (a.when as number) - (b.when as number));
   const rest = events.filter((e) => e.state !== 'done');
-  const list = [...done, ...rest, detention];
+  // Once detention runs, the stop's last step is the proof: the receiver signing your in and out
+  // times on the BOL, which carriers and brokers take over location times (Edward, 5 Dec). It
+  // has to happen at the dock, so it's here, after Detention, and not only after you leave. "Get",
+  // not "Sign": the signature that counts is the receiver's.
+  const bol: Omit<DockEvent, 'segment'> & { when?: number } = {
+    title: 'Get BOL signed',
+    detail: 'With in and out times',
+    state: 'upcoming',
+    icon: 'doc',
+  };
+  const list = inDetention ? [...done, ...rest, detention, bol] : [...done, ...rest, detention];
+  const detentionAt = list.indexOf(detention);
   // Only one point is lit: detention once it runs, then check-in until it's tapped (Figma 08),
   // then the next step not done yet.
   const lit = inDetention
-    ? list.length - 1
+    ? detentionAt
     : !checked
       ? list.findIndex((e) => e.canCheckIn)
       : list.findIndex((e) => e.state !== 'done');
