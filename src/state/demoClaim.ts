@@ -14,7 +14,7 @@ export function demoClaimLoad(s: AppState): ExtraLoad | null {
   day.setHours(0, 0, 0, 0);
   return {
     l: {
-      id: `today-${place.load || place.name}`,
+      id: st.id ?? `today-${place.load || place.name}`,
       number: place.load || undefined,
       name: place.name,
       day: dayLabel(day.getTime()),

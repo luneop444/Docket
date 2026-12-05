@@ -4,7 +4,7 @@
  */
 import { COMPANIES, SAMPLE_LOAD, START_NOW } from './sampleData';
 import { type AppState, loadAppt } from './state';
-import { freshStop, stopCalc } from './stop';
+import { freshStop, simStopId, stopCalc } from './stop';
 
 export const DEMO_STATES = ['driving', 'asking', 'counting', 'paid', 'left', 'logged'] as const;
 export type DemoState = (typeof DEMO_STATES)[number];
@@ -29,7 +29,7 @@ export function demoState(s: AppState, state: DemoState): AppState {
   if (state === 'driving') return { ...base, stop: freshStop(), now: START_NOW };
 
   const arrive = DEMO_ARRIVE;
-  const stop = { ...freshStop(), arrive, appt: loadAppt(load) };
+  const stop = { ...freshStop(), id: simStopId(), arrive, appt: loadAppt(load) };
   const { start, freeEnd } = stopCalc({ ...stop, phase: 'dock' }, arrive, rules);
   if (state === 'asking') return { ...base, stop: { ...stop, phase: 'arriving' }, now: arrive + ASK_AFTER_MIN };
   // 18 minutes of free time left, or 1:42 in if free time runs longer.
