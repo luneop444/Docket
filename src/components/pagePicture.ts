@@ -48,7 +48,7 @@ function maxTexture(): number {
   return maxTex;
 }
 
-const cache = new WeakMap<HTMLElement, { key: string; job: Promise<PagePicture | null> }>();
+const cache = new WeakMap<HTMLElement, { key: string; job: Promise<PagePicture | null>; done?: PagePicture | null }>();
 let lastScroll = 0;
 if (typeof window !== 'undefined') {
   document.addEventListener('scroll', () => (lastScroll = performance.now()), { capture: true, passive: true });
@@ -109,7 +109,9 @@ export function pictureOf(el: HTMLElement, skip?: Element | null, mode: PictureM
   const had = cache.get(el);
   if (had && had.key === key) return had.job;
   const job = take(el, key, skip ?? null, scene);
-  cache.set(el, { key, job });
+  const entry: { key: string; job: Promise<PagePicture | null>; done?: PagePicture | null } = { key, job };
+  cache.set(el, entry);
+  void job.then((p) => (entry.done = p));
   // The picture this one replaces is let go once the new one is in: iPhone Safari counts a
   // canvas against its memory cap until it's sized to zero, not when it's dropped.
   if (had) {
@@ -125,6 +127,15 @@ export function forget(el: HTMLElement) {
   // Marked out of date rather than dropped, so the next picture lets this one's canvases go.
   const had = cache.get(el);
   if (had) had.key = '';
+}
+
+/**
+ * The picture of `el` right now, if one's taken and still up to date: no waiting, so a glass can
+ * show a screen in the very frame it appears (pictureOf answers a frame or more later).
+ */
+export function pictureNow(el: HTMLElement): PagePicture | null {
+  const had = cache.get(el);
+  return had && had.key === keyOf(el) ? (had.done ?? null) : null;
 }
 
 /** Whether the picture of `el` is out of date (it changed size since). */
