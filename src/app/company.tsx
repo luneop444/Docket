@@ -178,7 +178,7 @@ export default function PickCompany() {
       <Gap h={24} />
       {!q ? (
         <>
-          <T v="labelSmall">Large fleets</T>
+          <T v="bodyStrong">Large fleets</T>
           <Gap h={10} />
           {/* Six visible before scrolling: Plaid found more visible choices meant fewer people had to search. */}
           <View style={styles.grid}>

@@ -88,7 +88,7 @@ export default function ClaimDetail() {
 
       {/* The history is a record to read, so it sits flat on the page: no card. */}
       <Gap h={28} />
-      <T v="labelSmall">History</T>
+      <T v="bodyStrong">History</T>
       <Gap h={12} />
       {c.events.map((e, i) => (
         <Step key={i} title={eventTitle(e, c)} when={eventWhen(e)} tone={eventTone(e, c)} cue={eventCue(e, c)} last={!next.title && i === c.events.length - 1} />

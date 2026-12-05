@@ -137,7 +137,7 @@ export default function CompanyPolicy() {
       {details.length ? (
         <>
           <Gap h={32} />
-          <T v="labelSmall">Details</T>
+          <T v="bodyStrong">Details</T>
           <Gap h={8} />
           <Card style={styles.details}>
             {details.map(([k, v], i) => (
