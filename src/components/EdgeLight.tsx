@@ -5,7 +5,7 @@ import { flagGlow, paidGlow, radius } from '../theme/tokens';
 
 const web = Platform.OS === 'web';
 
-/** The white hot edge on every lime light (Edward, 4 Dec). To take it off everywhere: false. */
+/** The white glow inside every lime and red light (Edward, 4–5 Dec). To take it off everywhere: false. */
 const HOT_EDGE = true;
 
 /**
@@ -37,9 +37,11 @@ export function EdgeLight({ at, to, small, tone = 'lime', rim = true }: { at: nu
   const a = Math.round(at * 100);
   const b = Math.round((to ?? at + (1 - at) * 0.55) * 100);
   const fade = `linear-gradient(to bottom, transparent ${a}%, black ${b}%)`;
-  // The hot edge comes in only where the light is at full strength: from `to`, full halfway down from there.
+  // The white glow ramps in from halfway up the light to full at the bottom edge, so the light gets
+  // whiter the lower it goes.
   const hot = HOT_EDGE ? g.hot : null;
-  const hotFade = `linear-gradient(to bottom, transparent ${b}%, black ${Math.round((b + 100) / 2)}%)`;
+  const hotFrom = Math.round((a + b) / 2);
+  const hotFade = `linear-gradient(to bottom, transparent ${hotFrom}%, black 100%)`;
   if (web) {
     return (
       <Glow g={g} at={at} rim={rim}>
@@ -63,7 +65,7 @@ export function EdgeLight({ at, to, small, tone = 'lime', rim = true }: { at: nu
   return (
     <Glow g={g} at={at} rim={rim}>
       <PhoneLight at={a / 100} to={b / 100} shadow={small ? g.edgeSmall : g.edge} />
-      {hot ? <PhoneLight at={b / 100} to={(b + 100) / 200} shadow={hot} /> : null}
+      {hot ? <PhoneLight at={hotFrom / 100} to={1} shadow={hot} /> : null}
     </Glow>
   );
 }
