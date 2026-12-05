@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   Animated,
-  Easing,
   Pressable,
   StyleSheet,
   Text,
@@ -11,6 +10,7 @@ import { tick } from '../logic/haptics';
 import { color, type } from '../theme/tokens';
 import { Button } from './ui';
 import { DRUM_H, DRUM_ROW, DrumBand, DrumColumn } from './Drum';
+import { SYSTEM_SPRING_RN } from './spring';
 
 /**
  * Free time (Luna, 2 Dec). The field is the wheel's chosen row: "2 hr 00 min", laid out exactly
@@ -25,6 +25,8 @@ import { DRUM_H, DRUM_ROW, DrumBand, DrumColumn } from './Drum';
  * contract with room to spare. Minutes in 15s: contracts say 1, 2, 2½ hours or 90 minutes.
  */
 const ROW = DRUM_ROW;
+/** Done's row: 8 above a small button (46). */
+const DONE_H = 8 + 46;
 const OPEN_H = DRUM_H;
 
 const HOURS = [0, 1, 2, 3, 4];
@@ -41,8 +43,10 @@ export function FreeTimeInput({ value, onChange }: { value: number | null; onCha
   const [grow] = useState(() => new Animated.Value(0));
   const shown = value == null ? null : snap(value);
 
+  // The system spring both ways, as the time wheels (WheelUnder) open and close. A 220ms ease-out
+  // close started at full speed, so its first frame jumped 114pt (Edward, 5 Dec: "choppy").
   const animate = (to: 0 | 1, done?: () => void) =>
-    Animated.timing(grow, { toValue: to, duration: to ? 280 : 220, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(done);
+    Animated.spring(grow, { toValue: to, ...SYSTEM_SPRING_RN, restDisplacementThreshold: 0.002, restSpeedThreshold: 0.002, useNativeDriver: false }).start(done);
 
   const start = () => {
     setDraft(snap(value ?? 120));
@@ -50,10 +54,14 @@ export function FreeTimeInput({ value, onChange }: { value: number | null; onCha
     tick();
     animate(1);
   };
+  // The value is handed up once the wheels have closed: handing it up first re-rendered the whole
+  // rules page in the close's first frame, which is where it jumped.
   const set = () => {
-    onChange(draft);
     tick();
-    animate(0, () => setOpen(false));
+    animate(0, () => {
+      setOpen(false);
+      onChange(draft);
+    });
   };
 
   // The space grows to the wheels' height and pushes the page down; the chosen row slides to the
@@ -103,8 +111,12 @@ export function FreeTimeInput({ value, onChange }: { value: number | null; onCha
         )}
       </Animated.View>
       {open ? (
-        <Animated.View style={[styles.doneRow, { opacity: drum }]}>
-          <Button label="Done" small onPress={set} />
+        // Done's row shrinks with the wheels: it vanished at the end of the close, and everything
+        // under it jumped up 54pt in one frame.
+        <Animated.View style={[styles.doneWrap, { height: grow.interpolate({ inputRange: [0, 1], outputRange: [0, DONE_H] }), opacity: drum }]}>
+          <View style={styles.doneRow}>
+            <Button label="Done" small onPress={set} />
+          </View>
         </Animated.View>
       ) : shown == null ? (
         <Text style={styles.hint}>Tap to set</Text>
@@ -143,5 +155,6 @@ const styles = StyleSheet.create({
   numOff: { color: color.sub },
   unit: { ...type.bodyStrong, color: color.ink, minWidth: 34 },
   unitOff: { color: color.photoClear },
+  doneWrap: { overflow: 'hidden' },
   doneRow: { marginTop: 8 },
 });
