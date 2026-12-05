@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { BackBar, Screen } from '../components/Chrome';
 import { AmountCard } from '../components/Slab';
-import { Button, Card, Fake, Gap, Row, T } from '../components/ui';
+import { Button, Card, Gap, Row, T } from '../components/ui';
 import { dur, money, rateShort } from '../logic/format';
 import { placeOf } from '../logic/state';
 import { tooLong } from '../logic/history';
@@ -152,7 +152,7 @@ export default function StopSummary() {
           <Text style={styles.th}>Yours</Text>
           {showBol ? (
             <Text style={styles.th}>
-              BOL{aiRead ? ' · AI' : ''} {read?.sample ? <Fake label="Sample" /> : null}
+              BOL{aiRead ? ' · AI' : ''}
             </Text>
           ) : null}
         </View>
