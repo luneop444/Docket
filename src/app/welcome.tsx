@@ -10,8 +10,9 @@ import { Button, Gap, IconRow, T, type IconFn } from '../components/ui';
  * under the button). The labels say it alone; "your company's rules", not "your rules", since a
  * driver doesn't set them.
  *
- * Edward, 4 Dec: the rows were bold white, as loud as the headline; they're quiet now (regular,
- * grey), a step down from it. No privacy line under the buttons: the scanner says it where it
+ * Edward, 4 Dec: the rows were bold white, as loud as the headline; then grey and regular, which
+ * read as fine print cut off from it. Now regular white, 24 under it: a step down in size and
+ * weight is enough. No privacy line under the buttons: the scanner says it where it
  * applies, over the shutter ("Sent once to Claude to read…"); here, before any scan, it was noise.
  *
  * Plain icon rows, not cards (Edward, 2 Dec: they looked tappable). A filled card is what the
@@ -37,7 +38,7 @@ export default function Welcome() {
       <Gap h={24} />
       {/* Broken on the phrases: wrapping by width split "every / hour". */}
       <T v="h1">{'Know what you’re\nowed for every hour\nat the dock.'}</T>
-      <Gap h={32} />
+      <Gap h={24} />
       <View style={styles.steps}>
         {STEPS.map((s) => (
           <IconRow key={s.label} icon={s.icon} label={s.label} quiet />
