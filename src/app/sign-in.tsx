@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { OnboardingBar, Screen } from '../components/Chrome';
 import { hideDone, showDone } from '../components/KeyboardDone';
-import { Button, Fake, Gap, noFocusRing, T } from '../components/ui';
+import { Button, Gap, noFocusRing, T } from '../components/ui';
 import { formatPhone, isPhone, phoneDigits } from '../logic/account';
 import { useStore } from '../state/AppStore';
 import { color, type } from '../theme/tokens';
@@ -37,15 +37,7 @@ export default function SignIn() {
   return (
     <Screen
       header={<OnboardingBar onBack={() => router.dismissTo('/welcome')} />}
-      footer={
-        <>
-          <Button label="Text me a code" disabled={!ready} onPress={next} />
-          <T v="bodyTiny" c={color.sub} style={styles.center}>
-            We only text you the code.
-            <Fake />
-          </T>
-        </>
-      }
+      footer={<Button label="Text me a code" disabled={!ready} onPress={next} />}
     >
       <T v="h2">{back ? 'Welcome back' : 'Your phone number'}</T>
       <Gap h={8} />
@@ -83,7 +75,6 @@ export default function SignIn() {
 }
 
 const styles = StyleSheet.create({
-  center: { textAlign: 'center' },
   // A field you type into is a squircle, as Your rules' pay field (52 tall, 16 round): as a pill
   // it read as a button, right above the white pill that is one (Edward, 4 Dec). Only search,
   // iOS's capsule, is round.
