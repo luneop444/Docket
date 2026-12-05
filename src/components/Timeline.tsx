@@ -1,7 +1,7 @@
 import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { useReduceMotion } from './stepMotion';
-import { CheckIcon, ClockIcon, DollarIcon, HourglassIcon, PinIcon } from './Icons';
+import { CheckIcon, ClockIcon, DocIcon, DollarIcon, HourglassIcon, PinIcon } from './Icons';
 import { color, fontFamily, flat, paidGlow, type } from '../theme/tokens';
 import { Tappable } from './Tappable';
 import { EdgeLight } from './EdgeLight';
@@ -9,7 +9,7 @@ import { EdgeLight } from './EdgeLight';
 export type EventState = 'done' | 'current' | 'upcoming';
 /** The rail below the event: behind you, still ahead, or nothing (last event). */
 export type EventSegment = 'past' | 'upcoming' | 'none';
-export type EventIcon = 'pin' | 'clock' | 'check' | 'hourglass' | 'dollar';
+export type EventIcon = 'pin' | 'clock' | 'check' | 'hourglass' | 'dollar' | 'doc';
 
 export interface TimelineEvent {
   title: string;
@@ -35,13 +35,14 @@ const RAIL: Record<'past' | 'upcoming', string> = {
   upcoming: color.line,
 };
 
-/** The node icons, as SF Symbols (mappin, clock, checkmark, hourglass, dollarsign). */
+/** The node icons, as SF Symbols (mappin, clock, checkmark, hourglass, dollarsign, doc.text). */
 const GLYPH: Record<EventIcon, (p: { c: string; size: number }) => ReactElement | null> = {
   pin: PinIcon,
   clock: ClockIcon,
   check: CheckIcon,
   hourglass: HourglassIcon,
   dollar: DollarIcon,
+  doc: DocIcon,
 };
 
 /**
