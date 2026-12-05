@@ -40,7 +40,12 @@ const DRUM_FADE = SPOTS.map((d) =>
 
 const web = Platform.OS === 'web';
 
-/** The ring the chosen row sits in: the field, staying the one surface, ringed while you edit. */
+/**
+ * The band the chosen row sits in: a plain fill, as iOS's own picker. No ring: the chosen row is
+ * already told apart (centred, full white while the rest dim), a white ring in this app means a
+ * selected option (it read as a second choice next to one), and in Your times the lit pill
+ * already shows what's being edited.
+ */
 export function DrumBand({ style }: { style?: StyleProp<ViewStyle> }) {
   return <View pointerEvents="none" style={[styles.band, style]} />;
 }
@@ -177,7 +182,6 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderCurve: 'continuous',
     backgroundColor: color.slab,
-    boxShadow: `inset 0 0 0 2px ${color.ink}`,
   },
   scroller: { height: DRUM_H },
   pad: { paddingVertical: (DRUM_H - DRUM_ROW) / 2 },
