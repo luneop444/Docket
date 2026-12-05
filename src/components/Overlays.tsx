@@ -104,7 +104,9 @@ export function SheetShell({
   const pan = useMemo(() => {
     const back = () => Animated.spring(drag, { toValue: 0, ...SYSTEM_SPRING_RN, useNativeDriver: native }).start();
     return PanResponder.create({
-      onStartShouldSetPanResponder: () => false,
+      // Claims a press on the top itself (not on X, which claims its own first), so a mouse drag
+      // works as well as a finger.
+      onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: (_e, g) => g.dy > 4 && Math.abs(g.dy) > Math.abs(g.dx),
       onPanResponderMove: (_e, g) => drag.setValue(Math.max(0, g.dy)),
       onPanResponderRelease: (_e, g) => (g.dy > (h || 600) / 3 || g.vy > 0.8 ? close() : back()),
