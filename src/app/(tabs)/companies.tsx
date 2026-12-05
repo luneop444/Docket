@@ -257,9 +257,10 @@ export default function Companies() {
       </Tappable>
 
       <Gap h={32} />
-      {/* The heading says what the rows are (pay for waiting), so no line under it explaining
-          that; the chevrons already say a row opens (Edward, 25 Nov). */}
-      <T v="labelSmall">How other companies pay for waiting</T>
+      {/* A noun, like every other section label ("Needs you", "History"): the sentence it
+          replaced read as a heading (Edward, 5 Dec). The $/hr on each row says what they're
+          compared on; the chevrons say a row opens. */}
+      <T v="labelSmall">Other companies</T>
       <Gap h={8} />
       <View style={[styles.field, focused && styles.fieldFocus]}>
         <SearchIcon c={color.faint} />
