@@ -9,7 +9,8 @@ import { cleanCode, codeAccepted, CODE_LENGTH, formatPhone } from '../logic/acco
 import { done, tick } from '../logic/haptics';
 import { setupStep } from '../logic/state';
 import { useStore } from '../state/AppStore';
-import { color, type } from '../theme/tokens';
+import { EdgeLight } from '../components/EdgeLight';
+import { color, paidGlow, type } from '../theme/tokens';
 
 /**
  * The texted code: six boxes over one real field, so iPhone's "From Messages" fill, paste and
@@ -32,7 +33,7 @@ export default function Verify() {
   const [focused, setFocused] = useState(true);
   const ready = codeAccepted(code);
   const reduce = useReduceMotion();
-  // Verified: the boxes turn lime left to right and "Verified" shows, so the sign-in is seen
+  // Verified: the boxes light up in lime left to right and "Verified" shows, so the sign-in is seen
   // before the next screen replaces this one (it used to cut straight away, 1 Dec).
   const [ok, setOk] = useState(false);
   const [verified] = useState(() => new Animated.Value(0));
@@ -127,10 +128,14 @@ export default function Verify() {
 
 /**
  * One box. A digit pops in as it lands (from 0.85, 120ms); once the code is verified the box
- * turns lime with its digit in onSignal, 45ms after the box before it. Reduce Motion: no pop,
+ * lights up with the lime glow, its digit staying white, 45ms after the box before it. Reduce Motion: no pop,
  * no wave.
  */
+
 function CodeBox({ digit, on, ok, index, reduce }: { digit: string; on: boolean; ok: boolean; index: number; reduce: boolean }) {
+  // Verified: the card the glow sits on, clipped to the box (Edward, 5 Dec: solid lime boxes
+  // were from before the glow system).
+  const lightCard = ok ? [paidGlow?.card ?? null, styles.clip] : null;
   const [pop] = useState(() => new Animated.Value(1));
   const [lit] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -145,13 +150,18 @@ function CodeBox({ digit, on, ok, index, reduce }: { digit: string; on: boolean;
     Animated.timing(lit, { toValue: 1, duration: reduce ? 0 : 220, delay: reduce ? 0 : index * 45, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
   }, [ok, reduce, index, lit]);
   return (
-    <Animated.View style={[styles.box, on && styles.boxOn, { backgroundColor: lit.interpolate({ inputRange: [0, 1], outputRange: [color.slab, color.signal] }) }]}>
+    <Animated.View style={[styles.box, on && styles.boxOn, lightCard]}>
+      {/* The system's lime light, lit box by box. */}
+      {ok ? (
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: lit }]}>
+          <EdgeLight at={0.3} to={1} small />
+        </Animated.View>
+      ) : null}
       <Animated.Text
         style={[
           type.h2,
           styles.digit,
-          // The digit darkens with its own box, not before it: dark on grey would vanish.
-          { color: lit.interpolate({ inputRange: [0, 1], outputRange: [color.ink, color.onSignal] }), transform: [{ scale: pop }] },
+          { color: color.ink, transform: [{ scale: pop }] },
         ]}
       >
         {digit}
@@ -161,6 +171,7 @@ function CodeBox({ digit, on, ok, index, reduce }: { digit: string; on: boolean;
 }
 
 const styles = StyleSheet.create({
+  clip: { overflow: 'hidden' },
   verified: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   tick: { width: 22, height: 22, borderRadius: 11, backgroundColor: color.signal, alignItems: 'center', justifyContent: 'center' },
   boxes: { flexDirection: 'row', gap: 8 },
