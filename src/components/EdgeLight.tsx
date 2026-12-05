@@ -9,6 +9,19 @@ const web = Platform.OS === 'web';
 const HOT_EDGE = true;
 
 /**
+ * The fill turns whiter as it reaches the bottom edge, as in Edward's "24 mm/s" reference (4 Dec),
+ * measured off it: the colour holds until the last tenth, then washes towards white, to about
+ * half white (cream for lime, pale pink for red) right at the edge. To go back to the plain fill: false.
+ */
+const WHITE_FILL = true;
+/** The light's colour mixed with white: share 0 is the colour, 1 is white. */
+const toWhite = (rgb: string, share: number) =>
+  rgb
+    .split(',')
+    .map((v) => Math.round(+v + (255 - +v) * share))
+    .join(',');
+
+/**
  * Lime light along a card's edges, faded out above `at` (a share of the card's height), as in the
  * Total Exposure reference: inner glows on a layer the card's shape, masked from clear at `at` to
  * full at `to`. Dark mode only (paidGlow is null in light). `small`: a tighter glow for a short card.
@@ -25,7 +38,7 @@ export function EdgeLight({ at, to, small, tone = 'lime', rim = true }: { at: nu
   const b = Math.round((to ?? at + (1 - at) * 0.55) * 100);
   const fade = `linear-gradient(to bottom, transparent ${a}%, black ${b}%)`;
   // The hot edge comes in only where the light is at full strength: from `to`, full halfway down from there.
-  const hot = HOT_EDGE && tone === 'lime' ? (paidGlow?.hot ?? null) : null;
+  const hot = HOT_EDGE ? g.hot : null;
   const hotFade = `linear-gradient(to bottom, transparent ${b}%, black ${Math.round((b + 100) / 2)}%)`;
   if (web) {
     return (
@@ -76,7 +89,15 @@ function Glow({ g, at, rim, children }: { g: NonNullable<typeof flagGlow>; at: n
       {/* The card's corners clip a plain wrapper: the gradient itself has none, since the web's
           squircle corners clear the background image of anything rounded. */}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.light, styles.clip]}>
-        <LinearGradient colors={[c(0), c(0.04), c(0.1), c(0.26), c(0.45)]} locations={[from, p(0.4), p(0.7), p(0.92), 1]} style={StyleSheet.absoluteFill} />
+        {WHITE_FILL ? (
+          <LinearGradient
+            colors={[c(0), c(0.04), c(0.1), c(0.26), `rgba(${toWhite(g.rgb, 0.2)},0.5)`, `rgba(${toWhite(g.rgb, 0.6)},0.88)`]}
+            locations={[from, p(0.4), p(0.7), p(0.86), p(0.95), 1]}
+            style={StyleSheet.absoluteFill}
+          />
+        ) : (
+          <LinearGradient colors={[c(0), c(0.04), c(0.1), c(0.26), c(0.45)]} locations={[from, p(0.4), p(0.7), p(0.92), 1]} style={StyleSheet.absoluteFill} />
+        )}
       </View>
       {children}
       {rim ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.light, { boxShadow: g.rim } as object]} /> : null}
