@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { Fragment, useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 import { ProfileTrailing, Screen, TopBar } from '../../components/Chrome';
@@ -15,6 +15,7 @@ import { placeOf, watchedStop } from '../../logic/state';
 import { dockTimeline, stopCalc, stopTime } from '../../logic/stop';
 import { tooLong } from '../../logic/history';
 import { useStore } from '../../state/AppStore';
+import { askLocationOnce, turnOnLocation } from '../../state/askLocation';
 import { currentClaimId } from '../../state/currentClaim';
 import { useClaims } from '../../state/useClaims';
 import { PaydayCard } from '../../components/PaydayCard';
@@ -32,7 +33,14 @@ const TITLE = new Date().toLocaleDateString('en-US', { weekday: 'long', month: '
  * save/home-v1-black-card.
  */
 export default function Today() {
-  const { a } = useStore();
+  const { s, a } = useStore();
+  // First time here with location never decided: the iPhone's own alert, now, when Docket needs
+  // it to notice your next stop. No screen of our own in front of it (askLocation.ts).
+  const undecided = s.onboarded && s.location == null;
+  const focused = useIsFocused();
+  useEffect(() => {
+    if (undecided && focused) void askLocationOnce(a);
+  }, [undecided, focused, a]);
   const { state } = useLocalSearchParams<{ state?: string }>();
   const linked = isDemoState(state);
 
@@ -130,11 +138,17 @@ function NoStop() {
         <Gap h={20} />
         {off ? (
           <>
-            <Button label="Turn on location" onPress={() => router.push('/location')} />
+            <Button label="Turn on location" onPress={() => turnOnLocation(a)} />
             <Button label="Add today’s load instead" variant="text" onPress={() => router.push('/add-load')} />
           </>
-        ) : (
+        ) : appt ? (
           <Button label="Add today’s load" onPress={() => router.push('/add-load')} />
+        ) : (
+          <>
+            <Button label="Add today’s load" onPress={() => router.push('/add-load')} />
+            {/* Location was turned down: the way back is here, not a setting to hunt for. */}
+            <Button label="Let Docket notice your stops" variant="text" onPress={() => turnOnLocation(a)} />
+          </>
         )}
       </View>
     );
@@ -154,7 +168,7 @@ function NoStop() {
       {s.location == null ? (
         <>
           <Gap h={12} />
-          <Link label="Let Docket notice your stops" onPress={() => router.push('/location')} />
+          <Link label="Let Docket notice your stops" onPress={() => turnOnLocation(a)} />
         </>
       ) : null}
     </View>

@@ -38,6 +38,8 @@ import { BandScrollView } from './BandScrollView';
 import { useFramed, useInsets, useIslandStage } from './Chrome';
 import { CheckIcon, DollarIcon, HourglassIcon, PinIcon } from './Icons';
 import { AppIcon, LogoMark } from './Logo';
+import { SystemAlert } from './SystemAlert';
+import { askAlwaysOnce } from '../state/askLocation';
 import { LiquidGroup, LiquidPill } from './LiquidGlass';
 import { useReduceMotion } from './stepMotion';
 import { BreakWheel, TimePill, TimesEditor, TimeWheel, WheelUnder } from './TimesEditor';
@@ -278,7 +280,15 @@ function ArrivalSheet() {
         </T>
       </View>
       <Gap h={24} />
-      <Button label="Yes, count it" onPress={a.confirmArrival} />
+      {/* Your first real stop is when Always matters: the next one should be noticed with Docket
+          closed. iOS offers Always only as this second step (askLocation.ts). */}
+      <Button
+        label="Yes, count it"
+        onPress={() => {
+          a.confirmArrival();
+          if (s.location === 'always') void askAlwaysOnce(a);
+        }}
+      />
       <Button label="Not a stop" variant="text" onPress={a.cancelArrival} />
     </SheetShell>
   );
@@ -766,6 +776,7 @@ export function Overlays() {
       {ui.undo && !ui.sheet && !ui.lock ? <UndoToast key={ui.undo} text={ui.undo} /> : null}
       {ui.toast ? <Toast key={ui.toast} text={ui.toast} atTop={!!ui.sheet} undo={ui.toastUndo ? a.undoRemove : undefined} /> : null}
       <Island />
+      <SystemAlert />
       {/* The lock screen covers the whole app, island included (like v1). */}
       {ui.lock ? <LockScreen /> : null}
       {ui.siri ? <SiriScreen /> : null}
