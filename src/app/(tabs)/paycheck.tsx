@@ -61,7 +61,7 @@ export default function Claims() {
         <>
           <T v="h2">No claims yet</T>
           <Gap h={6} />
-          <T v="bodySmall">Stops that run past free time show up here, ready to send to dispatch.</T>
+          <T v="bodySmall">Every stop past free time lands here as a claim.</T>
         </>
       ) : (
         <>
