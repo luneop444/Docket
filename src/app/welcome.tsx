@@ -7,7 +7,7 @@ import { CheckIcon, ClockIcon, DollarIcon } from '../components/Icons';
 import { SYSTEM_SPRING_RN } from '../components/spring';
 import { useReduceMotion } from '../components/stepMotion';
 import { Button, Gap, T } from '../components/ui';
-import { color, fontFamily } from '../theme/tokens';
+import { color, fontFamily, paidGlow } from '../theme/tokens';
 
 /**
  * v1 01 Welcome. Edward's reference (4 Dec, a wallet app's first screen): a track of words that
@@ -28,6 +28,8 @@ const ICON = 30;
 const ICON_GAP = 12;
 const HOLD = 2200; // ms on each word
 const native = Platform.OS !== 'web';
+/** How strong the wrapping edge light is from top to bottom: a trace at the top, full at the bottom. */
+const WRAP = 'linear-gradient(to bottom, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.3) 30%, rgba(0,0,0,0.55) 65%, black 100%)';
 
 /**
  * The words in a column, three copies long so it can roll forever: `pos` counts rows, and once
@@ -131,6 +133,17 @@ export default function Welcome() {
       {lit ? (
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.light]}>
           <EdgeLight at={0.5} rim={false} />
+          {/* The edge light wraps the whole screen (Edward, 5 Dec): up both sides and along the top,
+              fading as it climbs, so the bottom stays the brightest and the top is a trace of it.
+              Only the edge: the fill stays at the bottom, under the headline. */}
+          {Platform.OS === 'web' && paidGlow ? (
+            <View
+              style={[
+                StyleSheet.absoluteFill,
+                { boxShadow: paidGlow.edge, maskImage: WRAP, WebkitMaskImage: WRAP } as object,
+              ]}
+            />
+          ) : null}
         </View>
       ) : null}
     </View>
