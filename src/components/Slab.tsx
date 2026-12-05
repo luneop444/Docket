@@ -59,8 +59,12 @@ export function Figure({ text, style }: { text: string; split?: number; style: S
   );
 }
 
-/** Space in the amount card, tuned by eye on the ink (label to digits, digits to the line). */
-const AMOUNT_TOP = 0;
+/**
+ * Space in the amount card, measured on the ink. Label to digits: 13 more than the line boxes
+ * give, so 18pt of ink between them, as "Waited" over the timer on Today (it was 5, Edward,
+ * 5 Dec). Added to the iOS figure pull (tokens figure()), which this margin would otherwise undo.
+ */
+const AMOUNT_TOP = ((type.displayTimer.marginTop as number | undefined) ?? 0) + 13;
 const AMOUNT_BASIS = 0;
 
 export const slabGap: ViewStyle = { gap: 10 };
