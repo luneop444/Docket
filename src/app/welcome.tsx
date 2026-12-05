@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, StyleSheet, View } from 'react-native';
 import { Screen, TopBar } from '../components/Chrome';
@@ -35,12 +35,14 @@ const native = Platform.OS !== 'web';
  */
 function Track() {
   const reduce = useReduceMotion();
+  // Only rolls while Welcome is showing: it stays mounted under every onboarding page.
+  const focused = useIsFocused();
   const n = STEPS.length;
   const rows = [...STEPS, ...STEPS, ...STEPS];
   const [pos] = useState(() => new Animated.Value(n));
   const at = useRef(n);
   useEffect(() => {
-    if (reduce) return;
+    if (reduce || !focused) return;
     const id = setInterval(() => {
       if (at.current >= 2 * n) {
         at.current -= n;
@@ -50,7 +52,7 @@ function Track() {
       Animated.spring(pos, { toValue: at.current, ...SYSTEM_SPRING_RN, useNativeDriver: native }).start();
     }, HOLD);
     return () => clearInterval(id);
-  }, [reduce, n, pos]);
+  }, [reduce, focused, n, pos]);
   return (
     <View
       accessible
@@ -86,7 +88,25 @@ function Track() {
   );
 }
 
+/**
+ * The light is a full-screen blended layer, costly to composite: kept under every onboarding page,
+ * it made their slides stutter (Edward, 5 Dec; measured: worst frame 200ms with it, 70ms without).
+ * So it goes once Welcome is covered, after the page over it has finished sliding in, and comes
+ * back the moment Welcome is coming back.
+ */
+function useShown() {
+  const focused = useIsFocused();
+  const [shown, setShown] = useState(true);
+  useEffect(() => {
+    if (focused) return setShown(true);
+    const t = setTimeout(() => setShown(false), 700);
+    return () => clearTimeout(t);
+  }, [focused]);
+  return shown;
+}
+
 export default function Welcome() {
+  const lit = useShown();
   return (
     <View style={styles.flex}>
       <Screen
@@ -108,9 +128,11 @@ export default function Welcome() {
       </Screen>
       {/* The Today card's lime light, over the whole screen, from the bottom up. Screen blending
           adds light, so the white button stays white and the text stays readable. */}
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.light]}>
-        <EdgeLight at={0.5} rim={false} />
-      </View>
+      {lit ? (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.light]}>
+          <EdgeLight at={0.5} rim={false} />
+        </View>
+      ) : null}
     </View>
   );
 }
