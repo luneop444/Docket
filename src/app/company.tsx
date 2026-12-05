@@ -218,13 +218,13 @@ export default function PickCompany() {
           <Gap h={16} />
           <View style={{ gap: 10 }}>
             <Option
-              art={<TruckArt cue="own" ring={color.glass} />}
+              art={<TruckArt cue="own" ring={color.slab} />}
               label="I’m an owner-operator"
               sub="You’ll enter your own rules"
               onPress={() => pick('Owner-operator', true)}
             />
             <Option
-              art={<TruckArt cue="hidden" ring={color.glass} />}
+              art={<TruckArt cue="hidden" ring={color.slab} />}
               label="I’d rather not say"
               sub="Enter your rules, no company name"
               onPress={() => pick('Not shared', true)}

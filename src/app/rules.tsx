@@ -45,7 +45,10 @@ export default function YourRules() {
           ? 'Docket watches your weekly stops on every run. You don’t add loads.'
           : s.loadStyle === 'mix'
             ? 'Add loads when dispatch sends them, or save one as your weekly route.'
-            : 'You add each load when dispatch sends it.'}
+            : s.loadStyle === 'different'
+              ? 'You add each load when dispatch sends it.'
+              : // Not picked yet: said so, rather than describing a choice not made.
+                'Pick one. Until then, you add each load when dispatch sends it.'}
       </T>
       {setsStopsOnce(s.loadStyle) || (s.loadStyle === 'mix' && s.load?.recurring) ? (
         <>
