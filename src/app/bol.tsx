@@ -38,7 +38,7 @@ const READING = ['Reading the page', 'Finding the times', 'Checking them', 'Done
  */
 export default function SnapBol() {
   const { s, a } = useStore();
-  // ?go=1: opened from Today's "Snap your signed BOL", which already asked, so straight to the
+  // ?go=1: opened from Today's "Add your BOL", which already asked, so straight to the
   // camera; closing it goes back to Today, not to this page's ask.
   const go = useLocalSearchParams<{ go?: string }>().go === '1';
   const [step, setStep] = useState<Step>(go ? 'capture' : 'start');
@@ -148,7 +148,7 @@ export default function SnapBol() {
             />
           ) : null
         }
-        skip={failed && step === 'capture' ? { label: 'Skip, use my times', onPress: () => finish(false) } : undefined}
+        skip={failed && step === 'capture' ? { label: 'Skip the BOL', onPress: () => finish(false) } : undefined}
         onShot={(shot: Shot | 'sample') => shot !== 'sample' && read(shot)}
         onFallback={takePhoto}
         onFile={chooseFile}
@@ -187,7 +187,7 @@ export default function SnapBol() {
       <Gap h={8} />
       <T v="bodyTiny" style={styles.center}>Claude reads the times. The photo isn’t kept.</T>
       <Gap h={16} />
-      <Button label="Skip, use my times" variant="quiet" onPress={() => finish(false)} />
+      <Button label="Skip the BOL" variant="quiet" onPress={() => finish(false)} />
     </Screen>
   );
 }

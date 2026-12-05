@@ -419,7 +419,10 @@ function Finished() {
               BOL" was asking twice (Edward, 2 Dec). Its why and its skip come here instead. */}
           {/* No line explaining it (Edward, 3 Dec): drivers know a signed BOL carries the
               facility's in and out times, and the check shows itself once it's snapped. */}
-          <Button label="Snap your signed BOL" onPress={() => router.push('/bol?go=1')} />
+          {/* "Add", not "Snap": the scanner it opens also takes a photo or PDF you already have (its
+              File pill), and "signed" told a driver whose receiver refused to sign that their BOL,
+              with times they wrote themselves, didn't count (Edward, 5 Dec). */}
+          <Button label="Add your BOL" onPress={() => router.push('/bol?go=1')} />
         </>
       ) : claim?.stage === 'unsent' ? (
         <>
