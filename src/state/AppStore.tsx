@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { done, tick } from '../logic/haptics';
 import {
@@ -408,8 +409,12 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const sRef = useRef<AppState>(freshState());
 
   // Load once from AsyncStorage (localStorage on web).
+  // Prototype: a link with ?fresh starts over from Welcome, as a new driver would (Edward, 5 Dec:
+  // the preview opened wherever he'd left off). Web only; the parameter is dropped once used.
   useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY)
+    const fresh = Platform.OS === 'web' && new URLSearchParams(window.location.search).has('fresh');
+    if (fresh) window.history.replaceState(null, '', window.location.pathname);
+    (fresh ? AsyncStorage.removeItem(STORAGE_KEY).then(() => null) : AsyncStorage.getItem(STORAGE_KEY))
       .then(parseState)
       .catch(() => freshState())
       .then((loaded) => {
