@@ -476,14 +476,16 @@ function WheelUnder({ shown, segment, children }: { shown: boolean; segment: 'pa
   const box = useRef<ViewInstance>(null);
   const inner = useRef<ViewInstance>(null);
   const spring = useRef<SpringState>({ x: 0, v: 0 });
+  const fadeRef = useRef({ o: 0 });
   const [native] = useState(() => new Animated.Value(0));
 
   // Opens and closes on the system spring (spring.ts), from wherever it is, so a tap mid-way
   // turns it round smoothly. On the web it's written straight to the page each frame: driven
   // through Animated (six interpolations on the JS thread, React in the loop) it ran at 20-40ms
-  // a frame. Its height grows from the top, uncovering the wheel; the wheel fades in over the
-  // first 60% and drifts the last 12pt down into place, so on the way back it's gone before
-  // it's squeezed.
+  // a frame. Its height grows from the top, uncovering the wheel, which drifts the last 12pt
+  // down into place. The wheel fades in from 30% to 80% of the height, once the selected row is
+  // uncovered (sooner, it was cut in half at full strength); closing, it fades out on its own in
+  // ~100ms while the space is still collapsing, so it's never seen squeezed or sliced.
   useLayoutEffect(() => {
     if (!mounted) return;
     const target = shown ? 1 : 0;
@@ -498,18 +500,20 @@ function WheelUnder({ shown, segment, children }: { shown: boolean; segment: 'pa
     }
     const el = box.current as unknown as HTMLElement | null, content = inner.current as unknown as HTMLElement | null;
     if (!el || !content) return;
+    const fade = fadeRef.current;
     const apply = (x: number) => {
       const p = Math.max(0, x), q = Math.min(1, p);
       el.style.height = `${UNDER_H * p}px`;
       el.style.marginTop = `${-12 * q}px`;
       el.style.marginBottom = `${8 * q}px`;
-      content.style.opacity = String(Math.min(1, q / 0.6));
+      content.style.opacity = String(Math.min(fade.o, Math.max(0, Math.min(1, (q - 0.3) / 0.5))));
       content.style.transform = `translate3d(0, ${-12 * (1 - q)}px, 0)`;
     };
     const s = spring.current;
     if (reduce) {
       s.x = target;
       s.v = 0;
+      fade.o = target;
       apply(target);
       return;
     }
@@ -517,9 +521,12 @@ function WheelUnder({ shown, segment, children }: { shown: boolean; segment: 'pa
     // traced), and counted as time gone by, the first visible frame skipped two of the motion.
     let raf = 0, last = -1;
     const tick = (now: number) => {
-      stepSpring(s, target, last < 0 ? 1 / 60 : (now - last) / 1000);
+      const dt = last < 0 ? 1 / 60 : Math.min(1 / 20, (now - last) / 1000);
+      stepSpring(s, target, dt);
+      fade.o = target + (fade.o - target) * Math.exp(-dt / 0.035);
       last = now;
-      if (settled(s, target)) {
+      if (settled(s, target) && Math.abs(fade.o - target) < 0.002) {
+        fade.o = target;
         s.x = target;
         s.v = 0;
         apply(target);
@@ -559,7 +566,7 @@ function WheelUnder({ shown, segment, children }: { shown: boolean; segment: 'pa
             web
               ? styles.underContentStart
               : {
-                  opacity: native.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' }),
+                  opacity: native.interpolate({ inputRange: [0, 0.3, 0.8, 1], outputRange: [0, 0, 1, 1], extrapolate: 'clamp' }),
                   transform: [{ translateY: native.interpolate({ inputRange: [0, 1], outputRange: [-12, 0], extrapolate: 'clamp' }) }],
                 },
           ]}
