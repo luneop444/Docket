@@ -492,7 +492,6 @@ function Stops() {
   const { s } = useStore();
   const stops = s.load?.stops ?? [];
   const current = watchedStop(s.load);
-  const st = s.stop;
 
   if (!stops.length) {
     return (
@@ -508,52 +507,41 @@ function Stops() {
     );
   }
 
-  const at = st.phase !== 'idle';
-  const over = st.phase === 'left' || st.phase === 'logged';
-  const time = stopTime(st, s.now);
   const currentIndex = current ? stops.indexOf(current) : -1;
-  // One stop, and you're at it or done: the list would only repeat the hero above ("Js" twice).
-  if (stops.length === 1 && at && currentIndex === 0) return null;
-  // The current stop is the hero above, so its row only marks where it is, not repeat it.
-  const rowOf = (i: number, at0: number, kind: string) => {
-    if (i === currentIndex) {
-      if (over) return { sub: `${kind}, left ${time(st.leave ?? s.now)}`, right: '' };
-      if (at) return { sub: kind, right: 'Now' };
-      return { sub: `${kind}, appointment ${clock(at0)}`, right: 'Next' };
-    }
-    if (at && currentIndex >= 0 && i < currentIndex) return { sub: `${kind}, done`, right: '' };
-    return { sub: `${kind}, appointment ${clock(at0)}`, right: '' };
-  };
+  // The stop at the top of the page (the one you're at, or the next one when you're between stops)
+  // is the hero, so it isn't a row here; the list is for where you go after it. With nothing after
+  // it, there's no list: it only repeated the hero ("Harbor Foods DC, Drop, Now") under a finished
+  // pickup (Edward, 5 Dec: "what does this stuff mean?").
+  if (currentIndex < 0 || currentIndex === stops.length - 1) return null;
+  const rows = stops
+    .map((stop, i) => ({ stop, i }))
+    .filter(({ i }) => i !== currentIndex)
+    .map(({ stop, i }) =>
+      i < currentIndex
+        ? { stop, sub: `${stop.kind}, done`, right: '', quiet: true }
+        : { stop, sub: `${stop.kind}, appointment ${clock(stop.at)}`, right: i === currentIndex + 1 ? 'Next' : '', quiet: false },
+    );
 
   return (
     <View>
       <T v="bodyStrong">Today’s stops</T>
       <Gap h={4} />
-      {stops.map((stop, i) => {
-        const r = rowOf(i, stop.at, stop.kind);
-        // Every stop you're done with reads the same, the one you just left included.
-        const quiet = at && currentIndex >= 0 && (i < currentIndex || (i === currentIndex && over));
-        return (
-          <Fragment key={`${stop.name}-${i}`}>
-            {i > 0 ? <View style={styles.divider} /> : null}
-            <View style={styles.row}>
-              <View style={styles.flex}>
-                <T v="body" c={quiet ? color.sub : color.ink}>
-                  {stop.name}
-                </T>
-                <T v="bodySmall" c={color.sub}>
-                  {r.sub}
-                </T>
-              </View>
-              {r.right ? (
-                <T v="body" style={styles.tabular}>
-                  {r.right}
-                </T>
-              ) : null}
+      {rows.map((r, n) => (
+        <Fragment key={`${r.stop.name}-${n}`}>
+          {n > 0 ? <View style={styles.divider} /> : null}
+          <View style={styles.row}>
+            <View style={styles.flex}>
+              <T v="body" c={r.quiet ? color.sub : color.ink}>
+                {r.stop.name}
+              </T>
+              <T v="bodySmall" c={color.sub}>
+                {r.sub}
+              </T>
             </View>
-          </Fragment>
-        );
-      })}
+            {r.right ? <T v="body">{r.right}</T> : null}
+          </View>
+        </Fragment>
+      ))}
     </View>
   );
 }
