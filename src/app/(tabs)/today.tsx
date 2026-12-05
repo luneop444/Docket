@@ -63,6 +63,13 @@ export default function Today() {
 
 /* ---------- the current stop ---------- */
 
+/**
+ * Location finds the stops and nothing needs the load: when the clock starts at arrival, the
+ * appointment time isn't needed. (Starting at the appointment, the load is what gives Docket it.)
+ */
+const watching = (s: { location: string | null; rules: { start: string } }) =>
+  s.location === 'always' && s.rules.start !== 'appt';
+
 function Current() {
   const { s } = useStore();
   const phase = s.stop.phase;
@@ -82,13 +89,40 @@ function NoStop() {
   const { s, a } = useStore();
   const next = watchedStop(s.load);
   if (!next) {
+    // Location on: there's nothing to do. Drivers read the old "Add today's load and Docket times
+    // your stop" as the way to start, and added a load before every stop instead of letting
+    // location do it (Edward, 5 Dec). Say what Docket is doing, and that it's on.
+    if (watching(s)) {
+      return (
+        <View accessible accessibilityLabel="Location on. Watching for your next stop.">
+          <View style={styles.onRow}>
+            <View style={styles.onDot} />
+            <T v="bodyTiny" c={color.sub}>Location on</T>
+          </View>
+          <Gap h={8} />
+          <T v="bodyStrong">Watching for your next stop</T>
+          <Gap h={4} />
+          <T v="bodySmall" c={color.sub}>
+            Park at the dock and Docket asks if you’re loading, then counts from when you pulled in.
+          </T>
+        </View>
+      );
+    }
     return (
       <View>
         <T v="bodyStrong">No stop right now</T>
         <Gap h={4} />
         <T v="bodySmall" c={color.sub}>
-          Add today’s load and Docket times your stop from when you pull in.
+          {s.location === 'manual'
+            ? 'Add today’s load and tap I’m here when you pull in.'
+            : 'Turn on location and Docket notices when you pull in.'}
         </T>
+        {s.location == null ? (
+          <>
+            <Gap h={16} />
+            <Button label="Turn on location" onPress={() => router.push('/location')} />
+          </>
+        ) : null}
       </View>
     );
   }
@@ -495,6 +529,18 @@ function Stops() {
   const st = s.stop;
 
   if (!stops.length) {
+    // With location doing the timing, the load is extra (its number goes on the claim), so it's
+    // a text button, not the page's one big card: a pill still read as the thing to do.
+    if (watching(s)) {
+      return (
+        <View style={styles.optional}>
+          <Button label="Add a load number" variant="text" onPress={() => router.push('/add-load')} />
+          <T v="bodyTiny" c={color.sub} style={styles.center}>
+            Optional. It goes on your claim, and you can add it later.
+          </T>
+        </View>
+      );
+    }
     return (
       // An action, so it looks like one: the secondary action card (icon, title, why, chevron), not a
       // heading and a paragraph that happened to be tappable (24 Nov). Secondary, since it's optional;
@@ -559,6 +605,12 @@ function Stops() {
 }
 
 const styles = StyleSheet.create({
+  onRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  // Lime: on, as everywhere.
+  onDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.signal },
+  center: { textAlign: 'center' },
+  // Pulled up under the status: the 40pt gap is for a card, and this is a line.
+  optional: { marginTop: -16 },
   flex: { flex: 1 },
   tabular: { fontVariant: ['tabular-nums'] },
   figureRow: { flexDirection: 'row', alignItems: 'baseline' },
