@@ -367,6 +367,10 @@ function Finished() {
   const id = currentClaimId(s);
   const claim = useClaims().find((x) => x.id === id);
   const freeUsed = Math.max(0, Math.min(leave, c.freeEnd) - c.start);
+  const freeAll = Math.max(0, c.freeEnd - c.start);
+  // Done inside free time: nothing to claim, so nothing to prove. No BOL, no claim, no summary
+  // page; Done logs the stop (Edward, 5 Dec: it asked for the BOL on a $0.00 stop).
+  const nothing = c.owed <= 0;
 
   // Over a day at the dock almost always means "I left" wasn't tapped. Its money would be an
   // impossible figure, so it isn't a claim until the leave time is fixed (as on Claims). It said
@@ -408,12 +412,18 @@ function Finished() {
       <Card>
         <Line k="At the dock" v={dur(leave - arrive)} />
         <View style={styles.divider} />
-        <Line k="Free time" v={durShort(freeUsed)} />
+        {/* "Free time 38m" read as the allowance being 38m: say what was used of how much. */}
+        <Line k="Free time" v={freeUsed < freeAll ? `${durShort(freeUsed)} of ${durShort(freeAll)}` : durShort(freeAll)} />
         <View style={styles.divider} />
         <Line k={`Detention at ${rateShort(s.rules.rate)}`} v={dur(c.paidMin)} strong />
       </Card>
       <Gap h={28} />
-      {st.phase === 'left' ? (
+      {st.phase === 'left' && nothing ? (
+        <>
+          <Button label="Done" onPress={() => a.logStop(false)} />
+          <Button label="Fix a time" variant="text" onPress={a.openFix} />
+        </>
+      ) : st.phase === 'left' ? (
         <>
           {/* Straight to the camera: this button is the ask, so the BOL page's own "Scan the
               BOL" was asking twice (Edward, 2 Dec). Its why and its skip come here instead. */}
@@ -430,7 +440,7 @@ function Finished() {
       ) : claim ? (
         <Button label="See the claim" variant="quiet" onPress={() => router.push(`/claim?id=${encodeURIComponent(claim.id)}`)} />
       ) : null}
-      {st.phase === 'left' ? (
+      {st.phase === 'left' && nothing ? null : st.phase === 'left' ? (
         // The two other ways on, as a pair of pills under the ask (Edward, 3 Dec): as two grey links
         // stacked under the hint they read as three lines of fine print. Buttons are pills.
         <>
@@ -451,8 +461,8 @@ function Finished() {
         </>
       ) : (
         <>
-          <Gap h={20} />
-          <Link label="Wrong times? Fix them" onPress={a.openFix} />
+          {/* A text button, as under every other ask here: the underlined link was the only one. */}
+          <Button label="Fix a time" variant="text" onPress={a.openFix} />
         </>
       )}
     </View>
