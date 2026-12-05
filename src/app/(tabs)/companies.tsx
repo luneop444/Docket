@@ -68,7 +68,7 @@ function Group({ title, list }: { title?: string; list: Policy[] }) {
       <Gap h={title ? 24 : 16} />
       {title ? (
         <>
-          <T v="labelSmall">{title}</T>
+          <T v="bodyStrong">{title}</T>
           <Gap h={8} />
         </>
       ) : null}
@@ -259,7 +259,7 @@ export default function Companies() {
       <Gap h={32} />
       {/* The heading says what the rows are (pay for waiting), so no line under it explaining
           that; the chevrons already say a row opens (Edward, 25 Nov). */}
-      <T v="labelSmall">How other companies pay for waiting</T>
+      <T v="bodyStrong">How other companies pay for waiting</T>
       <Gap h={8} />
       <View style={[styles.field, focused && styles.fieldFocus]}>
         <SearchIcon c={color.faint} />
