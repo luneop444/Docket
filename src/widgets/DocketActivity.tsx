@@ -47,7 +47,7 @@ export interface DocketActivityProps {
   meta: string;
   /** Free time: share still left, 1 → 0. Otherwise -1. */
   progress: number;
-  /** Call to action under the numbers, e.g. "Snap your signed BOL". Empty for none. */
+  /** Call to action under the numbers, e.g. "Add your BOL". Empty for none. */
   action: string;
   line: string;
   /** Timeline times ("1:12 PM", or the running detention for t4; '' for not yet). */

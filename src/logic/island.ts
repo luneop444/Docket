@@ -114,7 +114,7 @@ export function islandCopy(
         compact: 'Snap BOL', compactLime: true, title: `You left ${place.short}`,
         label: 'Detention', value: owed, valueLime: true,
         metaLabel: 'Waited', meta: waited,
-        progress: null, action: 'Snap your signed BOL', ...tl,
+        progress: null, action: 'Add your BOL', ...tl,
         line: `Left ${clock(stop.leave ?? now)} · ${where}`,
       };
     case 5:

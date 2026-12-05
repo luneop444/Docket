@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { BackBar, Screen } from '../components/Chrome';
-import { Figure, GlowCard } from '../components/Slab';
+import { AmountCard } from '../components/Slab';
 import { Button, Card, Fake, Gap, Row, T } from '../components/ui';
 import { dur, money, rateShort } from '../logic/format';
 import { placeOf } from '../logic/state';
@@ -118,9 +118,13 @@ export default function StopSummary() {
         </>
       }
     >
-      <T v="bodySmall">Stop logged{placeOf(s.load).load ? ` for load ${placeOf(s.load).load}` : ''}</T>
-      <Gap h={8} />
+      {/* The place, then the load and times under it, as on Today and the claim. */}
       <T v="h2">{placeOf(s.load).name}</T>
+      <Gap h={4} />
+      <T v="bodySmall" c={color.sub}>
+        {placeOf(s.load).load ? `Load ${placeOf(s.load).load} · ` : ''}
+        {st.arrive != null ? `${at(st.arrive)} – ${at(st.leave ?? s.now)}` : ''}
+      </T>
       <Gap h={20} />
       {/* The amount first, as on Today and the claim (Edward, 1 Dec). The glowing card, not solid
           lime: solid lime means paid everywhere else, and this isn't paid yet. */}
@@ -131,16 +135,15 @@ export default function StopSummary() {
           <T v="bodySmall">Did you forget to tap “I left”? It isn’t a claim until you fix it.</T>
         </Card>
       ) : (
-        <GlowCard tone="lit">
-          <T v="bodySmall" c={color.sub}>Detention owed</T>
-          <Figure text={money(c.owed)} style={[type.numberL, styles.figure, { color: color.ink }]} />
-          <Gap h={4} />
-          <T v="bodySmall" c={color.sub}>
-            {`${dur(c.paidMin)} past free time at ${rateShort(s.rules.rate)}${c.minus ? `, after a ${dur(c.minus)} break` : ''}`}
-          </T>
-        </GlowCard>
+        // Lit only when something is owed: lime is paid time, and a stop inside free time has none.
+        <AmountCard
+          label="Detention owed"
+          amount={money(c.owed)}
+          basis={`${dur(c.paidMin)} past free time at ${rateShort(s.rules.rate)}${c.minus ? `, after a ${dur(c.minus)} break` : ''}`}
+          lit={c.owed > 0}
+        />
       )}
-      <Gap h={16} />
+      <Gap h={12} />
       <Card>
         <View style={styles.thead} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
           <Text style={[styles.th, styles.first]} />

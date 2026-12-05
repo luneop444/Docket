@@ -1,3 +1,4 @@
+import { AmountCard } from '../../components/Slab';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Fragment, useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, View, type ViewInstance } from 'react-native';
@@ -7,7 +8,7 @@ import { FreeBar } from '../../components/FreeBar';
 import { RollText } from '../../components/RollText';
 import { Swap } from '../../components/Swap';
 import { Timeline } from '../../components/Timeline';
-import { ActionCard, Button, Card, Gap, press, Row, T } from '../../components/ui';
+import { ActionCard, Button, Card, Gap, press, T } from '../../components/ui';
 import { isDemoState } from '../../logic/demo';
 import { heads } from '../../logic/haptics';
 import { clock, dur, durShort, money, rateShort } from '../../logic/format';
@@ -367,6 +368,11 @@ function Finished() {
   const id = currentClaimId(s);
   const claim = useClaims().find((x) => x.id === id);
   const freeUsed = Math.max(0, Math.min(leave, c.freeEnd) - c.start);
+  const freeAll = Math.max(0, c.freeEnd - c.start);
+  // Done inside free time: nothing to claim, so nothing to prove. No BOL, no claim, no summary
+  // page; Done saves it and Today goes back to watching (Edward, 5 Dec: it asked for the BOL on a
+  // $0.00 stop, then Done left the stop on screen).
+  const nothing = c.owed <= 0;
 
   // Over a day at the dock almost always means "I left" wasn't tapped. Its money would be an
   // impossible figure, so it isn't a claim until the leave time is fixed (as on Claims). It said
@@ -394,32 +400,49 @@ function Finished() {
       <T v="h2">{placeOf(s.load).name}</T>
       <Gap h={4} />
       <T v="bodySmall" c={color.sub}>{`${at(arrive)} – ${at(leave)}`}</T>
-      <Gap h={28} />
-      <View accessible accessibilityLabel={`Detention owed, ${money(c.owed)}`}>
-        <View style={styles.optical}>
-          <Text style={[type.displayTimer, styles.tabular, { color: color.ink }]}>{money(c.owed)}</Text>
-        </View>
-        <Gap h={6} />
-        <T v="body" c={color.sub}>{c.owed > 0 ? 'Detention owed' : 'Done inside free time'}</T>
-      </View>
-      <Gap h={28} />
+      <Gap h={20} />
+      {/* The amount card, as on the summary and the claim. No line on how it was worked out: the
+          times card under it is that breakdown. */}
+      <AmountCard label={c.owed > 0 ? 'Detention owed' : 'Done inside free time'} amount={money(c.owed)} lit={c.owed > 0} />
+      <Gap h={12} />
       {/* What the amount is made of, as a breakdown: once you've left the only question is why
           it's that much, and three labelled numbers answer it better than a bar (Edward, 1 Dec). */}
-      <Card>
-        <Line k="At the dock" v={dur(leave - arrive)} />
-        <View style={styles.divider} />
-        <Line k="Free time" v={durShort(freeUsed)} />
-        <View style={styles.divider} />
-        <Line k={`Detention at ${rateShort(s.rules.rate)}`} v={dur(c.paidMin)} strong />
-      </Card>
+      {/* The card is your times, so editing them is on it: the same "Your times · Edit" head the card
+          has at the dock, and the whole card opens Fix a time (Edward, 5 Dec: "Fix a time" as a
+          grey pill beside "Skip" read as a pair, though one fixes times and one skips a step). */}
+      <Tappable
+        accessibilityRole="button"
+        accessibilityLabel="Your times"
+        accessibilityHint="Opens them to fix a time"
+        onPress={a.openFix}
+        highlight="none"
+        give={0.985}
+      >
+        <Card>
+          <TimesHead />
+          <Line k="At the dock" v={dur(leave - arrive)} />
+          <View style={styles.divider} />
+          {/* "Free time 38m" read as the allowance being 38m: say what was used of how much. */}
+          <Line k="Free time" v={freeUsed < freeAll ? `${durShort(freeUsed)} of ${durShort(freeAll)}` : durShort(freeAll)} />
+          <View style={styles.divider} />
+          <Line k={`Detention at ${rateShort(s.rules.rate)}`} v={dur(c.paidMin)} strong last />
+        </Card>
+      </Tappable>
       <Gap h={28} />
-      {st.phase === 'left' ? (
+      {st.phase === 'left' && nothing ? (
+        <>
+          <Button label="Done" onPress={a.finishStop} />
+        </>
+      ) : st.phase === 'left' ? (
         <>
           {/* Straight to the camera: this button is the ask, so the BOL page's own "Scan the
               BOL" was asking twice (Edward, 2 Dec). Its why and its skip come here instead. */}
           {/* No line explaining it (Edward, 3 Dec): drivers know a signed BOL carries the
               facility's in and out times, and the check shows itself once it's snapped. */}
-          <Button label="Snap your signed BOL" onPress={() => router.push('/bol?go=1')} />
+          {/* "Add", not "Snap": the scanner it opens also takes a photo or PDF you already have (its
+              File pill), and "signed" told a driver whose receiver refused to sign that their BOL,
+              with times they wrote themselves, didn't count (Edward, 5 Dec). */}
+          <Button label="Add your BOL" onPress={() => router.push('/bol?go=1')} />
         </>
       ) : claim?.stage === 'unsent' ? (
         <>
@@ -430,39 +453,28 @@ function Finished() {
       ) : claim ? (
         <Button label="See the claim" variant="quiet" onPress={() => router.push(`/claim?id=${encodeURIComponent(claim.id)}`)} />
       ) : null}
-      {st.phase === 'left' ? (
-        // The two other ways on, as a pair of pills under the ask (Edward, 3 Dec): as two grey links
-        // stacked under the hint they read as three lines of fine print. Buttons are pills.
-        <>
-          <Gap h={8} />
-          <Row style={styles.pair}>
-            <Button
-              label="Use my times"
-              variant="quiet"
-              small
-              style={styles.flex}
-              onPress={() => {
-                a.logStop(false);
-                router.push('/summary');
-              }}
-            />
-            <Button label="Fix times" variant="quiet" small style={styles.flex} onPress={a.openFix} />
-          </Row>
-        </>
-      ) : (
-        <>
-          <Gap h={20} />
-          <Link label="Wrong times? Fix them" onPress={a.openFix} />
-        </>
-      )}
+      {st.phase === 'left' && nothing ? null : st.phase === 'left' ? (
+        // The way past the ask, under it as a text button (Edward, 5 Dec).
+        <Button
+          label="Skip the BOL"
+          variant="text"
+          onPress={() => {
+            a.logStop(false);
+            router.push('/summary');
+          }}
+        />
+      ) : null}
+      {/* No separate Fix a time anywhere here: the card's Edit is it, as at the dock. */}
     </View>
   );
 }
 
 /** One row of the breakdown: what, and how long. */
-function Line({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
+function Line({ k, v, strong, last }: { k: string; v: string; strong?: boolean; last?: boolean }) {
+  // The last row drops its padding below: with the card's own 20 it left 35 under the last row
+  // against 20 over the Edit pill (measured at 393pt, Edward 5 Dec). Now 20 and 22.
   return (
-    <View style={styles.line}>
+    <View style={[styles.line, last && styles.lineLast]}>
       <T v="body" c={strong ? color.ink : color.sub} style={styles.flex}>{k}</T>
       <T v={strong ? 'bodyStrong' : 'body'} c={color.ink}>{v}</T>
     </View>
@@ -571,7 +583,6 @@ const styles = StyleSheet.create({
   links: { flexDirection: 'row', gap: 24 },
   // Secondary actions: quieter than the figure and the section title, underlined so they read as tappable.
   link: { textDecorationLine: 'underline' },
-  pair: { gap: 8 },
   // 32 tall and 8 above the first event: TimesEditor starts its rows from the same place.
   timesHead: { height: 32, marginBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   editPill: { height: 32, paddingHorizontal: 14, borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.slab2, justifyContent: 'center' },
@@ -580,6 +591,7 @@ const styles = StyleSheet.create({
   // two widths looked different on the phone; Edward, 3 Dec).
   divider: { height: 1, backgroundColor: color.line },
   line: { flexDirection: 'row', alignItems: 'baseline', gap: 12, paddingVertical: 14 },
+  lineLast: { paddingBottom: 0 },
   // Number/M: the h and m after the digits.
   unit: { ...type.numberM, color: color.ink },
 });

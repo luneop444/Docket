@@ -27,7 +27,7 @@ import {
   type AppState,
   type LocationMode,
 } from '../logic/state';
-import { applyFix, type BolTimes, freshStop, startLiveStop, stepFix, stopCalc, stopNow, type FixDraft, type FixKey } from '../logic/stop';
+import { applyFix, type BolTimes, freshStop, simStopId, startLiveStop, stepFix, stopCalc, stopNow, type FixDraft, type FixKey } from '../logic/stop';
 import { clockBare } from '../logic/format';
 
 /** What sending a message does to the claims it's about. */
@@ -151,7 +151,8 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
           ...x,
           load,
           knownPlaces: known ? remember(x.knownPlaces, place.name) : x.knownPlaces.filter((n) => n !== place.name),
-          stop: { ...freshStop(), phase: known ? 'dock' : 'arriving', arrive, appt: loadAppt(load) },
+          // Its own id, so a claim made from it never picks up an earlier stop's steps (simStopId).
+          stop: { ...freshStop(), id: simStopId(), phase: known ? 'dock' : 'arriving', arrive, appt: loadAppt(load) },
           now: START_NOW + 1,
           islandAlerted: false,
         }));
@@ -247,6 +248,18 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
         setUi((u) => ({ ...u, undo: null, sheet: u.sheet?.kind === 'left' ? null : u.sheet }));
         done();
         flashIsland();
+      },
+      /**
+       * A stop done inside free time: nothing to claim, so Done saves it to your stops and Today
+       * goes back to watching for the next one. Leaving it on screen read as Done not working
+       * (Edward, 5 Dec). The day's load is finished with it, unless it repeats (same stops).
+       */
+      finishStop: () => {
+        setS((s) => {
+          const saved = saveToHistory({ ...s, stop: { ...s.stop, bol: false, phase: 'logged' } });
+          return { ...saved, stop: freshStop(), load: s.load?.recurring ? s.load : null };
+        });
+        done();
       },
       logStop: (bol: boolean, bolTimes?: BolTimes) => {
         setS((s) => saveToHistory({ ...s, stop: { ...s.stop, bol, bolTimes, phase: 'logged' } }));
