@@ -86,11 +86,11 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
   const removed = useRef<{ h: LoggedStop; at: number; mark: unknown; log: unknown } | null>(null);
 
   return useMemo(() => {
-    const toast = (t: string, undoable = false) => {
+    const toast = (t: string, undoable = false, ms?: number) => {
       setUi((u) => ({ ...u, toast: t, toastUndo: undoable }));
       clearTimeout(timers.current.toast);
       // Long enough to reach Undo; a plain toast is gone in 2.6s.
-      timers.current.toast = setTimeout(() => setUi((u) => ({ ...u, toast: null, toastUndo: false })), undoable ? 6000 : 2600);
+      timers.current.toast = setTimeout(() => setUi((u) => ({ ...u, toast: null, toastUndo: false })), ms ?? (undoable ? 6000 : 2600));
     };
     const flashIsland = () => {
       setUi((u) => ({ ...u, expanded: true }));
@@ -248,6 +248,11 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
         done();
         flashIsland();
       },
+      /**
+       * Detention just started while the app is open. On a phone the scheduled notification says
+       * this (stopReminders); the web preview can't send one, so it shows here, long enough to read.
+       */
+      detentionStarted: () => toast('Detention started. Get your BOL signed with in and out times before you leave.', false, 6000),
       logStop: (bol: boolean, bolTimes?: BolTimes) => {
         setS((s) => saveToHistory({ ...s, stop: { ...s.stop, bol, bolTimes, phase: 'logged' } }));
         done();

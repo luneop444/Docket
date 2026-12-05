@@ -96,7 +96,9 @@ export function stopReminders(stop: Stop, rules: Rules, short: string, nowMs: nu
       id: 'detention',
       at: ms(freeEnd),
       title: `Detention started at ${short}`,
-      body: `You're past free time. Docket is counting what you're owed.`,
+      // The moment the signed BOL starts to matter, and the phone is likely in a pocket: the ask
+      // goes here too, not only in Your times (Edward, 5 Dec).
+      body: `Docket is counting what you're owed. Get your BOL signed with in and out times before you leave.`,
     },
   ];
   return list.filter((r) => r.at > nowMs);
