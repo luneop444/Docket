@@ -513,9 +513,11 @@ function WheelUnder({ shown, segment, children }: { shown: boolean; segment: 'pa
       apply(target);
       return;
     }
-    let raf = 0, last = performance.now();
+    // Its clock starts on the first frame it's drawn: mounting the drums is a stall (26ms
+    // traced), and counted as time gone by, the first visible frame skipped two of the motion.
+    let raf = 0, last = -1;
     const tick = (now: number) => {
-      stepSpring(s, target, (now - last) / 1000);
+      stepSpring(s, target, last < 0 ? 1 / 60 : (now - last) / 1000);
       last = now;
       if (settled(s, target)) {
         s.x = target;
