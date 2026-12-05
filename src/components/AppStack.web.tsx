@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router/js-stack';
 import { View } from 'react-native';
 import { color } from '../theme/tokens';
+import { pagesMoving } from './pagePicture';
 import { NO_PUSH } from './pushRoutes';
 import { useReduceMotion } from './stepMotion';
 
@@ -19,6 +20,11 @@ export function AppStack() {
     // the page out from under the app (the scanned statement rode up off the top, 24 Nov).
     <View style={{ flex: 1, overflow: 'hidden' }}>
     <Stack
+      // No page picture (the glass's) while a page slides: it's a long task that stalls the slide.
+      screenListeners={{
+        transitionStart: () => pagesMoving(1000),
+        transitionEnd: () => pagesMoving(120),
+      }}
       screenOptions={({ route }) => ({
         headerShown: false,
         animation: reduce || NO_PUSH.has(route.name) ? 'none' : 'slide_from_right',

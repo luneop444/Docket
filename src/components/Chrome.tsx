@@ -11,7 +11,6 @@ import {
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
   type ScrollViewInstance,
   type StyleProp,
   type ViewStyle,
@@ -25,7 +24,7 @@ import { color, fontFamily, type } from '../theme/tokens';
 import { BandScrollView } from './BandScrollView';
 import { LiquidGroup, LiquidPill } from './LiquidGlass';
 import { ChevronLeft, PersonIcon } from './Icons';
-import { BAR_MS, PUSH_MS, useReduceMotion, useStepMotion } from './stepMotion';
+import { BAR_MS, useReduceMotion, useStepMotion } from './stepMotion';
 import { Tappable } from './Tappable';
 import { useTabTop } from './tabTop';
 import { T } from './ui';
@@ -315,32 +314,10 @@ export function PageHead({ title, right }: { title: string; right?: string }) {
  * forward, from the left going back. The previous screen is already gone
  * (the stack doesn't animate), so only the incoming half of the push shows.
  */
-function Push({ step, children }: { step?: number; children: ReactNode }) {
-  if (!step) return <View style={styles.flex}>{children}</View>;
-  return <PushIn step={step}>{children}</PushIn>;
-}
-
-function PushIn({ step, children }: { step: number; children: ReactNode }) {
-  const { dir } = useStepMotion(step);
-  const reduce = useReduceMotion();
-  const { width } = useWindowDimensions();
-  const distance = Math.min(width, 430) * dir;
-  const [x] = useState(() => new Animated.Value(reduce ? 0 : distance));
-  useEffect(() => {
-    if (reduce) {
-      x.setValue(0);
-      return;
-    }
-    const run = Animated.timing(x, {
-      toValue: 0,
-      duration: PUSH_MS,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    });
-    run.start();
-    return () => run.stop();
-  }, [reduce, x]);
-  return <Animated.View style={[styles.flex, { transform: [{ translateX: x }] }]}>{children}</Animated.View>;
+// Onboarding steps used to slide their own content in here (PushIn). They push as pages now, so
+// this is a plain frame.
+function Push({ children }: { step?: number; children: ReactNode }) {
+  return <View style={styles.flex}>{children}</View>;
 }
 
 /** Header + scrolling content + optional pinned footer. */
