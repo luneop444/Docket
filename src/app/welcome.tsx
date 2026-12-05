@@ -1,76 +1,128 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Platform, StyleSheet, View } from 'react-native';
 import { Screen, TopBar } from '../components/Chrome';
-import { Timeline, type TimelineEvent } from '../components/Timeline';
+import { EdgeLight } from '../components/EdgeLight';
+import { CheckIcon, ClockIcon, DollarIcon } from '../components/Icons';
+import { SYSTEM_SPRING_RN } from '../components/spring';
+import { useReduceMotion } from '../components/stepMotion';
 import { Button, Gap, T } from '../components/ui';
-import { color, type } from '../theme/tokens';
+import { color, fontFamily } from '../theme/tokens';
 
 /**
- * v1 01 Welcome. Edward, 4 Dec: the middle of the screen was empty, and the headline and three
- * rows said what Docket does without showing it. Now it shows it: the Today card itself, lime
- * where the time is paid, with an example stop in detention. The card shows "timed" (the times
- * down its rail) and "checked" (what's owed), so the rows went. The glow is the app's own, on
- * the card where it means paid time, not a decoration on the screen.
- *
- * No privacy line under the buttons: the scanner says it where it applies, over the shutter.
+ * v1 01 Welcome. Edward's reference (4 Dec, a wallet app's first screen): a track of words that
+ * rolls up through the middle, the current one bright with its icon, the ones above and below
+ * faint; the screen lit from the bottom. Here the light is the app's own lime (the Today card's
+ * light over the whole screen, without its rim, which read as a border round the phone), and the words are what Docket does with a stop, in order:
+ * track the time, check it against your company's rules, claim what's owed.
+ * The headline and the two buttons are as they were, at the bottom, under the light.
  */
-const EXAMPLE: TimelineEvent[] = [
-  { title: 'Arrived at gate', detail: 'From your location', time: '11:40 AM', state: 'done', segment: 'past', icon: 'pin' },
-  { title: 'Checked in', detail: 'You tapped at the dock', time: '11:52 AM', state: 'done', segment: 'past', icon: 'check' },
-  { title: 'Free time ends', detail: '2 hours free after arrival', time: '1:40 PM', state: 'done', segment: 'past', icon: 'hourglass' },
-  { title: 'Detention', detail: '2h 4m so far', time: 'Now', state: 'current', segment: 'none', icon: 'dollar' },
+const STEPS = [
+  { word: 'Track', Icon: ClockIcon },
+  { word: 'Check', Icon: CheckIcon },
+  { word: 'Claim', Icon: DollarIcon },
 ];
+const SIZE = 48; // the words, a step up from the headline (34), as in the reference
+const ROW = 76;
+const ICON = 30;
+const ICON_GAP = 12;
+const HOLD = 2200; // ms on each word
+const native = Platform.OS !== 'web';
 
-function Example() {
+/**
+ * The words in a column, three copies long so it can roll forever: `pos` counts rows, and once
+ * it's into the third copy it jumps back one copy, to the same words in the same place.
+ */
+function Track() {
+  const reduce = useReduceMotion();
+  const n = STEPS.length;
+  const rows = [...STEPS, ...STEPS, ...STEPS];
+  const [pos] = useState(() => new Animated.Value(n));
+  const at = useRef(n);
+  useEffect(() => {
+    if (reduce) return;
+    const id = setInterval(() => {
+      if (at.current >= 2 * n) {
+        at.current -= n;
+        pos.setValue(at.current);
+      }
+      at.current += 1;
+      Animated.spring(pos, { toValue: at.current, ...SYSTEM_SPRING_RN, useNativeDriver: native }).start();
+    }, HOLD);
+    return () => clearInterval(id);
+  }, [reduce, n, pos]);
   return (
-    <View accessible accessibilityLabel="An example stop: two hours of free time, then detention, $41.25 so far at $20 an hour" pointerEvents="none">
-      {/* What's owed, as Today shows it: the reason for the app, the biggest thing on the screen. */}
-      <View style={styles.figure}>
-        <T v="bodySmall" c={color.sub}>
-          Detention since 1:40 PM · $20/hr
-        </T>
-        <Gap h={6} />
-        <Text style={[type.displayTimer, styles.tabular, { color: color.ink }]}>$41.25</Text>
-      </View>
-      <Gap h={24} />
-      <Timeline events={EXAMPLE} glow />
+    <View
+      accessible
+      accessibilityLabel="Track your time, check it, claim what you're owed"
+      style={styles.window}
+    >
+      <Animated.View style={{ transform: [{ translateY: Animated.multiply(Animated.subtract(pos, 1), -ROW) }] }}>
+        {rows.map(({ word, Icon }, k) => {
+          // How far this row is from the middle one, in rows.
+          const d = Animated.subtract(pos, k);
+          const lit = d.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 1, 0], extrapolate: 'clamp' });
+          return (
+            <View key={k} style={styles.row} importantForAccessibility="no-hide-descendants">
+              <Animated.View style={[styles.icon, { opacity: lit, transform: [{ scale: lit.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }]}>
+                <Icon c={color.signal} size={ICON} />
+              </Animated.View>
+              <Animated.Text
+                style={[
+                  styles.word,
+                  {
+                    opacity: d.interpolate({ inputRange: [-2, -1, 0, 1, 2], outputRange: [0, 0.16, 1, 0.16, 0], extrapolate: 'clamp' }),
+                    transform: [{ translateX: lit.interpolate({ inputRange: [0, 1], outputRange: [0, ICON + ICON_GAP] }) }],
+                  },
+                ]}
+              >
+                {word}
+              </Animated.Text>
+            </View>
+          );
+        })}
+      </Animated.View>
     </View>
   );
 }
 
 export default function Welcome() {
-  // Two layouts to compare (removed once one is picked).
-  const { v } = useLocalSearchParams<{ v?: string }>();
-  const cardFirst = v === 'b';
   return (
-    <Screen
-      header={<TopBar />}
-      footer={
-        <>
-          <Button label="Create account" onPress={() => router.push('/sign-in')} />
-          <Button label="I already have an account" variant="text" onPress={() => router.push({ pathname: '/sign-in', params: { mode: 'back' } })} />
-        </>
-      }
-    >
-      <Gap h={24} />
-      {cardFirst ? (
-        <>
-          <Example />
-          <Gap h={32} />
-          <T v="h1">{'Your detention,\ntimed and checked.'}</T>
-        </>
-      ) : (
-        <>
-          <T v="h1">{'Your detention,\ntimed and checked.'}</T>
-          <Gap h={32} />
-          <Example />
-        </>
-      )}
-    </Screen>
+    <View style={styles.flex}>
+      <Screen
+        header={<TopBar />}
+        contentStyle={styles.grow}
+        footer={
+          <>
+            <T v="h1">{'Your detention,\ntimed and checked.'}</T>
+            <Gap h={28} />
+            <Button label="Create account" onPress={() => router.push('/sign-in')} />
+            <Button label="I already have an account" variant="text" onPress={() => router.push({ pathname: '/sign-in', params: { mode: 'back' } })} />
+          </>
+        }
+      >
+        {/* The header scrolls with the content, so the track centres in what's left under it. */}
+        <View style={styles.middle}>
+          <Track />
+        </View>
+      </Screen>
+      {/* The Today card's lime light, over the whole screen, from the bottom up. Screen blending
+          adds light, so the white button stays white and the text stays readable. */}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.light]}>
+        <EdgeLight at={0.5} rim={false} />
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  figure: { alignItems: 'center' },
-  tabular: { fontVariant: ['tabular-nums'] },
+  flex: { flex: 1 },
+  grow: { flexGrow: 1 },
+  middle: { flex: 1, justifyContent: 'center' },
+  light: { mixBlendMode: 'screen' } as object,
+  // Three rows show: the one before, the current one, the one after.
+  window: { height: ROW * 3, overflow: 'hidden' },
+  row: { height: ROW, flexDirection: 'row', alignItems: 'center' },
+  icon: { position: 'absolute', left: 0, width: ICON, alignItems: 'center' },
+  word: { fontFamily: fontFamily.medium, fontSize: SIZE, letterSpacing: -2, color: color.ink },
 });
