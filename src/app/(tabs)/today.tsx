@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Fragment, useEffect, useRef } from 'react';
-import { Animated, StyleSheet, Text, View, type ViewInstance } from 'react-native';
+import { Animated, Platform, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 import { ProfileTrailing, Screen, TopBar } from '../../components/Chrome';
 import { DemoDrawer, DemoTab } from '../../components/DemoDrawer';
 import { FreeBar } from '../../components/FreeBar';
@@ -191,9 +191,12 @@ function AtTheDock() {
   // Free time running out while you watch is the one moment worth a warning tap.
   const wasDetention = useRef(inDetention);
   useEffect(() => {
-    if (inDetention && !wasDetention.current) heads();
+    if (inDetention && !wasDetention.current) {
+      heads();
+      if (Platform.OS === 'web') a.detentionStarted();
+    }
     wasDetention.current = inDetention;
-  }, [inDetention]);
+  }, [inDetention, a]);
   const beforeClock = s.now < c.start;
   const fromAppt = s.rules.start === 'appt';
   const waited = s.now - (st.arrive ?? s.now);
