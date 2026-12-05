@@ -7,7 +7,7 @@ import { FreeBar } from '../../components/FreeBar';
 import { RollText } from '../../components/RollText';
 import { Swap } from '../../components/Swap';
 import { Timeline } from '../../components/Timeline';
-import { ActionCard, Button, Card, Gap, press, Row, T } from '../../components/ui';
+import { ActionCard, Button, Card, Gap, press, T } from '../../components/ui';
 import { isDemoState } from '../../logic/demo';
 import { heads } from '../../logic/haptics';
 import { clock, dur, durShort, money, rateShort } from '../../logic/format';
@@ -451,19 +451,31 @@ function Finished() {
       <Gap h={28} />
       {/* What the amount is made of, as a breakdown: once you've left the only question is why
           it's that much, and three labelled numbers answer it better than a bar (Edward, 1 Dec). */}
-      <Card>
-        <Line k="At the dock" v={dur(leave - arrive)} />
-        <View style={styles.divider} />
-        {/* "Free time 38m" read as the allowance being 38m: say what was used of how much. */}
-        <Line k="Free time" v={freeUsed < freeAll ? `${durShort(freeUsed)} of ${durShort(freeAll)}` : durShort(freeAll)} />
-        <View style={styles.divider} />
-        <Line k={`Detention at ${rateShort(s.rules.rate)}`} v={dur(c.paidMin)} strong />
-      </Card>
+      {/* The card is your times, so editing them is on it: the same "Your times · Edit" head the card
+          has at the dock, and the whole card opens Fix a time (Edward, 5 Dec: "Fix a time" as a
+          grey pill beside "Skip" read as a pair, though one fixes times and one skips a step). */}
+      <Tappable
+        accessibilityRole="button"
+        accessibilityLabel="Your times"
+        accessibilityHint="Opens them to fix a time"
+        onPress={a.openFix}
+        highlight="none"
+        give={0.985}
+      >
+        <Card>
+          <TimesHead />
+          <Line k="At the dock" v={dur(leave - arrive)} />
+          <View style={styles.divider} />
+          {/* "Free time 38m" read as the allowance being 38m: say what was used of how much. */}
+          <Line k="Free time" v={freeUsed < freeAll ? `${durShort(freeUsed)} of ${durShort(freeAll)}` : durShort(freeAll)} />
+          <View style={styles.divider} />
+          <Line k={`Detention at ${rateShort(s.rules.rate)}`} v={dur(c.paidMin)} strong />
+        </Card>
+      </Tappable>
       <Gap h={28} />
       {st.phase === 'left' && nothing ? (
         <>
           <Button label="Done" onPress={a.finishStop} />
-          <Button label="Fix a time" variant="text" onPress={a.openFix} />
         </>
       ) : st.phase === 'left' ? (
         <>
@@ -486,32 +498,17 @@ function Finished() {
         <Button label="See the claim" variant="quiet" onPress={() => router.push(`/claim?id=${encodeURIComponent(claim.id)}`)} />
       ) : null}
       {st.phase === 'left' && nothing ? null : st.phase === 'left' ? (
-        // The two other ways on, as a pair of pills under the ask (Edward, 3 Dec): as two grey links
-        // stacked under the hint they read as three lines of fine print. Buttons are pills.
-        <>
-          <Gap h={8} />
-          <Row style={styles.pair}>
-            <Button
-              // Says it's the other way past the ask above it: "Use my times" next to "Fix times"
-              // read as a second way to edit times (Edward, 5 Dec).
-              label="Skip the BOL"
-              variant="quiet"
-              small
-              style={styles.flex}
-              onPress={() => {
-                a.logStop(false);
-                router.push('/summary');
-              }}
-            />
-            <Button label="Fix a time" variant="quiet" small style={styles.flex} onPress={a.openFix} />
-          </Row>
-        </>
-      ) : (
-        <>
-          {/* A text button, as under every other ask here: the underlined link was the only one. */}
-          <Button label="Fix a time" variant="text" onPress={a.openFix} />
-        </>
-      )}
+        // The way past the ask, under it as a text button (Edward, 5 Dec).
+        <Button
+          label="Skip the BOL"
+          variant="text"
+          onPress={() => {
+            a.logStop(false);
+            router.push('/summary');
+          }}
+        />
+      ) : null}
+      {/* No separate Fix a time anywhere here: the card's Edit is it, as at the dock. */}
     </View>
   );
 }
@@ -618,7 +615,6 @@ const styles = StyleSheet.create({
   links: { flexDirection: 'row', gap: 24 },
   // Secondary actions: quieter than the figure and the section title, underlined so they read as tappable.
   link: { textDecorationLine: 'underline' },
-  pair: { gap: 8 },
   // 32 tall and 8 above the first event: TimesEditor starts its rows from the same place.
   timesHead: { height: 32, marginBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   editPill: { height: 32, paddingHorizontal: 14, borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.slab2, justifyContent: 'center' },
