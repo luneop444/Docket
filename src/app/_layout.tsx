@@ -44,7 +44,6 @@ const TITLES: Record<string, string> = {
   '/company': 'Who do you drive for?',
   '/edit-rules': 'Detention rules',
   '/rules': 'Detention rules',
-  '/location': 'Notice your stops',
   '/today': 'Today',
   '/paycheck': 'Claims',
   '/companies': 'Companies',

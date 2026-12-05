@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { Fragment, useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 import { ProfileTrailing, Screen, TopBar } from '../../components/Chrome';
@@ -7,7 +7,7 @@ import { FreeBar } from '../../components/FreeBar';
 import { RollText } from '../../components/RollText';
 import { Swap } from '../../components/Swap';
 import { Timeline } from '../../components/Timeline';
-import { ActionCard, Button, Card, Gap, press, Row, T } from '../../components/ui';
+import { Button, Card, Gap, press, Row, T } from '../../components/ui';
 import { isDemoState } from '../../logic/demo';
 import { heads } from '../../logic/haptics';
 import { clock, dur, durShort, money, rateShort } from '../../logic/format';
@@ -15,6 +15,7 @@ import { placeOf, watchedStop } from '../../logic/state';
 import { dockTimeline, stopCalc, stopTime } from '../../logic/stop';
 import { tooLong } from '../../logic/history';
 import { useStore } from '../../state/AppStore';
+import { askLocationOnce, turnOnLocation } from '../../state/askLocation';
 import { currentClaimId } from '../../state/currentClaim';
 import { useClaims } from '../../state/useClaims';
 import { PaydayCard } from '../../components/PaydayCard';
@@ -32,7 +33,14 @@ const TITLE = new Date().toLocaleDateString('en-US', { weekday: 'long', month: '
  * save/home-v1-black-card.
  */
 export default function Today() {
-  const { a } = useStore();
+  const { s, a } = useStore();
+  // First time here with location never decided: the iPhone's own alert, now, when Docket needs
+  // it to notice your next stop. No screen of our own in front of it (askLocation.ts).
+  const undecided = s.onboarded && s.location == null;
+  const focused = useIsFocused();
+  useEffect(() => {
+    if (undecided && focused) void askLocationOnce(a);
+  }, [undecided, focused, a]);
   const { state } = useLocalSearchParams<{ state?: string }>();
   const linked = isDemoState(state);
 
@@ -52,7 +60,7 @@ export default function Today() {
       }
       overlay={linked ? null : <DemoDrawer />}
     >
-      <Gap h={16} />
+      {/* Same space under the title as Claims and Companies (Edward, 5 Dec): Today sat 16pt lower. */}
       <Current />
       <PaydayCard />
       <Gap h={40} />
@@ -62,6 +70,13 @@ export default function Today() {
 }
 
 /* ---------- the current stop ---------- */
+
+/**
+ * Location finds the stops and nothing needs the load: when the clock starts at arrival, the
+ * appointment time isn't needed. (Starting at the appointment, the load is what gives Docket it.)
+ */
+const watching = (s: { location: string | null; rules: { start: string } }) =>
+  s.location === 'always' && s.rules.start !== 'appt';
 
 function Current() {
   const { s } = useStore();
@@ -82,13 +97,59 @@ function NoStop() {
   const { s, a } = useStore();
   const next = watchedStop(s.load);
   if (!next) {
+    // Location on: there's nothing to do. Drivers read the old "Add today's load and Docket times
+    // your stop" as the way to start, and added a load before every stop instead of letting
+    // location do it (Edward, 5 Dec). Say what Docket is doing, and that it's on.
+    if (watching(s)) {
+      // Two lines, nothing to do (Edward, 5 Dec; each kept only if the page fails without it):
+      // the headline is the state, so the page doesn't read as empty or broken; the line under it
+      // says what happens next, so a driver waits for it instead of starting a stop by hand.
+      // No load number: drivers took it as the way to start, and nothing needs it until the
+      // claim goes out. No "I'm at a stop": a pill under "watching" invites tapping it at every
+      // stop, the same habit; the question already counts from when you pulled in, and a missed
+      // stop is fixed after, like a wrong time. No lime dot: it repeated "watching" and read as a
+      // bullet.
+      return (
+        <View>
+          <T v="h2">Watching for your next stop</T>
+          <Gap h={6} />
+          <T v="bodySmall" c={color.sub}>When you park, Docket asks if you’re loading.</T>
+        </View>
+      );
+    }
+    // The other no-stop states, built like the watching one (headline, one line, then the one
+    // thing to do as the button), not a bold line, a sentence and a big card competing (Edward,
+    // 5 Dec: "what is this screen"). Location never set: turning it on is the ask, and adding a
+    // load is the way without it. Manual, or a clock that starts at the appointment: the load is
+    // what Docket needs, so it's the button.
+    const off = s.location == null;
+    const appt = s.location === 'always';
     return (
       <View>
-        <T v="bodyStrong">No stop right now</T>
-        <Gap h={4} />
+        <T v="h2">{off ? 'Location is off' : 'No stop right now'}</T>
+        <Gap h={6} />
         <T v="bodySmall" c={color.sub}>
-          Add today’s load and Docket times your stop from when you pull in.
+          {off
+            ? 'Turn it on and Docket times your stops by itself.'
+            : appt
+              ? 'Your clock starts at the appointment, so add the load.'
+              : 'Add today’s load, then tap I’m here when you pull in.'}
         </T>
+        <Gap h={20} />
+        {off ? (
+          <>
+            <Button label="Turn on location" onPress={() => turnOnLocation(a)} />
+            <Button label="Add today’s load instead" variant="text" onPress={() => router.push('/add-load')} />
+          </>
+        ) : appt ? (
+          <Button label="Add today’s load" onPress={() => router.push('/add-load')} />
+        ) : (
+          <>
+            <Button label="Add today’s load" onPress={() => router.push('/add-load')} />
+            {/* Location was turned down: the way back is here, not a setting to hunt for. */}
+            <Button label="Let Docket notice your stops" variant="text" onPress={() => turnOnLocation(a)} />
+          </>
+        )}
       </View>
     );
   }
@@ -107,7 +168,7 @@ function NoStop() {
       {s.location == null ? (
         <>
           <Gap h={12} />
-          <Link label="Let Docket notice your stops" onPress={() => router.push('/location')} />
+          <Link label="Let Docket notice your stops" onPress={() => turnOnLocation(a)} />
         </>
       ) : null}
     </View>
@@ -495,17 +556,9 @@ function Stops() {
   const st = s.stop;
 
   if (!stops.length) {
-    return (
-      // An action, so it looks like one: the secondary action card (icon, title, why, chevron), not a
-      // heading and a paragraph that happened to be tappable (24 Nov). Secondary, since it's optional;
-      // a create action, so a "+" and no chevron.
-      <ActionCard
-        create
-        label="Add today’s load"
-        sub="Where you’re going and when, so Docket can time your stop"
-        onPress={() => router.push('/add-load')}
-      />
-    );
+    // With location doing the timing, no load card: it read as the way to start a stop.
+    // No stops: the state above carries the ask (or none, when location is watching).
+    return null;
   }
 
   const at = st.phase !== 'idle';
