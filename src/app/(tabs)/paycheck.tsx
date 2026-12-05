@@ -201,7 +201,8 @@ const styles = StyleSheet.create({
   lit: { backgroundColor: color.signal },
   flex: { flex: 1 },
   centre: { alignItems: 'center' },
-  figure: { color: color.ink, fontVariant: ['tabular-nums'], fontSize: 72, lineHeight: 80 },
+  // Pulled back by the "$"'s own side space (0.085 of the size), as Figure does, to line up.
+  figure: { color: color.ink, fontVariant: ['tabular-nums'], fontSize: 72, lineHeight: 80, marginLeft: -6 },
   rulesLine: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 },
   link: { textDecorationLine: 'underline' },
 });
