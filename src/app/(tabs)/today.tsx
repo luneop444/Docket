@@ -93,21 +93,19 @@ function NoStop() {
     // your stop" as the way to start, and added a load before every stop instead of letting
     // location do it (Edward, 5 Dec). Say what Docket is doing, and that it's on.
     if (watching(s)) {
-      // Two lines and one fallback. The headline is the state, as a place name is when you're at a
-      // stop; the line under it is what will happen next, with the lime dot for "on". The only
-      // action is the one for when location misses a stop. The load number isn't asked for here:
-      // drivers took it as the way to start a stop (Edward, 5 Dec), and nothing needs it until
-      // the claim goes to dispatch.
+      // Two lines, nothing to do (Edward, 5 Dec; each kept only if the page fails without it):
+      // the headline is the state, so the page doesn't read as empty or broken; the line under it
+      // says what happens next, so a driver waits for it instead of starting a stop by hand.
+      // No load number: drivers took it as the way to start, and nothing needs it until the
+      // claim goes out. No "I'm at a stop": a pill under "watching" invites tapping it at every
+      // stop, the same habit; the question already counts from when you pulled in, and a missed
+      // stop is fixed after, like a wrong time. No lime dot: it repeated "watching" and read as a
+      // bullet.
       return (
         <View>
           <T v="h2">Watching for your next stop</T>
           <Gap h={6} />
-          <View style={styles.onRow} accessible accessibilityLabel="Location on. When you park, Docket asks if you're loading.">
-            <View style={styles.onDot} />
-            <T v="bodySmall" c={color.sub}>When you park, Docket asks if you’re loading.</T>
-          </View>
-          <Gap h={24} />
-          <Button label="I’m at a stop" variant="quiet" onPress={() => a.arriveNow()} />
+          <T v="bodySmall" c={color.sub}>When you park, Docket asks if you’re loading.</T>
         </View>
       );
     }
@@ -608,9 +606,6 @@ function Stops() {
 }
 
 const styles = StyleSheet.create({
-  onRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  // Lime: on, as everywhere.
-  onDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.signal },
   flex: { flex: 1 },
   tabular: { fontVariant: ['tabular-nums'] },
   figureRow: { flexDirection: 'row', alignItems: 'baseline' },
