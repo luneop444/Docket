@@ -428,7 +428,7 @@ function Finished() {
           {/* "Free time 38m" read as the allowance being 38m: say what was used of how much. */}
           <Line k="Free time" v={freeUsed < freeAll ? `${durShort(freeUsed)} of ${durShort(freeAll)}` : durShort(freeAll)} />
           <View style={styles.divider} />
-          <Line k={`Detention at ${rateShort(s.rules.rate)}`} v={dur(c.paidMin)} strong />
+          <Line k={`Detention at ${rateShort(s.rules.rate)}`} v={dur(c.paidMin)} strong last />
         </Card>
       </Tappable>
       <Gap h={28} />
@@ -473,9 +473,11 @@ function Finished() {
 }
 
 /** One row of the breakdown: what, and how long. */
-function Line({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
+function Line({ k, v, strong, last }: { k: string; v: string; strong?: boolean; last?: boolean }) {
+  // The last row drops its padding below: with the card's own 20 it left 35 under the last row
+  // against 20 over the Edit pill (measured at 393pt, Edward 5 Dec). Now 20 and 22.
   return (
-    <View style={styles.line}>
+    <View style={[styles.line, last && styles.lineLast]}>
       <T v="body" c={strong ? color.ink : color.sub} style={styles.flex}>{k}</T>
       <T v={strong ? 'bodyStrong' : 'body'} c={color.ink}>{v}</T>
     </View>
@@ -592,6 +594,7 @@ const styles = StyleSheet.create({
   // two widths looked different on the phone; Edward, 3 Dec).
   divider: { height: 1, backgroundColor: color.line },
   line: { flexDirection: 'row', alignItems: 'baseline', gap: 12, paddingVertical: 14 },
+  lineLast: { paddingBottom: 0 },
   // Number/M: the h and m after the digits.
   unit: { ...type.numberM, color: color.ink },
 });
