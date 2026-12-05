@@ -175,6 +175,8 @@ export const flagGlow = isDark
       fill: 'rgba(255,107,94,0.22)',
       rim: 'inset 0 0 20px rgba(255,107,94,0.22), inset 0 0 2px rgba(255,107,94,0.4)',
       rgb: '255,107,94',
+      /** The hot edge, as on the lime light: a near-white line where the red is brightest. */
+      hot: 'inset 0 0 1px 1px rgba(255,255,255,0.95), inset 0 0 6px 1px rgba(255,232,228,0.75), inset 0 0 18px rgba(255,200,192,0.35)',
     }
   : null;
 
