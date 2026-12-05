@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { BackBar, Screen } from '../components/Chrome';
 import { RuleEditor, Switch } from '../components/RuleEditor';
 import { StyleSheet, View } from 'react-native';
-import { Button, Card, Gap, Row, Seg, T } from '../components/ui';
+import { Button, Gap, Row, Seg, T } from '../components/ui';
 import { formatPhone } from '../logic/account';
 import { setsStopsOnce, type LoadStyle } from '../logic/state';
 import { useStore } from '../state/AppStore';
@@ -57,35 +57,42 @@ export default function YourRules() {
         <Switch label="Use location to notice your stops" on={s.location === 'always'} onChange={(on) => a.setLocation(on ? 'always' : 'manual')} />
       </Row>
       <Gap h={24} />
-      {/* Account: who's signed in, and the way out. Signing out keeps the data on this phone. */}
-      <T v="bodyStrong">Account</T>
-      <Gap h={8} />
-      <T v="bodySmall">
-        {s.phone ? `${s.name ?? 'Signed in'} · ${formatPhone(s.phone)}` : s.name ?? 'Signed in'}
-      </T>
-      <Gap h={12} />
-      <Button
-        label="Sign out"
-        variant="white"
-        onPress={() => {
-          a.signOut();
-          router.replace('/welcome');
-        }}
-      />
-      <Gap h={24} />
-      <Card>
-        <T v="bodyStrong">Prototype</T>
-        <Gap h={12} />
+      {/* Account (Edward, 5 Dec: "something feels wrong"). Sign out was a full-size button, the
+          biggest thing on the page for the least-used action, and the account itself sat in grey
+          hint text. Now it's a row like the switches above: who you are on the left, the action
+          on the right at small size. Prototype reset follows the same row. */}
+      <Row style={styles.actionRow}>
+        <View style={styles.grow}>
+          <T v="bodyStrong">{s.name ?? 'Signed in'}</T>
+          {s.phone ? <T v="bodySmall">{formatPhone(s.phone)}</T> : null}
+        </View>
         <Button
-          label="Reset prototype"
-          variant="white"
+          label="Sign out"
+          variant="quiet"
           small
+          style={styles.rowButton}
+          onPress={() => {
+            a.signOut();
+            router.replace('/welcome');
+          }}
+        />
+      </Row>
+      <Gap h={24} />
+      <Row style={styles.actionRow}>
+        <View style={styles.grow}>
+          <T v="bodyStrong">Prototype</T>
+        </View>
+        <Button
+          label="Reset"
+          variant="quiet"
+          small
+          style={styles.rowButton}
           onPress={() => {
             a.resetAll();
             router.replace('/welcome');
           }}
         />
-      </Card>
+      </Row>
     </Screen>
   );
 }
@@ -94,4 +101,6 @@ const styles = StyleSheet.create({
   // As the breaks switch's row (RuleEditor ruleHead).
   switchRow: { minHeight: 28 },
   grow: { flex: 1 },
+  actionRow: { alignItems: 'center', gap: 16 },
+  rowButton: { width: 'auto', paddingHorizontal: 20 },
 });
