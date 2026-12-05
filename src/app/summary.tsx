@@ -131,7 +131,8 @@ export default function StopSummary() {
           <T v="bodySmall">Did you forget to tap “I left”? It isn’t a claim until you fix it.</T>
         </Card>
       ) : (
-        <GlowCard tone="lit">
+        // Lit only when something is owed: lime is paid time, and a stop inside free time has none.
+        <GlowCard tone={c.owed > 0 ? 'lit' : 'plain'}>
           <T v="bodySmall" c={color.sub}>Detention owed</T>
           <Figure text={money(c.owed)} style={[type.numberL, styles.figure, { color: color.ink }]} />
           <Gap h={4} />
