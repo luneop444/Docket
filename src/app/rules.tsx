@@ -49,23 +49,13 @@ export default function YourRules() {
       ) : null}
       <Gap h={24} />
       {/* On or off, so a switch, like the breaks switch below (Edward, 4 Dec): "By hand" wasn't a
-          second way of noticing stops, just location off. The line under it says what off means. */}
+          second way of noticing stops, just location off. */}
       <Row style={styles.switchRow}>
         <View style={styles.grow}>
           <T v="bodyStrong">Use location</T>
         </View>
         <Switch label="Use location to notice your stops" on={s.location === 'always'} onChange={(on) => a.setLocation(on ? 'always' : 'manual')} />
       </Row>
-      <Gap h={24} />
-      <Card onPress={() => router.push('/history')}>
-        <T v="bodyStrong">Your stops</T>
-        {s.history.length ? (
-          <>
-            <Gap h={4} />
-            <T v="bodySmall">{`${s.history.length} stop${s.history.length === 1 ? '' : 's'}`}</T>
-          </>
-        ) : null}
-      </Card>
       <Gap h={24} />
       {/* Account: who's signed in, and the way out. Signing out keeps the data on this phone. */}
       <T v="bodyStrong">Account</T>
