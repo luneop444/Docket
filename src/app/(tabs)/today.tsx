@@ -93,18 +93,21 @@ function NoStop() {
     // your stop" as the way to start, and added a load before every stop instead of letting
     // location do it (Edward, 5 Dec). Say what Docket is doing, and that it's on.
     if (watching(s)) {
+      // Two lines and one fallback. The headline is the state, as a place name is when you're at a
+      // stop; the line under it is what will happen next, with the lime dot for "on". The only
+      // action is the one for when location misses a stop. The load number isn't asked for here:
+      // drivers took it as the way to start a stop (Edward, 5 Dec), and nothing needs it until
+      // the claim goes to dispatch.
       return (
-        <View accessible accessibilityLabel="Location on. Watching for your next stop.">
-          <View style={styles.onRow}>
+        <View>
+          <T v="h2">Watching for your next stop</T>
+          <Gap h={6} />
+          <View style={styles.onRow} accessible accessibilityLabel="Location on. When you park, Docket asks if you're loading.">
             <View style={styles.onDot} />
-            <T v="bodyTiny" c={color.sub}>Location on</T>
+            <T v="bodySmall" c={color.sub}>When you park, Docket asks if you’re loading.</T>
           </View>
-          <Gap h={8} />
-          <T v="bodyStrong">Watching for your next stop</T>
-          <Gap h={4} />
-          <T v="bodySmall" c={color.sub}>
-            Park at the dock and Docket asks if you’re loading, then counts from when you pulled in.
-          </T>
+          <Gap h={24} />
+          <Button label="I’m at a stop" variant="quiet" onPress={() => a.arriveNow()} />
         </View>
       );
     }
@@ -539,18 +542,8 @@ function Stops() {
   const st = s.stop;
 
   if (!stops.length) {
-    // With location doing the timing, the load is extra (its number goes on the claim), so it's
-    // a text button, not the page's one big card: a pill still read as the thing to do.
-    if (watching(s)) {
-      return (
-        <View style={styles.optional}>
-          <Button label="Add a load number" variant="text" onPress={() => router.push('/add-load')} />
-          <T v="bodyTiny" c={color.sub} style={styles.center}>
-            Optional. It goes on your claim, and you can add it later.
-          </T>
-        </View>
-      );
-    }
+    // With location doing the timing, no load card: it read as the way to start a stop.
+    if (watching(s)) return null;
     return (
       // An action, so it looks like one: the secondary action card (icon, title, why, chevron), not a
       // heading and a paragraph that happened to be tappable (24 Nov). Secondary, since it's optional;
@@ -615,12 +608,9 @@ function Stops() {
 }
 
 const styles = StyleSheet.create({
-  onRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  onRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   // Lime: on, as everywhere.
   onDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.signal },
-  center: { textAlign: 'center' },
-  // Pulled up under the status: the 40pt gap is for a card, and this is a line.
-  optional: { marginTop: -16 },
   flex: { flex: 1 },
   tabular: { fontVariant: ['tabular-nums'] },
   figureRow: { flexDirection: 'row', alignItems: 'baseline' },
