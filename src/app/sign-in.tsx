@@ -42,7 +42,8 @@ export default function SignIn() {
       <T v="h2">{back ? 'Welcome back' : 'Your phone number'}</T>
       <Gap h={8} />
       <T v="body" c={color.sub}>
-        {back ? 'Sign in with the number you used before.' : 'You’ll sign in with it, so your stops and claims stay yours.'}
+        {/* "if you switch phones" held together: narrow phones break before it, not after "if". */}
+        {back ? 'Sign in with the number you used before.' : 'It keeps your stops and claims if\u00A0you\u00A0switch\u00A0phones.'}
       </T>
       <Gap h={24} />
       <View style={[styles.field, focused && styles.fieldFocus]}>
