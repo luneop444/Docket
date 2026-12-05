@@ -27,6 +27,11 @@ export function AppStack() {
       }}
       screenOptions={({ route }) => ({
         headerShown: false,
+        // There's no header, but 'float' is what turns off the stack's "page" mode. In that mode,
+        // when the stack fills the whole browser window (on a phone, never in the desktop frame),
+        // each page only had a min-height and grew with its content, so a page's own ScrollView
+        // never had a height to scroll in and nothing scrolled (Edward, 5 Dec, on his iPhone).
+        headerMode: 'float',
         animation: reduce || NO_PUSH.has(route.name) ? 'none' : 'slide_from_right',
         gestureEnabled: false,
         cardStyle: { backgroundColor: color.canvas },
