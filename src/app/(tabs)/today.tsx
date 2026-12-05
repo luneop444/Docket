@@ -448,7 +448,9 @@ function Finished() {
           <Gap h={8} />
           <Row style={styles.pair}>
             <Button
-              label="Use my times"
+              // Says it's the other way past the ask above it: "Use my times" next to "Fix times"
+              // read as a second way to edit times (Edward, 5 Dec).
+              label="Skip the BOL"
               variant="quiet"
               small
               style={styles.flex}
@@ -457,7 +459,7 @@ function Finished() {
                 router.push('/summary');
               }}
             />
-            <Button label="Fix times" variant="quiet" small style={styles.flex} onPress={a.openFix} />
+            <Button label="Fix a time" variant="quiet" small style={styles.flex} onPress={a.openFix} />
           </Row>
         </>
       ) : (
