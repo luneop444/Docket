@@ -1,6 +1,7 @@
+import { AmountCard } from '../components/Slab';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { BackBar, Screen } from '../components/Chrome';
 import { Button, Card, Gap, press, T } from '../components/ui';
 import { followUpText, shortDate, stageWords, type Claim, type ClaimEvent } from '../logic/claims';
@@ -9,7 +10,7 @@ import { loadNo } from '../logic/sampleData';
 import { useStore } from '../state/AppStore';
 import { useClaims } from '../state/useClaims';
 import { useNow } from '../state/useNow';
-import { color, type } from '../theme/tokens';
+import { color } from '../theme/tokens';
 import { Tappable } from '../components/Tappable';
 import { ClaimCue, type CueStage } from '../components/Thumbs';
 
@@ -57,25 +58,27 @@ export default function ClaimDetail() {
   return (
     <Screen header={<BackBar fallback="Claims" onPress={back} />}>
       <T v="h2">{c.load.name}</T>
+      <Gap h={4} />
       <T v="bodySmall" c={color.sub}>
         {no ? `Load ${no} · ` : ''}
         {c.load.day}
         {c.stage !== 'paid' && days > 1 ? ` · ${days} days open` : ''}
       </T>
-      <Gap h={28} />
+      {/* The same rhythm on every stop page: 4 under the place, 20 to the amount card, 12 between
+          cards, 28 around a button. */}
+      <Gap h={20} />
       {/* Laid out as Today lays out a stop you've left (Edward, 5 Dec: this page wasn't in the
           system): the amount as the page's figure, what it is under it, then the steps as rows in
           one card, each with the badge the claim wore in the list at that stage. Lime words only
           when it's paid; red when it needs you. */}
-      <View accessible accessibilityLabel={`${status}, ${amount}`}>
-        <View style={styles.optical}>
-          <Text style={[type.displayTimer, styles.tabular, { color: color.ink }]}>{amount}</Text>
-        </View>
-        <Gap h={6} />
-        <T v="body" c={c.stage === 'paid' ? color.signal : w.tone === 'flag' ? color.flag : color.sub}>
-          {status}
-        </T>
-      </View>
+      {/* The amount card, as on Today and the summary. Lit unless the claim needs you: then its
+          status is red and lime light around it would say the opposite. */}
+      <AmountCard
+        label={status}
+        labelColor={c.stage === 'paid' ? color.signal : w.tone === 'flag' ? color.flag : undefined}
+        amount={amount}
+        lit={w.tone !== 'flag'}
+      />
 
       {next.button ? (
         <>
@@ -84,7 +87,7 @@ export default function ClaimDetail() {
         </>
       ) : null}
 
-      <Gap h={28} />
+      <Gap h={next.button ? 28 : 12} />
       <Card>
         {c.events.map((e, i) => (
           <View key={i}>
@@ -215,8 +218,6 @@ function Row({ cue, title, when, why }: { cue?: CueStage; title: string; when?: 
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  tabular: { fontVariant: ['tabular-nums'] },
-  optical: { marginLeft: -5 },
   confirm: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   remove: { alignSelf: 'flex-start' },
   divider: { height: 1, backgroundColor: color.line },
