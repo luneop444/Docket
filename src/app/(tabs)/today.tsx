@@ -1,3 +1,4 @@
+import { AmountCard } from '../../components/Slab';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Fragment, useEffect, useRef } from 'react';
 import { Animated, Platform, StyleSheet, Text, View, type ViewInstance } from 'react-native';
@@ -448,15 +449,11 @@ function Finished() {
       <T v="h2">{placeOf(s.load).name}</T>
       <Gap h={4} />
       <T v="bodySmall" c={color.sub}>{`${at(arrive)} – ${at(leave)}`}</T>
-      <Gap h={28} />
-      <View accessible accessibilityLabel={`Detention owed, ${money(c.owed)}`}>
-        <View style={styles.optical}>
-          <Text style={[type.displayTimer, styles.tabular, { color: color.ink }]}>{money(c.owed)}</Text>
-        </View>
-        <Gap h={6} />
-        <T v="body" c={color.sub}>{c.owed > 0 ? 'Detention owed' : 'Done inside free time'}</T>
-      </View>
-      <Gap h={28} />
+      <Gap h={20} />
+      {/* The amount card, as on the summary and the claim. No line on how it was worked out: the
+          times card under it is that breakdown. */}
+      <AmountCard label={c.owed > 0 ? 'Detention owed' : 'Done inside free time'} amount={money(c.owed)} lit={c.owed > 0} />
+      <Gap h={12} />
       {/* What the amount is made of, as a breakdown: once you've left the only question is why
           it's that much, and three labelled numbers answer it better than a bar (Edward, 1 Dec). */}
       {/* The card is your times, so editing them is on it: the same "Your times · Edit" head the card

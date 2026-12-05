@@ -59,6 +59,10 @@ export function Figure({ text, style }: { text: string; split?: number; style: S
   );
 }
 
+/** Space in the amount card, tuned by eye on the ink (label to digits, digits to the line). */
+const AMOUNT_TOP = 0;
+const AMOUNT_BASIS = 0;
+
 export const slabGap: ViewStyle = { gap: 10 };
 
 /**
@@ -145,6 +149,38 @@ export function RailRow({
  * Never on a red state, a button or a photo. Keep text out of the bottom third, where the light is.
  * `tone="paid"` is the solid lime card for money that came in, with no light.
  */
+/**
+ * The amount a stop is worth, the same object wherever it appears: Today after you leave, the
+ * stop summary, the claim (Edward, 5 Dec). What it is, the amount at the page's figure size, and
+ * how it was worked out when nothing below already says so. Lit with the lime light when there's
+ * money in it; a stop inside free time gets the plain card.
+ */
+export function AmountCard({
+  label,
+  labelColor,
+  amount,
+  basis,
+  lit = true,
+}: {
+  label: string;
+  labelColor?: string;
+  amount: string;
+  basis?: string;
+  lit?: boolean;
+}) {
+  return (
+    <GlowCard tone={lit ? 'lit' : 'plain'} style={lit ? null : styles.plainAmount}>
+      <View accessible accessibilityLabel={`${label}, ${amount}${basis ? `. ${basis}` : ''}`}>
+        <Text style={[type.bodySmall, { color: labelColor ?? color.sub }]}>{label}</Text>
+        <Figure text={amount} style={[type.displayTimer, styles.amount]} />
+        {basis ? (
+          <Text style={[type.bodySmall, styles.basis, { color: color.sub }]}>{basis}</Text>
+        ) : null}
+      </View>
+    </GlowCard>
+  );
+}
+
 export function GlowCard({ children, tone = 'lit', style }: { children: ReactNode; tone?: 'lit' | 'plain' | 'paid'; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[styles.glow, tone === 'lit' && paidGlow?.card, tone === 'paid' && styles.paid, style]}>
@@ -169,6 +205,9 @@ const styles = StyleSheet.create({
     backgroundColor: color.slab,
   },
   body: { flex: 1, minWidth: 0, gap: 2 },
+  amount: { color: color.ink, fontVariant: ['tabular-nums'], marginTop: AMOUNT_TOP },
+  basis: { marginTop: AMOUNT_BASIS },
+  plainAmount: { paddingBottom: 20 },
   glow: { padding: 20, paddingBottom: 30, borderRadius: 32, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab },
   paid: { backgroundColor: color.signal, paddingBottom: 20 },
   rail: { borderRadius: 24, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab, paddingVertical: 6 },
