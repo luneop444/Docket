@@ -86,7 +86,7 @@ export default function AddLoad() {
       <Gap h={24} />
       <View style={{ gap: 10 }} accessibilityRole="radiogroup" accessibilityLabel="How to add the load">
         <ChoiceTile
-          art={<PhoneArt screen="doc" ring={source === 'share' ? color.signal : color.glass} />}
+          art={<PhoneArt screen="doc" ring={source === 'share' ? color.signal : color.slab} />}
           label="Share the rate con"
           sub="Screenshot or PDF"
           selected={source === 'share'}
