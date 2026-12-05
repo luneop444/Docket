@@ -98,13 +98,14 @@ function Track() {
  */
 function useShown() {
   const focused = useIsFocused();
-  const [shown, setShown] = useState(true);
+  // Gone only once covered for 700ms; back the moment Welcome is showing again (no state change
+  // needed for that: `focused` alone brings it back).
+  const [covered, setCovered] = useState(false);
   useEffect(() => {
-    if (focused) return setShown(true);
-    const t = setTimeout(() => setShown(false), 700);
+    const t = setTimeout(() => setCovered(!focused), focused ? 0 : 700);
     return () => clearTimeout(t);
   }, [focused]);
-  return shown;
+  return focused || !covered;
 }
 
 export default function Welcome() {
