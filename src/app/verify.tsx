@@ -22,7 +22,12 @@ const RESEND_WAIT = 30;
 export default function Verify() {
   const { s, a } = useStore();
   // Signing back in: the number screen keeps its "Welcome back" title when you go back to it.
-  const back = useLocalSearchParams<{ mode?: string }>().mode === 'back';
+  const params = useLocalSearchParams<{ mode?: string; phone?: string }>();
+  const back = params.mode === 'back';
+  // A new number from Account: the driver is already signed in, so the code saves the number
+  // and goes back to Account instead of moving on through setup.
+  const changing = params.mode === 'change' && !!params.phone;
+  const sentTo = changing ? params.phone! : s.phone;
   const [code, setCode] = useState('');
   const [wait, setWait] = useState(RESEND_WAIT);
   useEffect(() => {
@@ -46,17 +51,24 @@ export default function Verify() {
     done();
     Animated.timing(verified, { toValue: 1, duration: reduce ? 0 : 220, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
     // The six boxes take 220ms plus 5 × 45ms of stagger; hold a beat on the finished state.
-    holdTimer.current = setTimeout(() => a.verify(), reduce ? 300 : 750);
+    holdTimer.current = setTimeout(
+      () => {
+        if (!changing) return a.verify();
+        a.changePhone(params.phone!);
+        router.dismissTo('/account-settings');
+      },
+      reduce ? 300 : 750,
+    );
   };
   // Move on once the sign-in is saved (before that, setup would send us back here). A driver
   // signing back in has finished setup: straight to Today. Otherwise the next setup step.
   useEffect(() => {
-    if (!s.signedIn) return;
+    if (changing || !s.signedIn) return;
     const next = setupStep(s);
     // Signed back in with setup done: Today, with welcome and sign-in cleared out from under it.
     if (!next && router.canDismiss()) router.dismissAll();
     router.replace(next ?? '/today');
-  }, [s]);
+  }, [s, changing]);
   const change = (v: string) => {
     const c = cleanCode(v);
     setCode(c);
@@ -65,7 +77,7 @@ export default function Verify() {
 
   return (
     <Screen
-      header={<OnboardingBar onBack={() => router.dismissTo({ pathname: '/sign-in', params: back ? { mode: 'back' } : {} })} />}
+      header={<OnboardingBar onBack={() => (changing ? router.back() : router.dismissTo({ pathname: '/sign-in', params: back ? { mode: 'back' } : {} }))} />}
       footer={<Button label="Continue" disabled={!ready || ok} onPress={() => finish(code)} />}
     >
       <T v="h2">Enter the code</T>
@@ -73,7 +85,7 @@ export default function Verify() {
       <T v="body" c={color.sub}>
         {/* The whole number, not •••-•••-1667: it was typed a moment ago, so hiding it guarded
             nothing, and shown it can be checked for a typo beside "Change number" (Edward, 4 Dec). */}
-        {s.phone ? `Sent to ${formatPhone(s.phone)}.` : 'Sent to your phone.'}
+        {sentTo ? `Sent to ${formatPhone(sentTo)}.` : 'Sent to your phone.'}
       </T>
       <Gap h={24} />
       <Pressable accessible={false} style={styles.boxes}>

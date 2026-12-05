@@ -19,6 +19,7 @@ export const TITLES: Record<string, string> = {
   '/claim-sheet': 'Claim',
   '/check-stops': 'Check your stops',
   '/history': 'Your stops',
+  '/account-settings': 'Account',
 };
 
 /** A route name in the root stack ("claim", "(tabs)") as the screen's name, for a back button. */
