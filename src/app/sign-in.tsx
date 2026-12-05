@@ -84,13 +84,16 @@ export default function SignIn() {
 
 const styles = StyleSheet.create({
   center: { textAlign: 'center' },
+  // A field you type into is a squircle, as Your rules' pay field (52 tall, 16 round): as a pill
+  // it read as a button, right above the white pill that is one (Edward, 4 Dec). Only search,
+  // iOS's capsule, is round.
   field: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    height: 56,
-    paddingHorizontal: 18,
-    borderRadius: 28,
+    height: 52,
+    paddingHorizontal: 16,
+    borderRadius: 16,
     borderCurve: 'continuous',
     backgroundColor: color.slab,
   },
