@@ -65,7 +65,8 @@ export function Figure({ text, style }: { text: string; split?: number; style: S
  * 5 Dec). Added to the iOS figure pull (tokens figure()), which this margin would otherwise undo.
  */
 const AMOUNT_TOP = ((type.displayTimer.marginTop as number | undefined) ?? 0) + 13;
-const AMOUNT_BASIS = 0;
+/** Digits to the basis line: as much ink under the $ as there is over it to the label (it was 13, Edward, 5 Dec). */
+const AMOUNT_BASIS = 6;
 
 export const slabGap: ViewStyle = { gap: 10 };
 
