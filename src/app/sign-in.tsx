@@ -40,11 +40,17 @@ export default function SignIn() {
       footer={<Button label="Text me a code" disabled={!ready} onPress={next} />}
     >
       <T v="h2">{back ? 'Welcome back' : 'Your phone number'}</T>
-      <Gap h={8} />
-      <T v="body" c={color.sub}>
-        {/* "if you switch phones" held together: narrow phones break before it, not after "if". */}
-        {back ? 'Sign in with the number you used before.' : 'It keeps your stops and claims if\u00A0you\u00A0switch\u00A0phones.'}
-      </T>
+      {/* No line under the title when signing up (Edward, 4 Dec): why an app wants your number
+          goes without saying, and the button says what happens next. Signing back in, the line
+          says which number. */}
+      {back ? (
+        <>
+          <Gap h={8} />
+          <T v="body" c={color.sub}>
+            Sign in with the number you used before.
+          </T>
+        </>
+      ) : null}
       <Gap h={24} />
       <View style={[styles.field, focused && styles.fieldFocus]}>
         <T v="body" c={color.sub}>+1</T>
