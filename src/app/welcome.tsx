@@ -97,7 +97,7 @@ export default function Welcome() {
             <T v="h1">{'Your detention,\ntimed and checked.'}</T>
             <Gap h={28} />
             <Button label="Create account" onPress={() => router.push('/sign-in')} />
-            <Button label="I already have an account" variant="text" onPress={() => router.push({ pathname: '/sign-in', params: { mode: 'back' } })} />
+            <Button label="I already have an account" variant="text" labelColor={color.ink} onPress={() => router.push({ pathname: '/sign-in', params: { mode: 'back' } })} />
           </>
         }
       >
