@@ -69,6 +69,10 @@ export function FreeTimeInput({ value, onChange }: { value: number | null; onCha
   const height = grow.interpolate({ inputRange: [0, 1], outputRange: [ROW, OPEN_H] });
   const inner = grow.interpolate({ inputRange: [0, 1], outputRange: [-(OPEN_H - ROW) / 2, 0] });
   const drum = grow.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 0.2, 1] });
+  // The chosen numbers never go out: as the wheels fade, the closed row's own numbers fade in, in
+  // the same place, so the two always add up to one (Edward, 5 Dec: they vanished for a moment
+  // while it closed, between the wheels going and the row coming back).
+  const held = grow.interpolate({ inputRange: [0, 0.4, 1], outputRange: [1, 0.8, 0] });
 
   return (
     <View>
@@ -76,6 +80,9 @@ export function FreeTimeInput({ value, onChange }: { value: number | null; onCha
         {open ? (
           <Animated.View style={[styles.inner, { top: inner }]}>
             <DrumBand />
+            <Animated.View pointerEvents="none" style={[styles.held, { opacity: held }]}>
+              <Columns h={Math.floor(draft / 60)} m={draft % 60} />
+            </Animated.View>
             <Animated.View style={[styles.wheels, { opacity: drum }]}>
               <DrumColumn
                 labels={HOURS.map(String)}
@@ -156,5 +163,7 @@ const styles = StyleSheet.create({
   unit: { ...type.bodyStrong, color: color.ink, minWidth: 34 },
   unitOff: { color: color.photoClear },
   doneWrap: { overflow: 'hidden' },
+  // Where the chosen row sits inside the open wheels: the middle.
+  held: { position: 'absolute', left: 0, right: 0, top: (OPEN_H - ROW) / 2, height: ROW },
   doneRow: { marginTop: 8 },
 });
