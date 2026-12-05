@@ -169,7 +169,7 @@ export function AmountCard({
   lit?: boolean;
 }) {
   return (
-    <GlowCard tone={lit ? 'lit' : 'plain'} style={lit ? null : styles.plainAmount}>
+    <GlowCard tone={lit ? 'lit' : 'plain'} style={lit ? styles.litAmount : styles.plainAmount}>
       <View accessible accessibilityLabel={`${label}, ${amount}${basis ? `. ${basis}` : ''}`}>
         <Text style={[type.bodySmall, { color: labelColor ?? color.sub }]}>{label}</Text>
         <Figure text={amount} style={[type.displayTimer, styles.amount]} />
@@ -207,6 +207,10 @@ const styles = StyleSheet.create({
   body: { flex: 1, minWidth: 0, gap: 2 },
   amount: { color: color.ink, fontVariant: ['tabular-nums'], marginTop: AMOUNT_TOP },
   basis: { marginTop: AMOUNT_BASIS },
+  // Lit: 30 over the label too, matching the 30 the glow needs under the digits, so the ink sits
+  // centred (it had 10pt more under the digits than over the label, Edward, 5 Dec). Taking 10 off
+  // the bottom instead let the glow rise into the digits.
+  litAmount: { paddingTop: 30 },
   plainAmount: { paddingBottom: 20 },
   glow: { padding: 20, paddingBottom: 30, borderRadius: 32, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab },
   paid: { backgroundColor: color.signal, paddingBottom: 20 },
