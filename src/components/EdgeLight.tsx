@@ -5,6 +5,22 @@ import { flagGlow, paidGlow, radius } from '../theme/tokens';
 
 const web = Platform.OS === 'web';
 
+/** The white glow inside every lime and red light (Edward, 4–5 Dec). To take it off everywhere: false. */
+const HOT_EDGE = true;
+
+/**
+ * The fill turns whiter as it reaches the bottom edge, as in Edward's "24 mm/s" reference (4 Dec),
+ * measured off it: the colour holds until the last tenth, then washes towards white, to about
+ * half white (cream for lime, pale pink for red) right at the edge. To go back to the plain fill: false.
+ */
+const WHITE_FILL = true;
+/** The light's colour mixed with white: share 0 is the colour, 1 is white. */
+const toWhite = (rgb: string, share: number) =>
+  rgb
+    .split(',')
+    .map((v) => Math.round(+v + (255 - +v) * share))
+    .join(',');
+
 /**
  * Lime light along a card's edges, faded out above `at` (a share of the card's height), as in the
  * Total Exposure reference: inner glows on a layer the card's shape, masked from clear at `at` to
@@ -21,6 +37,11 @@ export function EdgeLight({ at, to, small, tone = 'lime', rim = true }: { at: nu
   const a = Math.round(at * 100);
   const b = Math.round((to ?? at + (1 - at) * 0.55) * 100);
   const fade = `linear-gradient(to bottom, transparent ${a}%, black ${b}%)`;
+  // The white glow ramps in from halfway up the light to full at the bottom edge, so the light gets
+  // whiter the lower it goes.
+  const hot = HOT_EDGE ? g.hot : null;
+  const hotFrom = Math.round((a + b) / 2);
+  const hotFade = `linear-gradient(to bottom, transparent ${hotFrom}%, black 100%)`;
   if (web) {
     return (
       <Glow g={g} at={at} rim={rim}>
@@ -32,12 +53,19 @@ export function EdgeLight({ at, to, small, tone = 'lime', rim = true }: { at: nu
           { boxShadow: small ? g.edgeSmall : g.edge, maskImage: fade, WebkitMaskImage: fade } as object,
         ]}
       />
+      {hot ? (
+        <View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, styles.light, { boxShadow: hot, maskImage: hotFade, WebkitMaskImage: hotFade } as object]}
+        />
+      ) : null}
       </Glow>
     );
   }
   return (
     <Glow g={g} at={at} rim={rim}>
       <PhoneLight at={a / 100} to={b / 100} shadow={small ? g.edgeSmall : g.edge} />
+      {hot ? <PhoneLight at={hotFrom / 100} to={1} shadow={hot} /> : null}
     </Glow>
   );
 }
@@ -51,7 +79,7 @@ export function EdgeLight({ at, to, small, tone = 'lime', rim = true }: { at: nu
  * its top (the flagged card) isn't flooded. Both are plain shadows and gradients, so the phone
  * draws them as the web does.
  */
-function Glow({ g, at, rim, children }: { g: NonNullable<typeof paidGlow>; at: number; rim: boolean; children: ReactNode }) {
+function Glow({ g, at, rim, children }: { g: NonNullable<typeof flagGlow>; at: number; rim: boolean; children: ReactNode }) {
   // Toned down (Edward, 1 Dec: "not THAT much glow, don't let it be distracting or unreadable"):
   // the fill starts lower and stays faint where text sits, and only the last strip, the card's
   // bottom padding, gets bright.
@@ -63,7 +91,15 @@ function Glow({ g, at, rim, children }: { g: NonNullable<typeof paidGlow>; at: n
       {/* The card's corners clip a plain wrapper: the gradient itself has none, since the web's
           squircle corners clear the background image of anything rounded. */}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.light, styles.clip]}>
-        <LinearGradient colors={[c(0), c(0.04), c(0.1), c(0.26), c(0.45)]} locations={[from, p(0.4), p(0.7), p(0.92), 1]} style={StyleSheet.absoluteFill} />
+        {WHITE_FILL ? (
+          <LinearGradient
+            colors={[c(0), c(0.04), c(0.1), c(0.26), `rgba(${toWhite(g.rgb, 0.2)},0.5)`, `rgba(${toWhite(g.rgb, 0.6)},0.88)`]}
+            locations={[from, p(0.4), p(0.7), p(0.86), p(0.95), 1]}
+            style={StyleSheet.absoluteFill}
+          />
+        ) : (
+          <LinearGradient colors={[c(0), c(0.04), c(0.1), c(0.26), c(0.45)]} locations={[from, p(0.4), p(0.7), p(0.92), 1]} style={StyleSheet.absoluteFill} />
+        )}
       </View>
       {children}
       {rim ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.light, { boxShadow: g.rim } as object]} /> : null}

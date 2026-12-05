@@ -154,6 +154,10 @@ export const paidGlow = isDark
        * and a fill rising from the bottom. */
       rim: 'inset 0 0 20px rgba(212,245,76,0.22), inset 0 0 2px rgba(212,245,76,0.4)',
       rgb: '212,245,76',
+      /** The light's white-hot part, from Edward's reference (4 Dec, the "24 mm/s" card): the glow
+       * itself turns whiter towards the bottom, a soft white glow inside the lime one, not a line
+       * (a 1px line read as a stroke, 5 Dec). Ramped in from the middle of the light (EdgeLight). */
+      hot: 'inset 0 0 34px rgba(246,255,214,0.6), inset 0 0 12px rgba(252,255,240,0.45)',
     }
   : null;
 
@@ -171,6 +175,8 @@ export const flagGlow = isDark
       fill: 'rgba(255,107,94,0.22)',
       rim: 'inset 0 0 20px rgba(255,107,94,0.22), inset 0 0 2px rgba(255,107,94,0.4)',
       rgb: '255,107,94',
+      /** The white-hot part, as on the lime light. */
+      hot: 'inset 0 0 34px rgba(255,214,208,0.6), inset 0 0 12px rgba(255,242,240,0.45)',
     }
   : null;
 
