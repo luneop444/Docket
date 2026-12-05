@@ -257,7 +257,10 @@ function AtTheDock() {
                 {ph === 'paid' ? 'Waited' : secondLabel}
               </T>
               <Gap h={6} />
-              <Text style={[type.numberM, styles.tabular, { color: color.ink }]}>{ph === 'paid' ? dur(waited) : at(secondAt)}</Text>
+              {/* 24pt, the place names' size (Edward, 5 Dec): at 32 it competed with the big figure
+                  (2.6x); at 20 it fell under a quick glance from a mount (about 13 arcmin at 60cm).
+                  24 is 3.5x under the figure and about 15 arcmin. */}
+              <Text style={[type.h2, styles.tabular, { color: color.ink }]}>{ph === 'paid' ? dur(waited) : at(secondAt)}</Text>
             </View>
           )}
         />
