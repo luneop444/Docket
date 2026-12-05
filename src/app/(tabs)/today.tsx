@@ -404,7 +404,8 @@ function Finished() {
   const freeUsed = Math.max(0, Math.min(leave, c.freeEnd) - c.start);
   const freeAll = Math.max(0, c.freeEnd - c.start);
   // Done inside free time: nothing to claim, so nothing to prove. No BOL, no claim, no summary
-  // page; Done logs the stop (Edward, 5 Dec: it asked for the BOL on a $0.00 stop).
+  // page; Done saves it and Today goes back to watching (Edward, 5 Dec: it asked for the BOL on a
+  // $0.00 stop, then Done left the stop on screen).
   const nothing = c.owed <= 0;
 
   // Over a day at the dock almost always means "I left" wasn't tapped. Its money would be an
@@ -455,7 +456,7 @@ function Finished() {
       <Gap h={28} />
       {st.phase === 'left' && nothing ? (
         <>
-          <Button label="Done" onPress={() => a.logStop(false)} />
+          <Button label="Done" onPress={a.finishStop} />
           <Button label="Fix a time" variant="text" onPress={a.openFix} />
         </>
       ) : st.phase === 'left' ? (

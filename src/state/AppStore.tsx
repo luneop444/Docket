@@ -250,6 +250,18 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
         done();
         flashIsland();
       },
+      /**
+       * A stop done inside free time: nothing to claim, so Done saves it to your stops and Today
+       * goes back to watching for the next one. Leaving it on screen read as Done not working
+       * (Edward, 5 Dec). The day's load is finished with it, unless it repeats (same stops).
+       */
+      finishStop: () => {
+        setS((s) => {
+          const saved = saveToHistory({ ...s, stop: { ...s.stop, bol: false, phase: 'logged' } });
+          return { ...saved, stop: freshStop(), load: s.load?.recurring ? s.load : null };
+        });
+        done();
+      },
       logStop: (bol: boolean, bolTimes?: BolTimes) => {
         setS((s) => saveToHistory({ ...s, stop: { ...s.stop, bol, bolTimes, phase: 'logged' } }));
         done();
