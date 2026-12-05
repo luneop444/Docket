@@ -157,7 +157,7 @@ export const paidGlow = isDark
       /** The light's hot edge, from Edward's reference (4 Dec, the "24 mm/s" card): where the lime
        * is brightest, a fine near-white line right on the edge, as a light source looks when it's
        * overexposed. Only where the edge light is at full strength (EdgeLight). */
-      hot: 'inset 0 0 2px rgba(255,255,255,0.9), inset 0 0 8px rgba(240,255,200,0.45)',
+      hot: 'inset 0 0 1px 1px rgba(255,255,255,0.95), inset 0 0 6px 1px rgba(250,255,225,0.75), inset 0 0 18px rgba(240,255,190,0.35)',
     }
   : null;
 

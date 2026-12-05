@@ -24,9 +24,9 @@ export function EdgeLight({ at, to, small, tone = 'lime', rim = true }: { at: nu
   const a = Math.round(at * 100);
   const b = Math.round((to ?? at + (1 - at) * 0.55) * 100);
   const fade = `linear-gradient(to bottom, transparent ${a}%, black ${b}%)`;
-  // The hot edge comes in only where the light is at full strength: from `to` to the bottom.
+  // The hot edge comes in only where the light is at full strength: from `to`, full halfway down from there.
   const hot = HOT_EDGE && tone === 'lime' ? (paidGlow?.hot ?? null) : null;
-  const hotFade = `linear-gradient(to bottom, transparent ${b}%, black 100%)`;
+  const hotFade = `linear-gradient(to bottom, transparent ${b}%, black ${Math.round((b + 100) / 2)}%)`;
   if (web) {
     return (
       <Glow g={g} at={at} rim={rim}>
@@ -50,7 +50,7 @@ export function EdgeLight({ at, to, small, tone = 'lime', rim = true }: { at: nu
   return (
     <Glow g={g} at={at} rim={rim}>
       <PhoneLight at={a / 100} to={b / 100} shadow={small ? g.edgeSmall : g.edge} />
-      {hot ? <PhoneLight at={b / 100} to={1} shadow={hot} /> : null}
+      {hot ? <PhoneLight at={b / 100} to={(b + 100) / 200} shadow={hot} /> : null}
     </Glow>
   );
 }
