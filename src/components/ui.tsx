@@ -15,7 +15,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
-import { color, fontFamily, glass, glassEdge, glassRim, flagGlow, flat, flatRing, isDark, protoColor, radius, type, type TypeToken } from '../theme/tokens';
+import { color, fontFamily, flagGlow, flat, flatRing, isDark, protoColor, radius, type, type TypeToken } from '../theme/tokens';
 import { EdgeLight } from './EdgeLight';
 import { noWidow, sentenceLines } from '../logic/text';
 import { CheckIcon, ChevronRight, PlusIcon } from './Icons';
@@ -529,7 +529,7 @@ export function IconTile({ icon, tone = 'raise', size = 40 }: { icon: IconFn; to
     <View
       // Web: keep this tile's own squircle instead of the concentric inner corner (Squircles.web.tsx).
       {...({ dataSet: { squircle: 'own' } } as object)}
-      style={[styles.iconTile, sized, tone === 'raise' ? glass : { backgroundColor: bg }]}
+      style={[styles.iconTile, sized, tone === 'raise' ? styles.iconTileRaise : { backgroundColor: bg }]}
     >
       {icon(fg)}
     </View>
@@ -726,7 +726,8 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
   },
   actionPrimary: { backgroundColor: color.ink },
-  actionSecondary: { ...glass },
+  // Flat like every card in the page; it was the last glass one (Edward, 4 Dec).
+  actionSecondary: { ...flat },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   rowBase: { alignItems: 'baseline' },
   hr: { height: 1, backgroundColor: color.line, marginVertical: 14 },
@@ -793,13 +794,16 @@ const styles = StyleSheet.create({
   // A picked radio row keeps its surface and gains the 2pt ring (Luna, 2 Dec: the white fill read
   // as a different kind of button). The filled dot says the same thing up close.
   optionRadioOn: { boxShadow: `inset 0 0 0 2px ${color.ink}` },
-  // One choice between options, so one surface (iOS's segmented control): a white glass track
-  // that lifts off the page, and the picked pill slides inside it. As separate raised buttons
-  // (23 Nov) the pill slid across the gap between them, a motion no surface explained. The
-  // grey track the v1 had matched the canvas and vanished, hence glass.
-  // The glass's edge and rims, without its lift: a control set into the page, not floating over
-  // it, so it casts no shadow (Edward, 25 Nov, as with the company search field on 24 Nov).
-  seg: { flexDirection: 'row', padding: SEG_PAD, borderRadius: 22 + SEG_PAD, backgroundColor: color.glass, boxShadow: `${glassEdge}, ${glassRim}` },
+  // One choice between options, so one surface (iOS's segmented control): a track, and the
+  // picked pill slides inside it. As separate raised buttons (23 Nov) the pill slid across the
+  // gap between them, a motion no surface explained. Flat (Edward, 4 Dec): it's part of the
+  // page, not floating over it, and glass is for what floats; it was missed when the cards and
+  // quiet buttons went flat. The slab stands off the page as the cards do (v1's grey track
+  // matched the canvas and vanished).
+  // Flat, and slab2, the shade for things on a slab: it sits in the flat secondary cards, where
+  // slab would vanish, and stands off the page on its own too.
+  iconTileRaise: { backgroundColor: color.slab2 },
+  seg: { flexDirection: 'row', padding: SEG_PAD, borderRadius: 22 + SEG_PAD, ...flat },
   segThumb: { position: 'absolute', left: 0, top: SEG_PAD, bottom: SEG_PAD, borderRadius: 22, overflow: 'hidden' },
   segInk: { position: 'absolute', left: 0, top: 0, bottom: 0, flexDirection: 'row', paddingHorizontal: SEG_PAD },
   segLabel: { flex: 1, alignItems: 'center', justifyContent: 'center' },

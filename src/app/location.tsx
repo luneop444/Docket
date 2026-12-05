@@ -42,7 +42,7 @@ export default function LocationPermission() {
             onPress={() => finish('always')}
           />
           <ActionCard
-            art={<TruckArt cue="tap" ring={color.glass} />}
+            art={<TruckArt cue="tap" ring={color.slab} />}
             label="I’ll tap “I’m here” myself"
             sub="Location stays off"
             onPress={() => finish('manual')}
