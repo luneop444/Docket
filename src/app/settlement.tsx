@@ -113,7 +113,7 @@ export default function Settlement() {
 
   if (!due) {
     return (
-      <Screen header={<BackBar label="Back" onPress={back} />}>
+      <Screen header={<BackBar fallback="Today" onPress={back} />}>
         <T v="h2">Nothing to check</T>
         <Gap h={8} />
         <T v="bodySmall">Every claim is paid or was checked on a recent settlement.</T>
@@ -124,7 +124,7 @@ export default function Settlement() {
   const owed = due.claims.reduce((t, c) => t + c.left, 0);
   const owedText = money(owed);
   return (
-    <Screen header={<BackBar label="Back" onPress={back} />}>
+    <Screen header={<BackBar fallback="Today" onPress={back} />}>
       <T v="h2">Check your settlement</T>
       <Gap h={12} />
       {/* What Docket is looking for leads, like the total on Claims. */}
