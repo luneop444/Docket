@@ -55,7 +55,7 @@ describe('islandCopy (one job per stage)', () => {
     const c = islandCopy(4, stop({ phase: 'left', leave: t(16, 21) }), t(16, 21), defaultRules, place)!;
     expect(c.compact).toBe('Snap BOL');
     expect(c.compactLime).toBe(true);
-    expect(c.action).toBe('Snap your signed BOL');
+    expect(c.action).toBe('Add your BOL');
     expect([c.metaLabel, c.meta]).toEqual(['Waited', '2:33']);
     expect(c.line).toBe('Left 4:21 PM · Harbor Foods DC · Load 48262');
   });

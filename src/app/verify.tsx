@@ -4,28 +4,36 @@ import { Animated, Easing, Pressable, StyleSheet, TextInput, View } from 'react-
 import { OnboardingBar, Screen } from '../components/Chrome';
 import { CheckIcon } from '../components/Icons';
 import { useReduceMotion } from '../components/stepMotion';
-import { Tappable } from '../components/Tappable';
-import { Button, Gap, noFocusRing, press, T } from '../components/ui';
+import { Button, Gap, noFocusRing, T } from '../components/ui';
 import { cleanCode, codeAccepted, CODE_LENGTH, formatPhone } from '../logic/account';
-import { done } from '../logic/haptics';
+import { done, tick } from '../logic/haptics';
 import { setupStep } from '../logic/state';
 import { useStore } from '../state/AppStore';
-import { color, type } from '../theme/tokens';
+import { EdgeLight } from '../components/EdgeLight';
+import { color, paidGlow, type } from '../theme/tokens';
 
 /**
  * The texted code: six boxes over one real field, so iPhone's "From Messages" fill, paste and
  * VoiceOver all see a single input. It signs in the moment the sixth digit lands.
  */
+/** Seconds before a new code can be asked for. */
+const RESEND_WAIT = 30;
+
 export default function Verify() {
   const { s, a } = useStore();
   // Signing back in: the number screen keeps its "Welcome back" title when you go back to it.
   const back = useLocalSearchParams<{ mode?: string }>().mode === 'back';
   const [code, setCode] = useState('');
-  const [sent, setSent] = useState(false);
+  const [wait, setWait] = useState(RESEND_WAIT);
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
   const [focused, setFocused] = useState(true);
   const ready = codeAccepted(code);
   const reduce = useReduceMotion();
-  // Verified: the boxes turn lime left to right and "Verified" shows, so the sign-in is seen
+  // Verified: the boxes light up in lime left to right and "Verified" shows, so the sign-in is seen
   // before the next screen replaces this one (it used to cut straight away, 1 Dec).
   const [ok, setOk] = useState(false);
   const [verified] = useState(() => new Animated.Value(0));
@@ -98,14 +106,21 @@ export default function Verify() {
           <T v="bodyStrong">Verified</T>
         </Animated.View>
       ) : (
-      <View style={styles.links}>
-        <Tappable highlight="fade" accessibilityRole="button" onPress={() => setSent(true)} hitSlop={10} give={1} style={press.hit}>
-          <T v="bodySmall" c={color.ink} style={styles.link}>{sent ? 'Sent again' : 'Text me a new code'}</T>
-        </Tappable>
-        <Tappable highlight="fade" accessibilityRole="button" onPress={() => router.dismissTo({ pathname: '/sign-in', params: back ? { mode: 'back' } : {} })} hitSlop={10} give={1} style={press.hit}>
-          <T v="bodySmall" c={color.ink} style={styles.link}>Change number</T>
-        </Tappable>
-      </View>
+      // A new code after a short wait, as Uber, WhatsApp and Apple do: no run of texts from
+      // repeat taps (they cost, and carriers throttle them), and it says a code takes a moment.
+      // The app's text button, not an underlined web link. No "Change number": it did what the
+      // back arrow does, and the whole number is shown above to check (Edward, 4 Dec).
+      <Button
+        variant="text"
+        label={wait > 0 ? `Text me a new code in 0:${String(wait).padStart(2, '0')}` : 'Text me a new code'}
+        disabled={wait > 0}
+        // Grey while it waits, white once it can be tapped (the text button alone looked the same both ways).
+        labelColor={wait > 0 ? color.sub : color.ink}
+        onPress={() => {
+          tick();
+          setWait(RESEND_WAIT);
+        }}
+      />
       )}
     </Screen>
   );
@@ -113,10 +128,14 @@ export default function Verify() {
 
 /**
  * One box. A digit pops in as it lands (from 0.85, 120ms); once the code is verified the box
- * turns lime with its digit in onSignal, 45ms after the box before it. Reduce Motion: no pop,
+ * lights up with the lime glow, its digit staying white, 45ms after the box before it. Reduce Motion: no pop,
  * no wave.
  */
+
 function CodeBox({ digit, on, ok, index, reduce }: { digit: string; on: boolean; ok: boolean; index: number; reduce: boolean }) {
+  // Verified: the card the glow sits on, clipped to the box (Edward, 5 Dec: solid lime boxes
+  // were from before the glow system).
+  const lightCard = ok ? [paidGlow?.card ?? null, styles.clip] : null;
   const [pop] = useState(() => new Animated.Value(1));
   const [lit] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -131,13 +150,18 @@ function CodeBox({ digit, on, ok, index, reduce }: { digit: string; on: boolean;
     Animated.timing(lit, { toValue: 1, duration: reduce ? 0 : 220, delay: reduce ? 0 : index * 45, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
   }, [ok, reduce, index, lit]);
   return (
-    <Animated.View style={[styles.box, on && styles.boxOn, { backgroundColor: lit.interpolate({ inputRange: [0, 1], outputRange: [color.slab, color.signal] }) }]}>
+    <Animated.View style={[styles.box, on && styles.boxOn, lightCard]}>
+      {/* The system's lime light, lit box by box. */}
+      {ok ? (
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: lit }]}>
+          <EdgeLight at={0.3} to={1} small />
+        </Animated.View>
+      ) : null}
       <Animated.Text
         style={[
           type.h2,
           styles.digit,
-          // The digit darkens with its own box, not before it: dark on grey would vanish.
-          { color: lit.interpolate({ inputRange: [0, 1], outputRange: [color.ink, color.onSignal] }), transform: [{ scale: pop }] },
+          { color: color.ink, transform: [{ scale: pop }] },
         ]}
       >
         {digit}
@@ -147,6 +171,7 @@ function CodeBox({ digit, on, ok, index, reduce }: { digit: string; on: boolean;
 }
 
 const styles = StyleSheet.create({
+  clip: { overflow: 'hidden' },
   verified: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   tick: { width: 22, height: 22, borderRadius: 11, backgroundColor: color.signal, alignItems: 'center', justifyContent: 'center' },
   boxes: { flexDirection: 'row', gap: 8 },
@@ -163,6 +188,4 @@ const styles = StyleSheet.create({
   digit: { fontVariant: ['tabular-nums'] },
   // The real field covers the boxes, invisible: taps, paste and autofill land in it.
   hidden: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, ...type.body, color: color.photoClear, opacity: 0.02, ...noFocusRing },
-  links: { flexDirection: 'row', justifyContent: 'space-between' },
-  link: { textDecorationLine: 'underline' },
 });

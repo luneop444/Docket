@@ -26,7 +26,7 @@ export default function CompanyPolicy() {
 
   if (!p) {
     return (
-      <Screen header={<BackBar label="Companies" onPress={back} />}>
+      <Screen header={<BackBar fallback="Companies" onPress={back} />}>
         <T v="h2">Company not found</T>
       </Screen>
     );
@@ -63,7 +63,7 @@ export default function CompanyPolicy() {
   ];
 
   return (
-    <Screen header={<BackBar label="Companies" onPress={back} />}>
+    <Screen header={<BackBar fallback="Companies" onPress={back} />}>
       {/* Who: the row you tapped, at the same size, so the page reads as that row opened. The
           answer below is the big type, not the name (Edward, 2 Dec: hard to scan). */}
       <View style={styles.who}>
@@ -137,7 +137,7 @@ export default function CompanyPolicy() {
       {details.length ? (
         <>
           <Gap h={32} />
-          <T v="labelSmall">Details</T>
+          <T v="bodyStrong">Details</T>
           <Gap h={8} />
           <Card style={styles.details}>
             {details.map(([k, v], i) => (

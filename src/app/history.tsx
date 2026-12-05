@@ -64,7 +64,7 @@ export default function History() {
 
   return (
     <Screen
-      header={<BackBar label="Back" onPress={() => (router.canGoBack() ? router.back() : router.navigate('/paycheck'))} />}
+      header={<BackBar fallback="Claims" onPress={() => (router.canGoBack() ? router.back() : router.navigate('/paycheck'))} />}
     >
       <T v="h2">Your stops</T>
       <Gap h={8} />

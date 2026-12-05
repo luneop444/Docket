@@ -69,9 +69,8 @@ export default function CheckStops() {
       recurring: weekly,
       stops: stops.map((st) => ({ ...st, name: st.name.trim() })),
     });
-    // The first load is when location starts to matter, so that's when it's asked.
-    if (!s.location) router.replace('/location');
-    else router.dismissTo('/today');
+    // Today asks for location itself (askLocation.ts) when it's still undecided.
+    router.dismissTo('/today');
   }
 
   const startLabel = weekly ? 'Use every run' : 'Start watching';
@@ -161,9 +160,7 @@ export default function CheckStops() {
         ) : null}
       </Screen>
       {fixing ? (
-        <SheetShell scroll onClose={() => setFixing(false)}>
-          <T v="h2">Fix a stop</T>
-          <Gap h={6} />
+        <SheetShell scroll title="Fix a stop" onClose={() => setFixing(false)}>
           <T v="bodySmall">Change anything the rate con got wrong.</T>
           <Gap h={16} />
           <StopsEditor number={number} onNumber={setNumber} stops={stops} onStops={setStops} />
