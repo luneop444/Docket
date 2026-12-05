@@ -50,6 +50,16 @@ function maxTexture(): number {
 
 const cache = new WeakMap<HTMLElement, { key: string; job: Promise<PagePicture | null>; done?: PagePicture | null }>();
 let lastScroll = 0;
+/** Until when a page is sliding in or out (AppStack): no picture is taken before then. */
+let movingUntil = 0;
+/**
+ * A page push or pop has started (`ms`: the longest it can take) or ended (0). A picture of the
+ * page is a long task on the main thread; taken mid-push it stalled the slide for 100ms or more
+ * (Edward, 5 Dec: "the sliding animations between pages are clunky").
+ */
+export function pagesMoving(ms: number) {
+  movingUntil = performance.now() + ms;
+}
 if (typeof window !== 'undefined') {
   document.addEventListener('scroll', () => (lastScroll = performance.now()), { capture: true, passive: true });
   document.addEventListener(MOVE_EVENT, () => (lastScroll = performance.now()));
@@ -86,7 +96,8 @@ const keyOf = (el: HTMLElement) => `${el.scrollHeight}x${el.clientWidth}`;
 function settled(): Promise<void> {
   return new Promise((done) => {
     const check = () => {
-      if (performance.now() - lastScroll < 250) return void setTimeout(check, 150);
+      const now = performance.now();
+      if (now - lastScroll < 250 || now < movingUntil) return void setTimeout(check, 150);
       const idle = (window as unknown as { requestIdleCallback?: (f: () => void, o: object) => void }).requestIdleCallback;
       if (idle) idle(() => done(), { timeout: 500 });
       else setTimeout(done, 0);
