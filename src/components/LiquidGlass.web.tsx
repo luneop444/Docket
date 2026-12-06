@@ -283,9 +283,10 @@ export function LiquidPill({ w, h, on = true, pass = false, children }: { w: num
           pill showed the blurred glow behind it and part didn't (Edward, 6 Dec: a hard edge). */}
       <div style={{ ...S.glass, ...tuned, ...(group?.live ? NO_BACKDROP : null), borderRadius: r, opacity: on ? 1 : 0 }}>
         {/* A new size gets a new canvas: the old one's WebGL context was let go with its glass. */}
-        <canvas key={`${w}x${h}`} ref={cv} aria-hidden style={{ ...S.cv, opacity: group?.live ? 1 : 0 }} />
+        <canvas key={`${w}x${h}`} ref={cv} aria-hidden style={{ ...S.cv, opacity: group?.live ? 1 : 0, ...(DEBUG ? { outline: '1px dashed #f0f' } : null) }} />
         <div style={{ ...S.rim, ...(tune.rimShade == null ? null : { boxShadow: rimWith(tune.rimShade) }), ...(dark ? { boxShadow: RIM_DARK } : null), ...(tune.rim ? { boxShadow: tune.rim } : null), borderRadius: r }} />
       </div>
+      {DEBUG ? <PillDebug cv={cv} w={w} h={h} live={!!group?.live} /> : null}
       <div style={S.content}>{look ? <GlassInkCtx.Provider value={{ look: dark ? 'dark' : 'light', ink: look.ink }}>{children}</GlassInkCtx.Provider> : children}</div>
     </div>
   );
@@ -298,6 +299,31 @@ export function LiquidPill({ w, h, on = true, pass = false, children }: { w: num
  * same white: about 10% round the edge, 25% along the top.
  */
 const RIM_DARK = 'inset 0 1px 0 rgba(255,255,255,0.25), inset 0 0 0 1px rgba(255,255,255,0.10)';
+
+/** ?glass=debug (set once per tab, as the tab bar's readout): each pill outlines its canvas and says its sizes. */
+const DEBUG = typeof window !== 'undefined' && (() => {
+  try {
+    if (new URLSearchParams(window.location.search).get('glass') === 'debug') sessionStorage.setItem('glass', 'debug');
+    return sessionStorage.getItem('glass') === 'debug';
+  } catch {
+    return false;
+  }
+})();
+
+/** For the hard edge on Edward's phone (6 Dec): the canvas's buffer against the pill it covers. */
+function PillDebug({ cv, w, h, live }: { cv: React.RefObject<HTMLCanvasElement | null>; w: number; h: number; live: boolean }) {
+  const [line, setLine] = useState('');
+  useEffect(() => {
+    const id = setInterval(() => {
+      const c = cv.current;
+      if (!c) return;
+      const r = c.getBoundingClientRect();
+      setLine(`buf ${c.width}x${c.height} · css ${Math.round(r.width)}x${Math.round(r.height)} · pill ${w}x${h} · dpr ${window.devicePixelRatio} · ${live ? 'live' : 'stand-in'}`);
+    }, 500);
+    return () => clearInterval(id);
+  }, [cv, w, h, live]);
+  return <div style={{ position: 'absolute', top: h + 2, left: 0, whiteSpace: 'nowrap', fontSize: 10, color: '#f0f', background: 'rgba(0,0,0,0.7)', pointerEvents: 'none', zIndex: 99 }}>{line}</div>;
+}
 
 const NO_BACKDROP: CSSProperties = { backdropFilter: 'none', WebkitBackdropFilter: 'none' };
 
