@@ -92,6 +92,8 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
   }>({});
   // The last removed stop, its marks and claim steps, for the toast's Undo.
   const removed = useRef<{ h: LoggedStop; at: number; mark: unknown; log: unknown } | null>(null);
+  /** A claim just marked paid, with its log from before, for the toast's Undo. */
+  const unpaid = useRef<{ id: string; log: unknown } | null>(null);
 
   return useMemo(() => {
     const toast = (t: string, undoable = false, ms?: number) => {
@@ -373,10 +375,13 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
       markClaimPaid: (id: string) => {
         setS((s) => {
           const c = claimsOf(s.history, s.rules, s.claims, demoClaimLoad(s)).find((x) => x.id === id);
+          removed.current = null;
+          unpaid.current = { id, log: s.claims[id] };
           return { ...s, claims: { ...s.claims, [id]: [...(s.claims[id] ?? c?.events ?? []), { k: 'paid', at: Date.now() }] } };
         });
         done();
-        toast('Marked paid.');
+        // One tap closes it at the full amount, so it can be taken back (Edward, 6 Dec: a pill now).
+        toast('Marked paid.', true);
       },
       openClaimMessage: (ids: string[], step: MessageStep, text: string) =>
         setUi((u) => ({ ...u, sheet: { kind: 'message', text, ids, step } })),
@@ -414,6 +419,7 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
       removeLogged: (id: string) => {
         setS((s) => {
           const at = s.history.findIndex((h) => h.id === id);
+          unpaid.current = null;
           if (at >= 0) removed.current = { h: s.history[at], at, mark: (s.marks as Record<string, unknown>)[id], log: s.claims[id] };
           const { [id]: _gone, ...marks } = s.marks;
           const { [id]: _log, ...claims } = s.claims;
@@ -426,6 +432,18 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
         removed.current = null;
         clearTimeout(timers.current.toast);
         setUi((u) => ({ ...u, toast: null, toastUndo: false }));
+        // The toast's Undo after Mark paid: the claim's log as it was.
+        const p = unpaid.current;
+        unpaid.current = null;
+        if (p) {
+          setS((s) => {
+            const claims = { ...s.claims } as Record<string, unknown>;
+            if (p.log === undefined) delete claims[p.id];
+            else claims[p.id] = p.log;
+            return { ...s, claims: claims as typeof s.claims };
+          });
+          return;
+        }
         if (!r) return;
         setS((s) => {
           const history = [...s.history];

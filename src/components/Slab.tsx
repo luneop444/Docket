@@ -3,7 +3,7 @@ import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle 
 import { color, paidGlow, type } from '../theme/tokens';
 import { EdgeLight } from './EdgeLight';
 import { ChevronRight } from './Icons';
-import { GlassTuneCtx, NO_TUNE, type GlassTune } from './backdrop';
+import { GlassTuneCtx, NO_TUNE } from './backdrop';
 import { LiquidGroup, LiquidPill } from './LiquidGlass';
 import { Tappable } from './Tappable';
 import { MARK_W } from './CompanyMark';
@@ -195,7 +195,8 @@ export function AmountCard({
    * over the card's lime glow, as in Edward's reference (6 Dec: a play pill floating in the foot
    * of a lit card). The glow gives the glass something to bend; on a flat card it would be grey.
    */
-  action?: { label: string; icon: (c: string) => ReactNode; onPress: () => void };
+  /** strong: the white pill, for a step that needs you (Send claim sheet), not glass. */
+  action?: { label: string; icon: (c: string) => ReactNode; onPress: () => void; strong?: boolean };
 }) {
   return (
     <GlowCard tone={lit ? 'lit' : 'plain'} style={[lit ? styles.litAmount : styles.plainAmount, action && styles.withAction]}>
@@ -217,24 +218,31 @@ const ACTION_H = 48;
  * bends, so otherwise it bent a picture of itself (its own label and grey) instead of the glow.
  * Only these two: the pill's 48pt box stays, so the card keeps its height in the picture.
  */
-/**
- * Clear glass, as in Edward's reference: the system's bend, rims and lift, but no grey fill.
- * The tab bar's glass is 80% grey (it has to stay legible over any page), so on this card it
- * read as a grey button, not glass. Here the glass takes only as much black as its label needs
- * for 4.5:1 over what's under it (the lime band is the bright part), as Liquid Glass's clear
- * variant does with its dimming.
- */
-const CLEAR: GlassTune = { ...NO_TUNE, tint: 0.15, adapt: { dark: { ink: color.ink, min: 0.05, max: 0.6 } } };
 const NO_PICTURE = { dataSet: { noglass: '1' } } as object;
 
-function CardAction({ label, icon, onPress }: { label: string; icon: (c: string) => ReactNode; onPress: () => void }) {
+function CardAction({ label, icon, onPress, strong }: { label: string; icon: (c: string) => ReactNode; onPress: () => void; strong?: boolean }) {
   const [w, setW] = useState(0);
+  if (strong) {
+    return (
+      <View style={styles.actionWrap}>
+        <Tappable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} give={0.97} highlight="wash" style={[styles.actionHit, styles.actionStrong]}>
+          {({ lit }: { lit: boolean }) => (
+            <View style={styles.actionRow}>
+              {icon(lit ? color.onSignal : color.bg)}
+              <Text style={[type.labelControl, { color: lit ? color.onSignal : color.bg }]}>{label}</Text>
+            </View>
+          )}
+        </Tappable>
+      </View>
+    );
+  }
   return (
     <View style={styles.actionWrap}>
       <Tappable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.actionHit}>
         {w ? (
           <View style={styles.actionGlass} pointerEvents="none" {...NO_PICTURE}>
-            <GlassTuneCtx.Provider value={CLEAR}>
+            {/* The app's glass, untuned: the same LiquidPill as the tab bar and header pills. */}
+            <GlassTuneCtx.Provider value={NO_TUNE}>
               <LiquidGroup>
                 <LiquidPill w={w} h={ACTION_H} />
               </LiquidGroup>
@@ -258,7 +266,33 @@ export function TimesHead({ label = 'Your times' }: { label?: string }) {
   return (
     <View style={styles.timesHead} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Text style={[type.labelSmall, { color: color.sub }]}>{label}</Text>
-      <View style={styles.editPill}>
+      <GlassEditPill />
+    </View>
+  );
+}
+
+/** Glass on a card: the sheet X's (no lift), since it sits on the card, not floating over it. */
+const ON_CARD = { ...NO_TUNE, lift: '0 0 0 transparent' };
+
+/**
+ * The Edit pill: liquid glass, as the sheets' X is (Edward, 6 Dec: it was a flat grey pill). The
+ * system's glass with no lift, 32 tall; its glass and label stay out of the page picture, or the
+ * glass would bend a copy of itself.
+ */
+export function GlassEditPill() {
+  const [w, setW] = useState(0);
+  return (
+    <View style={styles.editWrap}>
+      {w ? (
+        <View style={styles.actionGlass} pointerEvents="none" {...NO_PICTURE}>
+          <GlassTuneCtx.Provider value={ON_CARD}>
+            <LiquidGroup>
+              <LiquidPill w={w} h={32} pass />
+            </LiquidGroup>
+          </GlassTuneCtx.Provider>
+        </View>
+      ) : null}
+      <View style={styles.editLabel} {...NO_PICTURE} onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
         <Text style={[type.labelSmall, { color: color.ink }]}>Edit</Text>
       </View>
     </View>
@@ -279,11 +313,14 @@ const styles = StyleSheet.create({
   actionWrap: { marginTop: 20, alignItems: 'flex-start' },
   actionHit: { height: ACTION_H, borderRadius: ACTION_H / 2 },
   actionGlass: { position: 'absolute', top: 0, left: 0 },
+  // The primary button's white, as a pill in the card's foot.
+  actionStrong: { backgroundColor: color.ink },
   actionRow: { height: ACTION_H, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center', gap: 8 },
   // 24 under the pill, as round the card's other content: at 14 it sat on the glow's rim and
   // read as sliding off the card. Left-aligned with the label and figure: one edge, not two.
   withAction: { paddingBottom: 24 },
-  editPill: { height: 32, paddingHorizontal: 14, borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.slab2, justifyContent: 'center' },
+  editWrap: { height: 32 },
+  editLabel: { height: 32, paddingHorizontal: 14, justifyContent: 'center' },
   go: { alignItems: 'center', justifyContent: 'center' },
   slab: {
     flexDirection: 'row',

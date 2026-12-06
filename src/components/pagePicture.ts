@@ -157,6 +157,61 @@ export function isStale(el: HTMLElement): boolean {
   return !had || had.key !== keyOf(el);
 }
 
+/**
+ * An inset glow faded by a vertical mask, painted into a canvas in the element's place: each
+ * inset shadow drawn the way browsers draw one (the shadow of a frame around the clipped box),
+ * then the mask's gradient keeps it from `from`% to full at `to`% down.
+ */
+function paintGlow(e: HTMLElement, scale: number) {
+  let spec: { shadow: string; from: number; to: number };
+  try {
+    spec = JSON.parse(e.dataset.pictureglow ?? '');
+  } catch {
+    return;
+  }
+  const w = e.offsetWidth, h = e.offsetHeight;
+  const view = e.ownerDocument.defaultView;
+  if (!w || !h || !view) return;
+  const c = e.ownerDocument.createElement('canvas');
+  c.width = Math.round(w * scale);
+  c.height = Math.round(h * scale);
+  const g = c.getContext('2d');
+  if (!g) return;
+  g.scale(scale, scale);
+  const r = Math.min(parseFloat(view.getComputedStyle(e).borderTopLeftRadius) || 0, w / 2, h / 2);
+  const box = () => {
+    g.beginPath();
+    g.roundRect(0, 0, w, h, r);
+  };
+  const far = w + h + 200;
+  for (const m of spec.shadow.matchAll(/inset\s+0(?:px)?\s+0(?:px)?\s+([\d.]+)px\s+(rgba?\([^)]*\))/g)) {
+    g.save();
+    box();
+    g.clip();
+    g.shadowColor = m[2];
+    g.shadowBlur = parseFloat(m[1]) * scale;
+    g.shadowOffsetX = far * scale;
+    // A frame round the box, drawn far off to the left: only its shadow lands in the box.
+    g.beginPath();
+    g.rect(-far - 200, -200, w + 400, h + 400);
+    g.roundRect(-far, 0, w, h, r);
+    g.fillStyle = '#000';
+    g.fill('evenodd');
+    g.restore();
+  }
+  g.globalCompositeOperation = 'destination-in';
+  const fade = g.createLinearGradient(0, 0, 0, h);
+  fade.addColorStop(Math.min(1, spec.from / 100), 'rgba(0,0,0,0)');
+  fade.addColorStop(Math.min(1, Math.max(spec.from, spec.to) / 100), 'rgba(0,0,0,1)');
+  g.fillStyle = fade;
+  g.fillRect(0, 0, w, h);
+  e.style.boxShadow = 'none';
+  e.style.maskImage = 'none';
+  e.style.setProperty('-webkit-mask-image', 'none');
+  c.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%';
+  e.appendChild(c);
+}
+
 async function take(el: HTMLElement, key: string, skip: Element | null, scene: PictureMode): Promise<PagePicture | null> {
   await settled();
   // Changed again while waiting: the newer request takes over.
@@ -186,6 +241,11 @@ async function take(el: HTMLElement, key: string, skip: Element | null, scene: P
         logging: false,
         // Skipped too: anything marked as not part of the scene (the camera's grain).
         ignoreElements: (e: Element) => skipBase(e) || out(e),
+        // A layer html2canvas can't draw as the screen does (an inset glow under a CSS mask,
+        // EdgeLight) is painted here as the browser paints it, and put in its place.
+        onclone: (doc: Document) => {
+          for (const e of Array.from(doc.querySelectorAll<HTMLElement>('[data-pictureglow]'))) paintGlow(e, scale);
+        },
       }).catch(() => null);
       if (!shot || readable(shot)) {
         leftOut = ['nothing', 'icons', 'images'][i];

@@ -14,6 +14,7 @@ import { useReduceMotion } from './stepMotion';
 import { Tappable } from './Tappable';
 import { TimelineEventRow } from './Timeline';
 import { Button, Gap } from './ui';
+import { GlassEditPill } from './Slab';
 
 /**
  * Your times (Edward, 3 Dec): tap the timeline card on Today and it grows from where it sits to
@@ -367,9 +368,7 @@ export function TimesEditor({ from }: { from: Rect }) {
         {/* The card's own line, where the card had it, fading as it grows. */}
         <Animated.View pointerEvents="none" style={[styles.restHead, { top: R.y + 20, left: R.x + 20, width: Math.max(0, R.w - 40), opacity: restHead }]}>
           <Text style={[type.labelSmall, { color: color.sub }]}>Your times</Text>
-          <View style={styles.editPill}>
-            <Text style={[type.labelSmall, { color: color.ink }]}>Edit</Text>
-          </View>
+          <GlassEditPill />
         </Animated.View>
 
         {/* Full screen: the title, Done, and what your change does. */}
@@ -667,7 +666,6 @@ const styles = StyleSheet.create({
   slab: { backgroundColor: color.slab },
   glowBox: { position: 'absolute', zIndex: 48, overflow: 'hidden', borderRadius: CARD_RADIUS },
   restHead: { position: 'absolute', height: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  editPill: { height: 32, paddingHorizontal: 14, borderRadius: 16, backgroundColor: color.slab2, justifyContent: 'center' },
   fullHead: { position: 'absolute', left: CX, right: CX },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 46 },
   done: { width: 'auto', paddingHorizontal: 24, alignSelf: 'flex-start' },

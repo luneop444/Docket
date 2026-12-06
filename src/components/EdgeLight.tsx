@@ -31,6 +31,16 @@ const toWhite = (rgb: string, share: number) =>
  * then a gradient band along the bottom edge only, 1 Dec.)
  * Put it first inside the card, so the content sits on top.
  */
+/**
+ * How the glow's masked layers are drawn in the glass's page picture. html2canvas can't draw a
+ * CSS mask, so it drew the inset glow unfaded on every edge: a lime band down the card's left
+ * side that isn't on screen, which the Scan settlement pill bent into half itself (Edward, 6
+ * Dec). A bottom band in its place was right for that card and wrong for Today's, where the light
+ * runs up both sides behind the tab bar, so the bar went flat. So the picture paints the layer
+ * itself, as the browser does: the same inset shadows, faded by the same mask (pagePicture.ts).
+ */
+const inPicture = (shadow: string, from: number, to: number) => ({ dataSet: { pictureglow: JSON.stringify({ shadow, from, to }) } }) as object;
+
 export function EdgeLight({ at, to, small, tone = 'lime', rim = true }: { at: number; to?: number; small?: boolean; tone?: 'lime' | 'flag'; rim?: boolean }) {
   const g = tone === 'flag' ? flagGlow : paidGlow;
   if (!g) return null;
@@ -52,11 +62,13 @@ export function EdgeLight({ at, to, small, tone = 'lime', rim = true }: { at: nu
           styles.light,
           { boxShadow: small ? g.edgeSmall : g.edge, maskImage: fade, WebkitMaskImage: fade } as object,
         ]}
+        {...inPicture(small ? g.edgeSmall : g.edge, a, b)}
       />
       {hot ? (
         <View
           pointerEvents="none"
           style={[StyleSheet.absoluteFill, styles.light, { boxShadow: hot, maskImage: hotFade, WebkitMaskImage: hotFade } as object]}
+          {...inPicture(hot, hotFrom, 100)}
         />
       ) : null}
       </Glow>
