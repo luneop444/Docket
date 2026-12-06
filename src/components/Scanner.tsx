@@ -356,9 +356,9 @@ export function Scanner({
                 </View>
               </View>
             ) : (
-              <GlassPill h={THUMB} minW={THUMB} fixed>
-                <View />
-              </GlassPill>
+              // No photos yet: a plain grey circle, not glass (Edward, 5 Dec). Empty glass read as a
+              // control; this just holds the place the first photo lands in.
+              <View style={styles.thumbEmpty} accessible={false} />
             )}
           </View>
           <GlassPill h={SHUTTER} minW={SHUTTER} fixed>
@@ -721,6 +721,7 @@ const styles = StyleSheet.create({
   thumbWrap: { width: THUMB, height: THUMB },
   thumb: { width: THUMB, height: THUMB, borderRadius: THUMB / 2, overflow: 'hidden', backgroundColor: '#F6F4EF' },
   thumbImg: { width: '100%', height: '100%' },
+  thumbEmpty: { width: THUMB, height: THUMB, borderRadius: THUMB / 2, backgroundColor: color.slab2 },
   thumbPdf: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   count: { zIndex: 2, position: 'absolute', top: -4, right: -4, minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 5, backgroundColor: color.signal, alignItems: 'center', justifyContent: 'center' },
   countText: { ...typo.labelPill, color: color.onSignal },
