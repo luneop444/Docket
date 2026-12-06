@@ -13,7 +13,7 @@ import { useNow } from '../state/useNow';
 import { color } from '../theme/tokens';
 import { ClaimCue, type CueStage } from '../components/Thumbs';
 import { ClaimSheetCard } from '../components/ClaimSheetCard';
-import { CameraIcon } from '../components/Icons';
+import { CameraIcon, ShareIcon } from '../components/Icons';
 
 /**
  * One claim, start to finish: every step with its date, then the next one. After a claim
@@ -83,19 +83,19 @@ export default function ClaimDetail() {
         lit={w.tone !== 'flag'}
         // Scan settlement in the amount card's foot, where the Claims tab has it (Edward, 6 Dec:
         // under the cards it was below the fold). The same action in the same place on both pages.
-        action={inCard ? { label: 'Scan settlement', icon: (cc) => <CameraIcon c={cc} size={18} />, onPress: act } : undefined}
+        // The next step that needs you (send, ask, write to payroll) is there too, as the white
+        // pill with the send icon (Edward, 6 Dec), so the page's next step is always in the card.
+        action={
+          inCard
+            ? { label: 'Scan settlement', icon: (cc) => <CameraIcon c={cc} size={18} />, onPress: act }
+            : next.button
+              ? { label: next.button, icon: (cc) => <ShareIcon c={cc} size={18} />, onPress: act, strong: true }
+              : undefined
+        }
       />
 
-      {/* A step that needs you (send it, ask, write to payroll) is the white pill right under the
-          amount, in view (Edward, 6 Dec: at the foot it was below the fold). */}
-      {next.button && !inCard ? (
-        <>
-          <Gap h={28} />
-          <Button label={next.button} onPress={act} />
-        </>
-      ) : null}
       {/* The sheet under the amount it explains, as on Today. */}
-      <Gap h={next.button && !inCard ? 28 : 12} />
+      <Gap h={12} />
       <ClaimSheetCard c={c} />
       {/* What's happened: a row per step, laid out as the sheet card. Before the first send
           there's nothing yet, so no card. */}

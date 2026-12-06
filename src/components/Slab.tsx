@@ -195,7 +195,8 @@ export function AmountCard({
    * over the card's lime glow, as in Edward's reference (6 Dec: a play pill floating in the foot
    * of a lit card). The glow gives the glass something to bend; on a flat card it would be grey.
    */
-  action?: { label: string; icon: (c: string) => ReactNode; onPress: () => void };
+  /** strong: the white pill, for a step that needs you (Send claim sheet), not glass. */
+  action?: { label: string; icon: (c: string) => ReactNode; onPress: () => void; strong?: boolean };
 }) {
   return (
     <GlowCard tone={lit ? 'lit' : 'plain'} style={[lit ? styles.litAmount : styles.plainAmount, action && styles.withAction]}>
@@ -219,8 +220,22 @@ const ACTION_H = 48;
  */
 const NO_PICTURE = { dataSet: { noglass: '1' } } as object;
 
-function CardAction({ label, icon, onPress }: { label: string; icon: (c: string) => ReactNode; onPress: () => void }) {
+function CardAction({ label, icon, onPress, strong }: { label: string; icon: (c: string) => ReactNode; onPress: () => void; strong?: boolean }) {
   const [w, setW] = useState(0);
+  if (strong) {
+    return (
+      <View style={styles.actionWrap}>
+        <Tappable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} give={0.97} highlight="wash" style={[styles.actionHit, styles.actionStrong]}>
+          {({ lit }: { lit: boolean }) => (
+            <View style={styles.actionRow}>
+              {icon(lit ? color.onSignal : color.bg)}
+              <Text style={[type.labelControl, { color: lit ? color.onSignal : color.bg }]}>{label}</Text>
+            </View>
+          )}
+        </Tappable>
+      </View>
+    );
+  }
   return (
     <View style={styles.actionWrap}>
       <Tappable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.actionHit}>
@@ -272,6 +287,8 @@ const styles = StyleSheet.create({
   actionWrap: { marginTop: 20, alignItems: 'flex-start' },
   actionHit: { height: ACTION_H, borderRadius: ACTION_H / 2 },
   actionGlass: { position: 'absolute', top: 0, left: 0 },
+  // The primary button's white, as a pill in the card's foot.
+  actionStrong: { backgroundColor: color.ink },
   actionRow: { height: ACTION_H, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center', gap: 8 },
   // 24 under the pill, as round the card's other content: at 14 it sat on the glow's rim and
   // read as sliding off the card. Left-aligned with the label and figure: one edge, not two.
