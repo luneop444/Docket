@@ -108,7 +108,13 @@ export default function Settlement() {
       <SettlementScan
         label={scanFor.label}
         claims={scanFor.claims}
-        onCancel={() => setScanFor(null)}
+        // Opened straight into the camera (Claims' Scan settlement, Today's payday card): closing
+        // it goes back there, not to a page in between (Edward, 6 Dec).
+        onCancel={() => (go === 'scan' ? back() : setScanFor(null))}
+        onType={() => {
+          setScanFor(null);
+          setTyping(true);
+        }}
         onConfirm={scanned}
       />
     );
