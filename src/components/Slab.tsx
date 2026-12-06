@@ -247,17 +247,7 @@ function CardAction({ label, icon, onPress }: { label: string; icon: (c: string)
  * The head of a card of times: what it holds, and an Edit pill, as the whole card opens Fix a
  * time (Today at the dock and after leaving, the stop summary).
  */
-export function TimesHead({ label = 'Your times', action }: { label?: string; /** A pill that is its own button (the claim sheet's Send again); without it the pill reads Edit and the whole card is the button. */ action?: { label: string; onPress: () => void } }) {
-  if (action) {
-    return (
-      <View style={styles.timesHead}>
-        <Text style={[type.labelSmall, { color: color.sub }]}>{label}</Text>
-        <Tappable accessibilityRole="button" accessibilityLabel={action.label} onPress={action.onPress} hitSlop={8} give={0.96} style={styles.editPill}>
-          <Text style={[type.labelSmall, { color: color.ink }]}>{action.label}</Text>
-        </Tappable>
-      </View>
-    );
-  }
+export function TimesHead({ label = 'Your times' }: { label?: string }) {
   return (
     <View style={styles.timesHead} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Text style={[type.labelSmall, { color: color.sub }]}>{label}</Text>

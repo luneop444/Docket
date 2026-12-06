@@ -6,20 +6,24 @@ import { clock, dur, durShort, money, rateShort } from '../logic/format';
 import { useStore } from '../state/AppStore';
 import { currentClaimId } from '../state/currentClaim';
 import { color } from '../theme/tokens';
+import { Tappable } from './Tappable';
 
 /**
  * The claim sheet on the claim's page, in the stop summary's Times card (Edward, 6 Dec: "higher
- * fidelity"): a head with the label and one pill, then label-and-value rows with a line between
+ * fidelity"; the sheet should be editable): a head with the label and Edit, then label-and-value rows with a line between
  * each, the figure that matters last and bold. Top to bottom it reads as the sum: the times, the
  * policy, the time past free time, what that's owed. The facility, day and load are the page's
  * own header right above it, so they aren't repeated here.
  */
-export function ClaimSheetCard({ c, onResend }: { c: Claim; /** Send again, once it's been sent. */ onResend?: () => void }) {
-  const { s } = useStore();
+export function ClaimSheetCard({ c }: { c: Claim }) {
+  const { s, a } = useStore();
   const l = c.load;
   const r = s.rules;
   const hist = s.history.find((h) => h.id === c.id);
-  const bol = c.id === currentClaimId(s) ? s.stop.bol : !!hist?.bol;
+  const current = c.id === currentClaimId(s);
+  const bol = current ? s.stop.bol : !!hist?.bol;
+  // Paid claims are settled: their times stay as they were paid.
+  const edit = c.stage === 'paid' ? undefined : current ? a.openFix : hist ? () => a.openFixLogged(c.id) : undefined;
   const rows: { k: string; v: string; strong?: boolean }[] = [
     { k: 'Arrived', v: clock(l.arrive) },
     { k: 'Left', v: clock(l.leave) },
@@ -30,9 +34,15 @@ export function ClaimSheetCard({ c, onResend }: { c: Claim; /** Send again, once
     { k: 'BOL', v: bol ? 'Added' : 'None' },
     { k: 'Owed', v: money(c.owed), strong: true },
   ];
-  return (
+  const card = (
     <Card>
-      <TimesHead label="Claim sheet" action={onResend ? { label: 'Send again', onPress: onResend } : undefined} />
+      {edit ? (
+        <TimesHead label="Claim sheet" />
+      ) : (
+        <T v="labelSmall" c={color.sub} style={styles.head}>
+          Claim sheet
+        </T>
+      )}
       {rows.map((x, i) => (
         <View key={x.k}>
           {i > 0 ? <View style={styles.divider} /> : null}
@@ -50,6 +60,15 @@ export function ClaimSheetCard({ c, onResend }: { c: Claim; /** Send again, once
       <T v="bodyTiny">Times are from your phone’s location at the facility.</T>
     </Card>
   );
+  // The card is the times, so editing is on it, as on the stop summary: "Claim sheet · Edit",
+  // and the whole card opens Fix a time.
+  return edit ? (
+    <Tappable accessibilityRole="button" accessibilityLabel="Claim sheet" accessibilityHint="Opens the times to fix them" onPress={edit} highlight="none" give={0.985}>
+      {card}
+    </Tappable>
+  ) : (
+    card
+  );
 }
 
 const styles = StyleSheet.create({
@@ -58,4 +77,6 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'baseline', gap: 12, paddingVertical: 14 },
   last: { paddingBottom: 0 },
   divider: { height: 1, backgroundColor: color.line },
+  // The head's height when there's no Edit pill, so the rows sit where they would with one.
+  head: { height: 32, marginBottom: 8, lineHeight: 32 },
 });
