@@ -13,7 +13,7 @@ import { useNow } from '../state/useNow';
 import { color } from '../theme/tokens';
 import { ClaimCue, type CueStage } from '../components/Thumbs';
 import { ClaimSheetCard } from '../components/ClaimSheetCard';
-import { CameraIcon, ShareIcon } from '../components/Icons';
+import { CameraIcon, CheckIcon, ShareIcon } from '../components/Icons';
 
 /**
  * One claim, start to finish: every step with its date, then the next one. After a claim
@@ -124,7 +124,7 @@ export default function ClaimDetail() {
       ) : null}
       {/* Mark paid under the cards: a fallback, as the settlement scan is how a claim gets paid. */}
       {c.stage !== 'paid' ? <Gap h={28} /> : null}
-      {c.stage !== 'paid' ? <Button label="Mark paid" variant="quiet" onPress={markPaid} /> : null}
+      {c.stage !== 'paid' ? <Button label="Mark paid" variant="quiet" icon={(cc) => <CheckIcon c={cc} size={16} />} onPress={markPaid} /> : null}
       {next.k === 'payroll' || c.stage === 'payroll' ? (
         <>
           <Gap h={16} />
