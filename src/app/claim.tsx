@@ -80,20 +80,15 @@ export default function ClaimDetail() {
         lit={w.tone !== 'flag'}
       />
 
-      {next.button ? (
-        <>
-          <Gap h={28} />
-          <Button label={next.button} onPress={act} />
-        </>
-      ) : null}
-
-      {/* What's happened, as the claim sheet card is laid out under it: a head, then a row per
-          step with a line between (Edward, 6 Dec: "this part is so bad"). The "Next:" row went:
-          the button above is the next step now (Scan settlement once sent), so the card only
-          says what's been done. Before the first send there's nothing yet, so no card. */}
+      {/* The sheet right under the amount it explains, as on Today (Edward, 6 Dec: it said it
+          added up to the card above with a button and the history between them). */}
+      <Gap h={12} />
+      <ClaimSheetCard c={c} />
+      {/* What's happened: a row per step, laid out as the sheet card. Before the first send
+          there's nothing yet, so no card. */}
       {c.events.length ? (
         <>
-          <Gap h={next.button ? 28 : 12} />
+          <Gap h={12} />
           <Card>
             <T v="labelSmall" c={color.sub} style={styles.head}>
               History
@@ -107,25 +102,15 @@ export default function ClaimDetail() {
           </Card>
         </>
       ) : null}
-
-      {/* The sheet itself, on this page (Edward, 6 Dec): it was a second page behind a "See the
-          claim sheet" button, for the same claim, with the amount and Send repeated. */}
-      <Gap h={c.events.length ? 12 : next.button ? 28 : 12} />
-      <ClaimSheetCard c={c} />
-      {/* The fallbacks, under the cards as text (Edward, 6 Dec): the page's pill is the next step.
-          Mark paid closes it at the full amount without the settlement's check. Send again:
-          dispatch can lose it, or you fixed a time after sending; not before the first send nor
-          once paid. Removing the stop is in Edit (Fix a time). */}
-      {/* Pills, as every button is (Edward, 6 Dec: as grey text they didn't read as buttons). Two
-          quiet ones side by side under the cards, below the page's own pill in weight. */}
+      {/* The buttons under the cards, as on Today and the stop summary: the next step as the white
+          pill, then the two fallbacks as quiet pills side by side. */}
+      {next.button || c.stage !== 'paid' ? <Gap h={28} /> : null}
+      {next.button ? <Button label={next.button} onPress={act} /> : null}
       {c.stage !== 'paid' ? (
-        <>
-          <Gap h={28} />
-          <View style={styles.pair}>
-            {c.stage !== 'unsent' ? <Button label="Send again" variant="quiet" onPress={sendClaim} style={styles.half} /> : null}
-            <Button label="Mark paid" variant="quiet" onPress={markPaid} style={styles.half} />
-          </View>
-        </>
+        <View style={[styles.pair, next.button ? styles.pairUnder : null]}>
+          {c.stage !== 'unsent' ? <Button label="Send again" variant="quiet" onPress={sendClaim} style={styles.half} /> : null}
+          <Button label="Mark paid" variant="quiet" onPress={markPaid} style={styles.half} />
+        </View>
       ) : null}
       {next.k === 'payroll' || c.stage === 'payroll' ? (
         <>
@@ -211,6 +196,7 @@ const styles = StyleSheet.create({
   rowLast: { paddingBottom: 0 },
   pair: { flexDirection: 'row', gap: 12 },
   half: { flex: 1 },
+  pairUnder: { marginTop: 12 },
   // The claim sheet card's head, without its Edit pill.
   head: { height: 32, marginBottom: 8, lineHeight: 32 },
   cueSpace: { width: 22 },
