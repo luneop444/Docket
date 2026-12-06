@@ -76,9 +76,9 @@ export default function Claims() {
                 ? `${open.length} open claim${open.length > 1 ? 's' : ''}${oldest > 1 ? ` · oldest ${oldest} days` : ''}`
                 : 'Every claim is paid.'
             }
-            // Plain while a claim needs you, as the claim's own page goes plain then: lime light
-            // round the total said all was well over a red "Not sent" (Edward, 6 Dec).
-            lit={owed > 0 && !mine.length}
+            // Lit whenever something's owed, a claim needing you or not (Edward, 6 Dec: keep the
+            // glow): the total is money earned; the red row under it says what needs doing.
+            lit={owed > 0}
           />
         </>
       )}
