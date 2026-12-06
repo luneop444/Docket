@@ -5,7 +5,6 @@ import { PageHead, Screen } from '../../components/Chrome';
 import { AmountCard, RailList, RailRow } from '../../components/Slab';
 import { ClaimArt } from '../../components/Thumbs';
 import { Card, Gap, T } from '../../components/ui';
-import { Tappable } from '../../components/Tappable';
 import { CameraIcon } from '../../components/Icons';
 import { isOpen, needsYou, stageWords, type Claim } from '../../logic/claims';
 import { clock, dur, money } from '../../logic/format';
@@ -49,6 +48,8 @@ export default function Claims() {
   const toFix = s.history.filter((h) => tooLong(h));
   // Claims sharing a place, a day and a load number with another: only the time tells them apart.
   const same = (c: Claim, d: Claim) => d.id !== c.id && d.load.name === c.load.name && d.day === c.day && loadNo(d.load) === loadNo(c.load);
+  // Claims a settlement can check: sent ones, not yet fully paid.
+  const checkable = claims.some((c) => c.stage !== 'paid' && c.stage !== 'unsent' && !c.demo);
   const twins = new Set(claims.filter((c) => claims.some((d) => same(c, d))).map((c) => c.id));
   const oldest = open.length ? Math.max(...open.map((c) => Math.floor((now - c.day) / 864e5))) : 0;
 
@@ -80,6 +81,9 @@ export default function Claims() {
             // Lit whenever something's owed, a claim needing you or not (Edward, 6 Dec: keep the
             // glow): the total is money earned; the red row under it says what needs doing.
             lit={owed > 0}
+            // The settlement scan in the total's foot (Edward, 6 Dec): from Claims a scan checks
+            // every open claim, Needs you as well as Waiting on pay, so it acts on this total.
+            action={checkable ? { label: 'Scan settlement', icon: (c) => <CameraIcon c={c} size={18} />, onPress: () => router.push('/settlement') } : undefined}
           />
         </>
       )}
@@ -110,24 +114,8 @@ export default function Claims() {
       {waiting.length ? (
         <>
           <Gap h={24} />
-          {/* The settlement scan in the section's head, as a small pill like Edit on the times
-              cards (Edward, 6 Dec): it acts on these claims, so it sits with them, and in the
-              head it can't be taken for a claim or for the page's main button. */}
-          <View onLayout={(e) => setWaitingY(e.nativeEvent.layout.y)} style={styles.sectionHead}>
-            <T v="bodyStrong" style={styles.flex}>
-              Waiting on pay
-            </T>
-            <Tappable
-              accessibilityRole="button"
-              accessibilityLabel="Scan your settlement"
-              accessibilityHint={`Marks ${waiting.length > 1 ? 'these claims' : 'this claim'} paid or short`}
-              onPress={() => router.push('/settlement')}
-              hitSlop={8}
-              style={styles.headPill}
-            >
-              <CameraIcon c={color.ink} size={15} />
-              <T v="labelSmall">Scan settlement</T>
-            </Tappable>
+          <View onLayout={(e) => setWaitingY(e.nativeEvent.layout.y)}>
+            <T v="bodyStrong">Waiting on pay</T>
           </View>
           <Gap h={8} />
           <RailList>{waiting.map((c) => <ClaimRow key={c.id} c={c} lit={c.id === fresh} twin={twins.has(c.id)} />)}</RailList>
@@ -195,9 +183,6 @@ function Lit() {
 const styles = StyleSheet.create({
   lit: { backgroundColor: color.signal },
   flex: { flex: 1 },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', minHeight: 32 },
-  // The Edit pill's shape (Slab TimesHead): 32 tall, slab2, round.
-  headPill: { height: 32, paddingHorizontal: 12, borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.slab2, flexDirection: 'row', alignItems: 'center', gap: 6 },
   centre: { alignItems: 'center' },
   // Pulled back by the "$"'s own side space (0.085 of the size), as Figure does, to line up.
 });
