@@ -331,7 +331,7 @@ export function Scanner({
           </Pressable>
         ) : null}
         {/* One sentence a line, so neither ends on a line of its own. */}
-        <Text style={styles.privacy}>{'Read once by Claude, not kept.\nYour company never sees it.'}</Text>
+        <Text style={styles.privacy}>{'Read on your phone, not kept.\nYour company never sees it.'}</Text>
         <View style={styles.controls}>
           {/* After the iPhone's own camera (iOS 26): the shutter is a white disc on a liquid
               glass circle, the last shot sits in a circle to its left, and the other action is
