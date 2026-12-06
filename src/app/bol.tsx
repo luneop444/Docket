@@ -184,7 +184,7 @@ export default function SnapBol() {
       <Gap h={24} />
       <Button label="Scan the BOL" onPress={() => setStep('capture')} />
       <Gap h={8} />
-      <T v="bodyTiny" style={styles.center}>Read once by AI. We don’t keep the photo.</T>
+      <T v="bodyTiny" style={styles.center}>Read on your phone. The photo isn’t kept.</T>
       <Gap h={16} />
       <Button label="Skip the BOL" variant="quiet" onPress={() => finish(false)} />
     </Screen>

@@ -104,7 +104,7 @@ function Aside() {
       <Bullets
         items={[
           'No sample data: every number comes from your rules and the stops you time',
-          'Claude reads your rate con, your BOL times and your settlement. We don’t keep the files',
+          'Claude reads your rate con, your BOL times and your settlement. Files aren’t kept',
           'Your stops: a record you can copy as text or download as a CSV',
           'The claim message opens your own text app, filled in',
         ]}
