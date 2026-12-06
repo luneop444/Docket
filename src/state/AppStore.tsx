@@ -121,6 +121,7 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
       /** Sign-in: the number first, then the code. A new number on this phone starts unverified. */
       setPhone: (phone: string | null) => setS((s) => ({ ...s, phone, signedIn: false })),
       verify: () => setS((s) => ({ ...s, signedIn: true })),
+      setFleetContact: (to: string) => setS((s) => ({ ...s, fleetContact: to.trim() || null })),
       /** A new number from Account, after its code: the driver stays signed in. */
       changePhone: (phone: string) => setS((s) => ({ ...s, phone })),
       /** Sign out: back to Welcome. The driver's stops and rules stay on the phone for next time. */

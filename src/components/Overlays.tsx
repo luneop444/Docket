@@ -11,6 +11,7 @@ import {
   Animated,
   Easing,
   KeyboardAvoidingView,
+  Linking,
   PanResponder,
   Platform,
   Pressable,
@@ -44,7 +45,7 @@ import { askAlwaysOnce } from '../state/askLocation';
 import { LiquidGroup, LiquidPill } from './LiquidGlass';
 import { useReduceMotion } from './stepMotion';
 import { BreakWheel, TimePill, TimesEditor, TimeWheel, WheelUnder } from './TimesEditor';
-import { Button, Gap, press, Row, T } from './ui';
+import { Button, Gap, noFocusRing, press, Row, T } from './ui';
 
 /* =========================================================
    Sheets
@@ -169,14 +170,31 @@ const SEND_TITLE: Record<MessageStep, string> = {
 };
 
 function MessageSheet({ text, ids, step }: { text: string; ids: string[]; step: MessageStep }) {
-  const { a } = useStore();
+  const { s, a } = useStore();
   // The message grows to its full length and the sheet scrolls, so there's one scroll area
   // (with the rubber band) rather than a box scrolling inside a box.
   const [boxH, setBoxH] = useState(0);
+  // Claims and follow-ups go to the fleet manager, typed once here and kept (Edward, 5 Dec: a
+  // driver sends this after most stops, and picked who to send it to every time). Payroll is
+  // someone else, so that message has no To.
+  const toFleet = step !== 'payroll';
+  const [to, setTo] = useState(s.fleetContact ?? '');
+  const [toFocus, setToFocus] = useState(false);
+  const [msgFocus, setMsgFocus] = useState(false);
+  const route = toFleet ? contactRoute(to) : null;
 
-  async function send(how: 'share' | 'copy') {
+  async function send(how: 'direct' | 'share') {
     try {
-      if (how === 'share' && (Platform.OS !== 'web' || typeof navigator.share === 'function')) {
+      if (how === 'direct' && route) {
+        a.setFleetContact(to);
+        // Your own Messages or Mail, with the claim filled in and the fleet manager as the recipient.
+        await Linking.openURL(
+          route.kind === 'sms'
+            ? `sms:${route.to}${Platform.OS === 'ios' || Platform.OS === 'web' ? '&' : '?'}body=${encodeURIComponent(text)}`
+            : `mailto:${route.to}?subject=${encodeURIComponent(SEND_TITLE[step])}&body=${encodeURIComponent(text)}`,
+        );
+      } else if (Platform.OS !== 'web' || typeof navigator.share === 'function') {
+        // The share sheet: Messages, Mail, the company's app, and Copy for apps that aren't in it.
         const r = await Share.share({ message: text });
         if (r.action === Share.dismissedAction) return;
       } else {
@@ -191,27 +209,66 @@ function MessageSheet({ text, ids, step }: { text: string; ids: string[]; step: 
 
   return (
     <SheetShell onClose={a.closeSheet} title={SEND_TITLE[step]} scroll>
-      {/* One line (Edward, 5 Dec): that it goes out from you shows itself when your app opens. */}
-      <T v="bodySmall">Edit anything before you send.</T>
-      <Gap h={12} />
+      {toFleet ? (
+        <>
+          <T v="bodySmall">To</T>
+          <Gap h={6} />
+          <TextInput
+            value={to}
+            onChangeText={(v) => {
+              setTo(v);
+              a.setFleetContact(v);
+            }}
+            onFocus={() => setToFocus(true)}
+            onBlur={() => setToFocus(false)}
+            placeholder="Fleet manager’s phone or email"
+            placeholderTextColor={color.sub}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            textContentType="emailAddress"
+            accessibilityLabel="To: fleet manager’s phone or email"
+            style={[styles.toInput, toFocus && styles.fieldFocus]}
+          />
+          <Gap h={16} />
+        </>
+      ) : null}
+      {/* Labelled like the To field, so it reads as a field you can change; the line saying so goes. */}
+      <T v="bodySmall">Message</T>
+      <Gap h={6} />
       <TextInput
         multiline
         value={text}
         onChangeText={a.setSheetText}
+        onFocus={() => setMsgFocus(true)}
+        onBlur={() => setMsgFocus(false)}
         scrollEnabled={false}
         onContentSizeChange={(e) => setBoxH(Math.ceil(e.nativeEvent.contentSize.height))}
-        style={[styles.textarea, boxH ? { height: Math.max(260, boxH) } : null]}
+        style={[styles.textarea, boxH ? { height: Math.max(200, boxH) } : null, msgFocus && styles.fieldFocus]}
         textAlignVertical="top"
         accessibilityLabel="Message"
       />
-      <Gap h={12} />
-      {/* Send… opens the share sheet: Messages, Mail and the company's app are all in it, so
-          "Send as text" was one of its choices pulled out as the main one (Edward, 5 Dec). Copy
-          stays for driver messaging apps that aren't share targets. */}
-      <Button label="Send…" onPress={() => send('share')} />
-      <Button label="Copy" variant="text" onPress={() => send('copy')} />
+      <Gap h={16} />
+      {/* With a number or email: one tap, to them. Without: the share sheet. The other way stays
+          under it either way. */}
+      {route ? (
+        <>
+          <Button label={route.kind === 'sms' ? 'Text it' : 'Email it'} onPress={() => send('direct')} />
+          <Button label="Send another way" variant="text" onPress={() => send('share')} />
+        </>
+      ) : (
+        <Button label="Send…" onPress={() => send('share')} />
+      )}
     </SheetShell>
   );
+}
+
+/** A typed recipient as somewhere to send: ten US digits text, an address with an @ emails. */
+function contactRoute(raw: string): { kind: 'sms' | 'mail'; to: string } | null {
+  const v = raw.trim();
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return { kind: 'mail', to: v };
+  const d = v.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+  return d.length === 10 ? { kind: 'sms', to: `+1${d}` } : null;
 }
 
 type FixOpen = 'arrive' | 'leave' | 'brk' | null;
@@ -847,12 +904,16 @@ const styles = StyleSheet.create({
   closePressed: { opacity: 0.6 },
   closeSpace: { width: 44 },
   sheetTitle: { flex: 1, textAlign: 'center', marginHorizontal: 8 },
+  // The app's text field (StopsEditor input): 48 tall, chip round, slab.
+  toInput: { ...type.body, height: 48, paddingHorizontal: 14, borderRadius: radius.chip, borderCurve: 'continuous', ...flat, color: color.ink, ...noFocusRing },
+  fieldFocus: { boxShadow: `inset 0 0 0 2px ${color.ink}` },
   textarea: {
     ...type.bodySmall,
     fontSize: 15,
     lineHeight: 22,
     color: color.ink,
-    minHeight: 260,
+    minHeight: 200,
+    ...noFocusRing,
     borderRadius: 18, borderCurve: 'continuous',
     ...flat,
     padding: 14,

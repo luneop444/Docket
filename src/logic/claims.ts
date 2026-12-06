@@ -173,7 +173,7 @@ function loadLines(c: Claim, rules: Rules) {
   const no = loadNo(l);
   return [
     `${no ? `Load ${no}, ` : ''}${l.name}, ${l.day}`,
-    `Arrived ${clock(l.arrive)}, left ${clock(l.leave)} (times from my phone's location at the facility).`,
+    `Arrived ${clock(l.arrive)}, left ${clock(l.leave)} (my phone's location).`,
     `${dur(c.c.paidMin)} past free time${c.c.minus ? `, after a ${dur(c.c.minus)} break` : ''}. Policy: ${rulesLine(rules)}.`,
     `Detention owed: ${money(c.owed)}.`,
   ];
@@ -189,7 +189,7 @@ export function claimSheetText(c: Claim, rules: Rules, bol: boolean): string {
   return [
     `Detention claim: ${money(c.owed)}`,
     `${no ? `Load ${no}, ` : ''}${c.load.name}, ${c.load.day}`,
-    `Arrived ${clock(c.load.arrive)}, left ${clock(c.load.leave)} (times from my phone's location at the facility).`,
+    `Arrived ${clock(c.load.arrive)}, left ${clock(c.load.leave)} (my phone's location).`,
     `${dur(c.c.paidMin)} past free time${c.c.minus ? `, after a ${dur(c.c.minus)} break` : ''}. Policy: ${rulesLine(rules)}.`,
     ...(bol ? ['I have the BOL if you need it.'] : []),
     '',
