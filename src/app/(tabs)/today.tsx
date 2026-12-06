@@ -24,7 +24,7 @@ import { currentClaimId } from '../../state/currentClaim';
 import { useClaims } from '../../state/useClaims';
 import { PaydayCard } from '../../components/PaydayCard';
 import { color, type } from '../../theme/tokens';
-import { Tappable } from '../../components/Tappable';
+import { NOT_A_STOP, Tappable } from '../../components/Tappable';
 import { timesShown } from '../../components/TimesEditor';
 
 /** "Sunday, Nov 15": the title is the day, not the app's name. */
@@ -284,6 +284,7 @@ function AtTheDock() {
   const secondLabel = beforeClock ? `Clock starts at your ${fromAppt ? 'appointment' : 'arrival'}` : 'Detention starts';
   const secondAt = beforeClock ? c.start : c.freeEnd;
   const card = useRef<ViewInstance>(null);
+  const openTimes = () => card.current?.measureInWindow((x: number, y: number, w: number, h: number) => a.openTimes({ x, y, w, h }));
   // While Your times is open, the card hands over to its copy there in the first frame: a
   // cross-fade dimmed the rows for a few frames on the phone (Edward's recording, 3 Dec).
   const handOff = timesShown.interpolate({ inputRange: [0, 0.001], outputRange: [1, 0], extrapolate: 'clamp' });
@@ -352,15 +353,14 @@ function AtTheDock() {
       {/* The card is the way to fix a time (Edward, 3 Dec): tap it and it grows into Your times,
           where each time you can change is a pill. It replaced "Something wrong? Fix it" here. */}
       <Animated.View ref={card} collapsable={false} style={ui.times ? { opacity: handOff } : null}>
-        <Tappable
-          accessibilityRole="button"
-          accessibilityLabel="Your times"
-          accessibilityHint="Opens them to change a time, add a break, or cancel the stop"
-          onPress={() => card.current?.measureInWindow((x: number, y: number, w: number, h: number) => a.openTimes({ x, y, w, h }))}
-          highlight="none"
-          give={0.985}
-        >
-          <Timeline events={events} glow head={<TimesHead />} />
+        {/* The card is a tap target for the finger; to assistive tech its Edit pill is the button,
+            as "I checked in" sits inside it (WCAG 4.1.2: no button inside a button). */}
+        <Tappable accessible={false} focusable={false} {...NOT_A_STOP} onPress={openTimes} highlight="none" give={0.985}>
+          <Timeline
+            events={events}
+            glow
+            head={<TimesHead onEdit={openTimes} />}
+          />
         </Tappable>
       </Animated.View>
       <Gap h={16} />
@@ -516,16 +516,11 @@ function Finished() {
       {/* The card is your times, so editing them is on it: the same "Your times · Edit" head the card
           has at the dock, and the whole card opens Fix a time (Edward, 5 Dec: "Fix a time" as a
           grey pill beside "Skip" read as a pair, though one fixes times and one skips a step). */}
-      <Tappable
-        accessibilityRole="button"
-        accessibilityLabel="Your times"
-        accessibilityHint="Opens them to fix a time"
-        onPress={a.openFix}
-        highlight="none"
-        give={0.985}
-      >
+      {/* The card stays a tap target for the finger, but isn't a button to assistive tech: its Edit
+          pill is (WCAG 4.1.2: no button inside a button; 2.5.3: "Edit" in the name). */}
+      <Tappable accessible={false} focusable={false} {...NOT_A_STOP} onPress={a.openFix} highlight="none" give={0.985}>
         <Card>
-          <TimesHead />
+          <TimesHead onEdit={a.openFix} />
           <Line k="At the dock" v={dur(leave - arrive)} />
           <View style={styles.divider} />
           {/* "Free time 38m" read as the allowance being 38m: say what was used of how much. */}
@@ -635,7 +630,7 @@ function Stops() {
 
   return (
     <View>
-      <T v="bodyStrong">Today’s stops</T>
+      <T v="bodyStrong" accessibilityRole="header" aria-level={2}>Today’s stops</T>
       <Gap h={4} />
       {rows.map((r, n) => (
         <Fragment key={`${r.stop.name}-${n}`}>

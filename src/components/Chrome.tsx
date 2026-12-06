@@ -381,6 +381,13 @@ export function Screen({
   };
   return (
     <View style={styles.screen}>
+      {/* First in reading and Tab order, as it's first on screen (WCAG 2.4.3: Back came after the
+          page's buttons); zIndex keeps it drawn over the page and the top fade. */}
+      {over ? (
+        <HeaderUnder.Provider value={under && needsScroll}>
+          <View style={[styles.headOver, styles.headFront]} pointerEvents="box-none">{header}</View>
+        </HeaderUnder.Provider>
+      ) : null}
       <Push step={step}>
         <BandScrollView
           scrollRef={scroller}
@@ -428,16 +435,12 @@ export function Screen({
         locations={[0, top / (top + TOP_FADE), 1]}
         style={[styles.topFade, { height: top + TOP_FADE }]}
       />
-      {over ? (
-        <HeaderUnder.Provider value={under && needsScroll}>
-          <View style={styles.headOver} pointerEvents="box-none">{header}</View>
-        </HeaderUnder.Provider>
-      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  headFront: { zIndex: 30 },
   flex: { flex: 1 },
   screen: { flex: 1, backgroundColor: color.canvas, overflow: 'hidden' },
   scroll: { paddingHorizontal: 20, paddingBottom: PAD_BOTTOM },
