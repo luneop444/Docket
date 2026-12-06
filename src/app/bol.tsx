@@ -7,8 +7,7 @@ import { BackBar, Screen, useInsets } from '../components/Chrome';
 import { Chip } from '../components/Chip';
 import type { Shot } from '../components/ScanViewfinder';
 import { Scanner } from '../components/Scanner';
-import { Tappable } from '../components/Tappable';
-import { Button, Card, Gap, press, Row, T } from '../components/ui';
+import { Button, Card, Gap, Row, T } from '../components/ui';
 import { clock, dur } from '../logic/format';
 import { placeOf } from '../logic/state';
 import { bolFromReading, type BolTimes } from '../logic/stop';
@@ -262,12 +261,9 @@ function Found({
           <Gap h={8} />
           <T v="bodySmall">{`The BOL says you ${apart.verb} at ${clock(apart.bol)}. Detention still uses your ${clock(apart.mine)}.`}</T>
           <Gap h={12} />
-          {/* Its own line, like Today's "Wrong times? Fix them", not a link inside the sentence. */}
-          <Tappable highlight="fade" accessibilityRole="button" onPress={onFix} hitSlop={12} give={1} style={press.hit}>
-            <T v="bodySmall" c={color.sub} style={styles.link}>
-              Fix my time
-            </T>
-          </Tappable>
+          {/* The app's text button (Edward, 5 Dec): it was underlined like a web link, which
+              nothing else in the app is. */}
+          <Button label="Fix my time" variant="text" onPress={onFix} />
         </>
       ) : null}
       <Gap h={16} />
@@ -298,7 +294,6 @@ const styles = StyleSheet.create({
   rule: { height: 1, backgroundColor: color.line },
   timeRow: { paddingVertical: 12 },
   pair: { gap: 8 },
-  link: { textDecorationLine: 'underline' },
   sheet: {
     backgroundColor: color.bg,
     borderTopLeftRadius: radius.sheet,
