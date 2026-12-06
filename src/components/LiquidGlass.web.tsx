@@ -278,7 +278,10 @@ export function LiquidPill({ w, h, on = true, pass = false, children }: { w: num
   };
   return (
     <div ref={el} style={{ ...S.pill, width: w, height: h, borderRadius: r, ...(pass ? { pointerEvents: 'none' } : null) }}>
-      <div style={{ ...S.glass, ...tuned, borderRadius: r, opacity: on ? 1 : 0 }}>
+      {/* The stand-in's backdrop blur only while the lens loads, as the tab bar does: under the live
+          lens, iPhone Safari still drew it, and drew it cut off, so part of the Scan settlement
+          pill showed the blurred glow behind it and part didn't (Edward, 6 Dec: a hard edge). */}
+      <div style={{ ...S.glass, ...tuned, ...(group?.live ? NO_BACKDROP : null), borderRadius: r, opacity: on ? 1 : 0 }}>
         {/* A new size gets a new canvas: the old one's WebGL context was let go with its glass. */}
         <canvas key={`${w}x${h}`} ref={cv} aria-hidden style={{ ...S.cv, opacity: group?.live ? 1 : 0 }} />
         <div style={{ ...S.rim, ...(tune.rimShade == null ? null : { boxShadow: rimWith(tune.rimShade) }), ...(dark ? { boxShadow: RIM_DARK } : null), ...(tune.rim ? { boxShadow: tune.rim } : null), borderRadius: r }} />
@@ -295,6 +298,8 @@ export function LiquidPill({ w, h, on = true, pass = false, children }: { w: num
  * same white: about 10% round the edge, 25% along the top.
  */
 const RIM_DARK = 'inset 0 1px 0 rgba(255,255,255,0.25), inset 0 0 0 1px rgba(255,255,255,0.10)';
+
+const NO_BACKDROP: CSSProperties = { backdropFilter: 'none', WebkitBackdropFilter: 'none' };
 
 const S: Record<string, CSSProperties> = {
   group: { position: 'relative', display: 'flex', flexDirection: 'row', alignItems: 'center', pointerEvents: 'none' },
