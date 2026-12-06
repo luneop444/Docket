@@ -3,7 +3,7 @@
  * scroll + footer scaffold every screen uses.
  */
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useIsFocused, usePathname } from 'expo-router';
+import { router, useIsFocused, useNavigation, usePathname } from 'expo-router';
 import { createContext, isValidElement, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   Animated,
@@ -29,6 +29,7 @@ import { Tappable } from './Tappable';
 import { useTabTop } from './tabTop';
 import { T } from './ui';
 import { LogoMark } from './Logo';
+import { titleOfRoute } from './titles';
 
 /** True when the app is drawn inside the desktop phone frame. */
 export const FrameContext = createContext(false);
@@ -128,6 +129,11 @@ export const BAR_H = 52;
 const TITLE_DROP = 9;
 /** Room under a screen's content, above its footer. */
 const PAD_BOTTOM = 28;
+/**
+ * How far above the footer content fades out, as TOP_FADE does under the status bar. The same as
+ * the room under the content, so scrolled to the end nothing is left faded.
+ */
+const FOOT_FADE = PAD_BOTTOM;
 /** Content starts 10 under the header row; the 44 pills end (52 − 44) / 2 above its bottom. */
 const UNDER_AT = 10 + (BAR_H - 44) / 2 + TITLE_DROP;
 /** Whether content has scrolled under the onboarding header (its pills turn to glass). */
@@ -138,7 +144,29 @@ const HeaderUnder = createContext(false);
  * the page scrolls under it: bare at rest, in a glass pill (the nav bar's glass) once
  * something is under it. Same as the onboarding back button.
  */
-export function BackBar({ onPress, label = 'Back' }: { onPress: () => void; label?: string }) {
+/**
+ * The name of the screen Back returns to: the one under this one in the stack, as iOS labels its
+ * back button. A fixed label lied whenever a screen could be reached two ways: a claim opened from
+ * Today said "Claims" and went back to Today (Edward, 5 Dec). `fallback` is for a screen opened
+ * straight from a link, with nothing under it.
+ */
+export function useBackLabel(fallback: string) {
+  const nav = useNavigation();
+  const st = nav.getState();
+  if (!st || st.index < 1) return fallback;
+  const under = st.routes[st.index - 1] as Parameters<typeof titleOfRoute>[0];
+  const t = titleOfRoute(under);
+  // iOS shortens a long one to "Back" so the pill never crowds the page.
+  return t ? (t.length > 14 ? 'Back' : t) : fallback;
+}
+
+/**
+ * `label`: only where Back goes somewhere fixed (not to the screen underneath); then it names
+ * that place. Otherwise leave it out and give `fallback`, where Back goes when nothing is under it.
+ */
+export function BackBar({ onPress, label: fixed, fallback = 'Back' }: { onPress: () => void; label?: string; fallback?: string }) {
+  const backTo = useBackLabel(fallback);
+  const label = fixed ?? backTo;
   const { top } = useInsets();
   const under = useContext(HeaderUnder);
   // The pill hugs the label: measured once it's laid out (a fair guess until then).
@@ -374,7 +402,21 @@ export function Screen({
           {children}
         </BandScrollView>
         {overlay}
-        {footer ? <View style={[styles.footer, { paddingBottom: footerBottom }]}>{footer}</View> : null}
+        {footer ? (
+          <View style={[styles.footer, { paddingBottom: footerBottom }]}>
+            {/* Content scrolling down to the footer fades out above it, as it does under the status
+                bar, instead of being cut off by a hard edge mid-card (Edward, 5 Dec). Only when
+                the page scrolls: with everything on screen there's nothing to fade. */}
+            {needsScroll ? (
+              <LinearGradient
+                pointerEvents="none"
+                colors={[`${color.canvas}00`, color.canvas]}
+                style={styles.footFade}
+              />
+            ) : null}
+            {footer}
+          </View>
+        ) : null}
       </Push>
       {/* Content passing under the status bar fades out instead of running into it: hidden through
           the whole status strip (time, island, battery), then a soft fade below it. The solid part
@@ -401,6 +443,7 @@ const styles = StyleSheet.create({
   scroll: { paddingHorizontal: 20, paddingBottom: PAD_BOTTOM },
   // Onboarding: 16 from the dashes to the title (6 from the bar's own padding + 10).
   stepTop: { paddingTop: 10 },
+  footFade: { position: 'absolute', left: 0, right: 0, top: -FOOT_FADE, height: FOOT_FADE },
   footer: {
     paddingTop: 24,
     paddingHorizontal: 20,

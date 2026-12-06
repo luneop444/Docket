@@ -1,13 +1,14 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { AmountCard, TimesHead } from '../../components/Slab';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { Fragment, useEffect, useRef } from 'react';
-import { Animated, StyleSheet, Text, View, type ViewInstance } from 'react-native';
+import { Animated, Platform, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 import { ProfileTrailing, Screen, TopBar } from '../../components/Chrome';
 import { DemoDrawer, DemoTab } from '../../components/DemoDrawer';
 import { FreeBar } from '../../components/FreeBar';
 import { RollText } from '../../components/RollText';
 import { Swap } from '../../components/Swap';
 import { Timeline } from '../../components/Timeline';
-import { ActionCard, Button, Card, Gap, press, Row, T } from '../../components/ui';
+import { Button, Card, Gap, press, T } from '../../components/ui';
 import { isDemoState } from '../../logic/demo';
 import { heads } from '../../logic/haptics';
 import { clock, dur, durShort, money, rateShort } from '../../logic/format';
@@ -15,6 +16,8 @@ import { placeOf, watchedStop } from '../../logic/state';
 import { dockTimeline, stopCalc, stopTime } from '../../logic/stop';
 import { tooLong } from '../../logic/history';
 import { useStore } from '../../state/AppStore';
+import { useSendClaim } from '../../state/useSendClaim';
+import { askLocationOnce, turnOnLocation } from '../../state/askLocation';
 import { currentClaimId } from '../../state/currentClaim';
 import { useClaims } from '../../state/useClaims';
 import { PaydayCard } from '../../components/PaydayCard';
@@ -32,7 +35,14 @@ const TITLE = new Date().toLocaleDateString('en-US', { weekday: 'long', month: '
  * save/home-v1-black-card.
  */
 export default function Today() {
-  const { a } = useStore();
+  const { s, a } = useStore();
+  // First time here with location never decided: the iPhone's own alert, now, when Docket needs
+  // it to notice your next stop. No screen of our own in front of it (askLocation.ts).
+  const undecided = s.onboarded && s.location == null;
+  const focused = useIsFocused();
+  useEffect(() => {
+    if (undecided && focused) void askLocationOnce(a);
+  }, [undecided, focused, a]);
   const { state } = useLocalSearchParams<{ state?: string }>();
   const linked = isDemoState(state);
 
@@ -52,7 +62,7 @@ export default function Today() {
       }
       overlay={linked ? null : <DemoDrawer />}
     >
-      <Gap h={16} />
+      {/* Same space under the title as Claims and Companies (Edward, 5 Dec): Today sat 16pt lower. */}
       <Current />
       <PaydayCard />
       <Gap h={40} />
@@ -62,6 +72,13 @@ export default function Today() {
 }
 
 /* ---------- the current stop ---------- */
+
+/**
+ * Location finds the stops and nothing needs the load: when the clock starts at arrival, the
+ * appointment time isn't needed. (Starting at the appointment, the load is what gives Docket it.)
+ */
+const watching = (s: { location: string | null; rules: { start: string } }) =>
+  s.location === 'always' && s.rules.start !== 'appt';
 
 function Current() {
   const { s } = useStore();
@@ -82,13 +99,59 @@ function NoStop() {
   const { s, a } = useStore();
   const next = watchedStop(s.load);
   if (!next) {
+    // Location on: there's nothing to do. Drivers read the old "Add today's load and Docket times
+    // your stop" as the way to start, and added a load before every stop instead of letting
+    // location do it (Edward, 5 Dec). Say what Docket is doing, and that it's on.
+    if (watching(s)) {
+      // Two lines, nothing to do (Edward, 5 Dec; each kept only if the page fails without it):
+      // the headline is the state, so the page doesn't read as empty or broken; the line under it
+      // says what happens next, so a driver waits for it instead of starting a stop by hand.
+      // No load number: drivers took it as the way to start, and nothing needs it until the
+      // claim goes out. No "I'm at a stop": a pill under "watching" invites tapping it at every
+      // stop, the same habit; the question already counts from when you pulled in, and a missed
+      // stop is fixed after, like a wrong time. No lime dot: it repeated "watching" and read as a
+      // bullet.
+      return (
+        <View>
+          <T v="h2">Watching for your next stop</T>
+          <Gap h={6} />
+          <T v="bodySmall" c={color.sub}>When you park, Docket asks if you’re loading.</T>
+        </View>
+      );
+    }
+    // The other no-stop states, built like the watching one (headline, one line, then the one
+    // thing to do as the button), not a bold line, a sentence and a big card competing (Edward,
+    // 5 Dec: "what is this screen"). Location never set: turning it on is the ask, and adding a
+    // load is the way without it. Manual, or a clock that starts at the appointment: the load is
+    // what Docket needs, so it's the button.
+    const off = s.location == null;
+    const appt = s.location === 'always';
     return (
       <View>
-        <T v="bodyStrong">No stop right now</T>
-        <Gap h={4} />
+        <T v="h2">{off ? 'Location is off' : 'No stop right now'}</T>
+        <Gap h={6} />
         <T v="bodySmall" c={color.sub}>
-          Add today’s load and Docket times your stop from when you pull in.
+          {off
+            ? 'Turn it on and Docket times your stops by itself.'
+            : appt
+              ? 'Your clock starts at the appointment, so add the load.'
+              : 'Add today’s load, then tap I’m here when you pull in.'}
         </T>
+        <Gap h={20} />
+        {off ? (
+          <>
+            <Button label="Turn on location" onPress={() => turnOnLocation(a)} />
+            <Button label="Add today’s load instead" variant="text" onPress={() => router.push('/add-load')} />
+          </>
+        ) : appt ? (
+          <Button label="Add today’s load" onPress={() => router.push('/add-load')} />
+        ) : (
+          <>
+            <Button label="Add today’s load" onPress={() => router.push('/add-load')} />
+            {/* Location was turned down: the way back is here, not a setting to hunt for. */}
+            <Button label="Let Docket notice your stops" variant="text" onPress={() => turnOnLocation(a)} />
+          </>
+        )}
       </View>
     );
   }
@@ -107,7 +170,7 @@ function NoStop() {
       {s.location == null ? (
         <>
           <Gap h={12} />
-          <Link label="Let Docket notice your stops" onPress={() => router.push('/location')} />
+          <Link label="Let Docket notice your stops" onPress={() => turnOnLocation(a)} />
         </>
       ) : null}
     </View>
@@ -116,7 +179,9 @@ function NoStop() {
 
 /** Parked somewhere new; the "Loading here?" question is the sheet over Home. */
 function Parked() {
-  const { s } = useStore();
+  const { s, ui, a } = useStore();
+  // The question can be closed (its X, or dragged down); then it's here to answer.
+  const hidden = ui.arrivalHiddenAt === s.stop.arrive;
   return (
     <View>
       <Head name={placeOf(s.load).name} right={`since ${clock(s.stop.arrive ?? s.now)}`} />
@@ -124,6 +189,12 @@ function Parked() {
       <T v="bodySmall" c={color.sub}>
         Parked 30 min. Answer the question to start counting from when you pulled in
       </T>
+      {hidden ? (
+        <>
+          <Gap h={16} />
+          <Button label="Loading or unloading here?" onPress={a.showArrival} />
+        </>
+      ) : null}
     </View>
   );
 }
@@ -156,9 +227,12 @@ function AtTheDock() {
   // Free time running out while you watch is the one moment worth a warning tap.
   const wasDetention = useRef(inDetention);
   useEffect(() => {
-    if (inDetention && !wasDetention.current) heads();
+    if (inDetention && !wasDetention.current) {
+      heads();
+      if (Platform.OS === 'web') a.detentionStarted();
+    }
     wasDetention.current = inDetention;
-  }, [inDetention]);
+  }, [inDetention, a]);
   const beforeClock = s.now < c.start;
   const fromAppt = s.rules.start === 'appt';
   const waited = s.now - (st.arrive ?? s.now);
@@ -222,7 +296,10 @@ function AtTheDock() {
                 {ph === 'paid' ? 'Waited' : secondLabel}
               </T>
               <Gap h={6} />
-              <Text style={[type.numberM, styles.tabular, { color: color.ink }]}>{ph === 'paid' ? dur(waited) : at(secondAt)}</Text>
+              {/* 24pt, the place names' size (Edward, 5 Dec): at 32 it competed with the big figure
+                  (2.6x); at 20 it fell under a quick glance from a mount (about 13 arcmin at 60cm).
+                  24 is 3.5x under the figure and about 15 arcmin. */}
+              <Text style={[type.h2, styles.tabular, { color: color.ink }]}>{ph === 'paid' ? dur(waited) : at(secondAt)}</Text>
             </View>
           )}
         />
@@ -251,19 +328,6 @@ function AtTheDock() {
 }
 
 /** The card's own line: what it is, and that it opens (the whole card is the button). */
-function TimesHead() {
-  return (
-    <View style={styles.timesHead} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <T v="labelSmall" c={color.sub}>
-        Your times
-      </T>
-      <View style={styles.editPill}>
-        <T v="labelSmall">Edit</T>
-      </View>
-    </View>
-  );
-}
-
 /**
  * "16h 54m" on one line: digits at Display/Timer, the units at Number/M, so the digits are
  * what's read and the units only label them (Figma 09 · clarity pass).
@@ -366,7 +430,13 @@ function Finished() {
   const leave = st.leave ?? s.now;
   const id = currentClaimId(s);
   const claim = useClaims().find((x) => x.id === id);
+  const { send: sendClaim, later: sendLater } = useSendClaim(claim);
   const freeUsed = Math.max(0, Math.min(leave, c.freeEnd) - c.start);
+  const freeAll = Math.max(0, c.freeEnd - c.start);
+  // Done inside free time: nothing to claim, so nothing to prove. No BOL, no claim, no summary
+  // page; Done saves it and Today goes back to watching (Edward, 5 Dec: it asked for the BOL on a
+  // $0.00 stop, then Done left the stop on screen).
+  const nothing = c.owed <= 0;
 
   // Over a day at the dock almost always means "I left" wasn't tapped. Its money would be an
   // impossible figure, so it isn't a claim until the leave time is fixed (as on Claims). It said
@@ -394,75 +464,82 @@ function Finished() {
       <T v="h2">{placeOf(s.load).name}</T>
       <Gap h={4} />
       <T v="bodySmall" c={color.sub}>{`${at(arrive)} – ${at(leave)}`}</T>
-      <Gap h={28} />
-      <View accessible accessibilityLabel={`Detention owed, ${money(c.owed)}`}>
-        <View style={styles.optical}>
-          <Text style={[type.displayTimer, styles.tabular, { color: color.ink }]}>{money(c.owed)}</Text>
-        </View>
-        <Gap h={6} />
-        <T v="body" c={color.sub}>{c.owed > 0 ? 'Detention owed' : 'Done inside free time'}</T>
-      </View>
-      <Gap h={28} />
+      <Gap h={20} />
+      {/* The amount card, as on the summary and the claim. No line on how it was worked out: the
+          times card under it is that breakdown. */}
+      <AmountCard label={c.owed > 0 ? 'Detention owed' : 'Done inside free time'} amount={money(c.owed)} lit={c.owed > 0} />
+      <Gap h={12} />
       {/* What the amount is made of, as a breakdown: once you've left the only question is why
           it's that much, and three labelled numbers answer it better than a bar (Edward, 1 Dec). */}
-      <Card>
-        <Line k="At the dock" v={dur(leave - arrive)} />
-        <View style={styles.divider} />
-        <Line k="Free time" v={durShort(freeUsed)} />
-        <View style={styles.divider} />
-        <Line k={`Detention at ${rateShort(s.rules.rate)}`} v={dur(c.paidMin)} strong />
-      </Card>
+      {/* The card is your times, so editing them is on it: the same "Your times · Edit" head the card
+          has at the dock, and the whole card opens Fix a time (Edward, 5 Dec: "Fix a time" as a
+          grey pill beside "Skip" read as a pair, though one fixes times and one skips a step). */}
+      <Tappable
+        accessibilityRole="button"
+        accessibilityLabel="Your times"
+        accessibilityHint="Opens them to fix a time"
+        onPress={a.openFix}
+        highlight="none"
+        give={0.985}
+      >
+        <Card>
+          <TimesHead />
+          <Line k="At the dock" v={dur(leave - arrive)} />
+          <View style={styles.divider} />
+          {/* "Free time 38m" read as the allowance being 38m: say what was used of how much. */}
+          <Line k="Free time" v={freeUsed < freeAll ? `${durShort(freeUsed)} of ${durShort(freeAll)}` : durShort(freeAll)} />
+          <View style={styles.divider} />
+          <Line k={`Detention at ${rateShort(s.rules.rate)}`} v={dur(c.paidMin)} strong last />
+        </Card>
+      </Tappable>
       <Gap h={28} />
-      {st.phase === 'left' ? (
+      {st.phase === 'left' && nothing ? (
+        <>
+          <Button label="Done" onPress={a.finishStop} />
+        </>
+      ) : st.phase === 'left' ? (
         <>
           {/* Straight to the camera: this button is the ask, so the BOL page's own "Scan the
               BOL" was asking twice (Edward, 2 Dec). Its why and its skip come here instead. */}
           {/* No line explaining it (Edward, 3 Dec): drivers know a signed BOL carries the
               facility's in and out times, and the check shows itself once it's snapped. */}
-          <Button label="Snap your signed BOL" onPress={() => router.push('/bol?go=1')} />
+          {/* "Add", not "Snap": the scanner it opens also takes a photo or PDF you already have (its
+              File pill), and "signed" told a driver whose receiver refused to sign that their BOL,
+              with times they wrote themselves, didn't count (Edward, 5 Dec). */}
+          <Button label="Add your BOL" onPress={() => router.push('/bol?go=1')} />
         </>
       ) : claim?.stage === 'unsent' ? (
         <>
-          <Button label="Send claim to dispatch" onPress={() => router.push(`/claim-sheet?id=${encodeURIComponent(claim.id)}`)} />
-          <Gap h={8} />
-          <T v="bodyTiny">Many companies set a 24 to 48 hour deadline for detention claims.</T>
+          <Button label="Send claim to dispatch" onPress={sendClaim} />
+          {/* Not now is a choice, said as one (Edward, 5 Dec). The claim waits in Claims, and a
+              reminder comes before the usual 24 to 48 hour deadline, so that line goes. */}
+          <Button label="Send later" variant="text" onPress={sendLater} />
         </>
       ) : claim ? (
         <Button label="See the claim" variant="quiet" onPress={() => router.push(`/claim?id=${encodeURIComponent(claim.id)}`)} />
       ) : null}
-      {st.phase === 'left' ? (
-        // The two other ways on, as a pair of pills under the ask (Edward, 3 Dec): as two grey links
-        // stacked under the hint they read as three lines of fine print. Buttons are pills.
-        <>
-          <Gap h={8} />
-          <Row style={styles.pair}>
-            <Button
-              label="Use my times"
-              variant="quiet"
-              small
-              style={styles.flex}
-              onPress={() => {
-                a.logStop(false);
-                router.push('/summary');
-              }}
-            />
-            <Button label="Fix times" variant="quiet" small style={styles.flex} onPress={a.openFix} />
-          </Row>
-        </>
-      ) : (
-        <>
-          <Gap h={20} />
-          <Link label="Wrong times? Fix them" onPress={a.openFix} />
-        </>
-      )}
+      {st.phase === 'left' && nothing ? null : st.phase === 'left' ? (
+        // The way past the ask, under it as a text button (Edward, 5 Dec).
+        <Button
+          label="Skip the BOL"
+          variant="text"
+          onPress={() => {
+            a.logStop(false);
+            router.push('/summary');
+          }}
+        />
+      ) : null}
+      {/* No separate Fix a time anywhere here: the card's Edit is it, as at the dock. */}
     </View>
   );
 }
 
 /** One row of the breakdown: what, and how long. */
-function Line({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
+function Line({ k, v, strong, last }: { k: string; v: string; strong?: boolean; last?: boolean }) {
+  // The last row drops its padding below: with the card's own 20 it left 35 under the last row
+  // against 20 over the Edit pill (measured at 393pt, Edward 5 Dec). Now 20 and 22.
   return (
-    <View style={styles.line}>
+    <View style={[styles.line, last && styles.lineLast]}>
       <T v="body" c={strong ? color.ink : color.sub} style={styles.flex}>{k}</T>
       <T v={strong ? 'bodyStrong' : 'body'} c={color.ink}>{v}</T>
     </View>
@@ -492,68 +569,48 @@ function Stops() {
   const { s } = useStore();
   const stops = s.load?.stops ?? [];
   const current = watchedStop(s.load);
-  const st = s.stop;
 
   if (!stops.length) {
-    return (
-      // An action, so it looks like one: the secondary action card (icon, title, why, chevron), not a
-      // heading and a paragraph that happened to be tappable (24 Nov). Secondary, since it's optional;
-      // a create action, so a "+" and no chevron.
-      <ActionCard
-        create
-        label="Add today’s load"
-        sub="Where you’re going and when, so Docket can time your stop"
-        onPress={() => router.push('/add-load')}
-      />
-    );
+    // With location doing the timing, no load card: it read as the way to start a stop.
+    // No stops: the state above carries the ask (or none, when location is watching).
+    return null;
   }
 
-  const at = st.phase !== 'idle';
-  const over = st.phase === 'left' || st.phase === 'logged';
-  const time = stopTime(st, s.now);
   const currentIndex = current ? stops.indexOf(current) : -1;
-  // One stop, and you're at it or done: the list would only repeat the hero above ("Js" twice).
-  if (stops.length === 1 && at && currentIndex === 0) return null;
-  // The current stop is the hero above, so its row only marks where it is, not repeat it.
-  const rowOf = (i: number, at0: number, kind: string) => {
-    if (i === currentIndex) {
-      if (over) return { sub: `${kind}, left ${time(st.leave ?? s.now)}`, right: '' };
-      if (at) return { sub: kind, right: 'Now' };
-      return { sub: `${kind}, appointment ${clock(at0)}`, right: 'Next' };
-    }
-    if (at && currentIndex >= 0 && i < currentIndex) return { sub: `${kind}, done`, right: '' };
-    return { sub: `${kind}, appointment ${clock(at0)}`, right: '' };
-  };
+  // The stop at the top of the page (the one you're at, or the next one when you're between stops)
+  // is the hero, so it isn't a row here; the list is for where you go after it. With nothing after
+  // it, there's no list: it only repeated the hero ("Harbor Foods DC, Drop, Now") under a finished
+  // pickup (Edward, 5 Dec: "what does this stuff mean?").
+  if (currentIndex < 0 || currentIndex === stops.length - 1) return null;
+  const rows = stops
+    .map((stop, i) => ({ stop, i }))
+    .filter(({ i }) => i !== currentIndex)
+    .map(({ stop, i }) =>
+      i < currentIndex
+        ? { stop, sub: `${stop.kind}, done`, right: '', quiet: true }
+        : { stop, sub: `${stop.kind}, appointment ${clock(stop.at)}`, right: i === currentIndex + 1 ? 'Next' : '', quiet: false },
+    );
 
   return (
     <View>
       <T v="bodyStrong">Today’s stops</T>
       <Gap h={4} />
-      {stops.map((stop, i) => {
-        const r = rowOf(i, stop.at, stop.kind);
-        // Every stop you're done with reads the same, the one you just left included.
-        const quiet = at && currentIndex >= 0 && (i < currentIndex || (i === currentIndex && over));
-        return (
-          <Fragment key={`${stop.name}-${i}`}>
-            {i > 0 ? <View style={styles.divider} /> : null}
-            <View style={styles.row}>
-              <View style={styles.flex}>
-                <T v="body" c={quiet ? color.sub : color.ink}>
-                  {stop.name}
-                </T>
-                <T v="bodySmall" c={color.sub}>
-                  {r.sub}
-                </T>
-              </View>
-              {r.right ? (
-                <T v="body" style={styles.tabular}>
-                  {r.right}
-                </T>
-              ) : null}
+      {rows.map((r, n) => (
+        <Fragment key={`${r.stop.name}-${n}`}>
+          {n > 0 ? <View style={styles.divider} /> : null}
+          <View style={styles.row}>
+            <View style={styles.flex}>
+              <T v="body" c={r.quiet ? color.sub : color.ink}>
+                {r.stop.name}
+              </T>
+              <T v="bodySmall" c={color.sub}>
+                {r.sub}
+              </T>
             </View>
-          </Fragment>
-        );
-      })}
+            {r.right ? <T v="body">{r.right}</T> : null}
+          </View>
+        </Fragment>
+      ))}
     </View>
   );
 }
@@ -571,15 +628,13 @@ const styles = StyleSheet.create({
   links: { flexDirection: 'row', gap: 24 },
   // Secondary actions: quieter than the figure and the section title, underlined so they read as tappable.
   link: { textDecorationLine: 'underline' },
-  pair: { gap: 8 },
   // 32 tall and 8 above the first event: TimesEditor starts its rows from the same place.
-  timesHead: { height: 32, marginBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  editPill: { height: 32, paddingHorizontal: 14, borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.slab2, justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16 },
   // Every divider in the app: 1pt in the line colour (a hairline is ⅓pt on an iPhone, so the
   // two widths looked different on the phone; Edward, 3 Dec).
   divider: { height: 1, backgroundColor: color.line },
   line: { flexDirection: 'row', alignItems: 'baseline', gap: 12, paddingVertical: 14 },
+  lineLast: { paddingBottom: 0 },
   // Number/M: the h and m after the digits.
   unit: { ...type.numberM, color: color.ink },
 });

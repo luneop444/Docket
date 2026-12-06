@@ -1,16 +1,17 @@
+import { AmountCard } from '../components/Slab';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BackBar, Screen } from '../components/Chrome';
-import { Figure, GlowCard, SlabRow, slabGap } from '../components/Slab';
-import { Button, Gap, press, T } from '../components/ui';
+import { Button, Card, Gap, press, T } from '../components/ui';
 import { followUpText, shortDate, stageWords, type Claim, type ClaimEvent } from '../logic/claims';
 import { dur, money } from '../logic/format';
 import { loadNo } from '../logic/sampleData';
 import { useStore } from '../state/AppStore';
+import { useSendClaim } from '../state/useSendClaim';
 import { useClaims } from '../state/useClaims';
 import { useNow } from '../state/useNow';
-import { color, type } from '../theme/tokens';
+import { color } from '../theme/tokens';
 import { Tappable } from '../components/Tappable';
 import { ClaimCue, type CueStage } from '../components/Thumbs';
 
@@ -23,13 +24,14 @@ export default function ClaimDetail() {
   const { s, a } = useStore();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const c = useClaims().find((x) => x.id === id);
+  const { send: sendClaim } = useSendClaim(c);
   const [removing, setRemoving] = useState(false);
   const now = useNow();
   const back = () => (router.canGoBack() ? router.back() : router.navigate('/paycheck'));
 
   if (!c) {
     return (
-      <Screen header={<BackBar label="Claims" onPress={back} />}>
+      <Screen header={<BackBar fallback="Claims" onPress={back} />}>
         <T v="h2">No claim here</T>
         <Gap h={8} />
         <T v="bodySmall">It was removed, or the stop isn’t owed detention.</T>
@@ -41,71 +43,73 @@ export default function ClaimDetail() {
   const no = loadNo(c.load);
   const next = nextStep(c);
   const act = () => {
-    if (next.k === 'sent') router.push(`/claim-sheet?id=${encodeURIComponent(c.id)}`);
+    if (next.k === 'sent') sendClaim();
     else if (next.k === 'check') router.push('/settlement');
     else if (next.k === 'asked' || next.k === 'payroll') a.openClaimMessage([c.id], next.k, followUpText([c], s.rules, next.k));
   };
   const markPaid = () => a.markClaimPaid(c.id);
   const days = Math.max(0, Math.floor((now - c.day) / 864e5));
   const amount = money(c.stage === 'paid' ? c.owed : c.left);
+  const status =
+    c.stage === 'paid'
+      ? `Paid in full · ${dur(c.c.paidMin)} past free time`
+      : c.paid > 0
+        ? `Still owed · ${money(c.paid)} of ${money(c.owed)} paid`
+        : `Owed to you · ${w.chip}`;
 
   return (
-    <Screen header={<BackBar label="Claims" onPress={back} />}>
+    <Screen header={<BackBar fallback="Claims" onPress={back} />}>
       <T v="h2">{c.load.name}</T>
+      <Gap h={4} />
       <T v="bodySmall" c={color.sub}>
         {no ? `Load ${no} · ` : ''}
         {c.load.day}
         {c.stage !== 'paid' && days > 1 ? ` · ${days} days open` : ''}
       </T>
-      <Gap h={16} />
-      {/* The claim's money is the screen's one lit card. Paid turns it solid lime; short or not
-          sent keeps it plain with red words (the light never sits on a red state). */}
-      <GlowCard tone={c.stage === 'paid' ? 'paid' : w.tone === 'flag' ? 'plain' : 'lit'}>
-        <T v="bodySmall" c={c.stage === 'paid' ? color.onSignal : color.sub}>
-          {c.stage === 'paid' ? 'Paid in full' : c.paid > 0 ? 'Still owed' : 'Owed to you'}
-        </T>
-        <Figure
-          text={amount}
-          split={amount.length - 3}
-          style={[type.numberL, styles.figure, { color: c.stage === 'paid' ? color.onSignal : color.ink }]}
-        />
-        <Gap h={4} />
-        <T v="bodySmall" c={c.stage === 'paid' ? color.onSignal : w.tone === 'flag' ? color.flag : color.sub}>
-          {c.stage === 'paid'
-            ? `${dur(c.c.paidMin)} past free time.`
-            : c.paid > 0
-              ? `${money(c.paid)} of ${money(c.owed)} paid so far.`
-              : `${dur(c.c.paidMin)} past free time · ${w.chip}`}
-        </T>
-      </GlowCard>
+      {/* The same rhythm on every stop page: 4 under the place, 20 to the amount card, 12 between
+          cards, 28 around a button. */}
+      <Gap h={20} />
+      {/* Laid out as Today lays out a stop you've left (Edward, 5 Dec: this page wasn't in the
+          system): the amount as the page's figure, what it is under it, then the steps as rows in
+          one card, each with the badge the claim wore in the list at that stage. Lime words only
+          when it's paid; red when it needs you. */}
+      {/* The amount card, as on Today and the summary. Lit unless the claim needs you: then its
+          status is red and lime light around it would say the opposite. */}
+      <AmountCard
+        label={status}
+        labelColor={c.stage === 'paid' ? color.signal : w.tone === 'flag' ? color.flag : undefined}
+        amount={amount}
+        lit={w.tone !== 'flag'}
+      />
 
       {next.button ? (
         <>
-          <Gap h={16} />
+          <Gap h={28} />
           <Button label={next.button} onPress={act} />
         </>
       ) : null}
 
-      {/* The history is a record to read, so it sits flat on the page: no card. */}
-      <Gap h={28} />
-      <T v="labelSmall">History</T>
-      <Gap h={12} />
-      {c.events.map((e, i) => (
-        <Step key={i} title={eventTitle(e, c)} when={eventWhen(e)} tone={eventTone(e, c)} cue={eventCue(e, c)} last={!next.title && i === c.events.length - 1} />
-      ))}
-      {next.title ? <Step title={`Next: ${next.title}`} when={next.why} tone="open" last /> : null}
+      <Gap h={next.button ? 28 : 12} />
+      <Card>
+        {c.events.map((e, i) => (
+          <View key={i}>
+            {i > 0 ? <View style={styles.divider} /> : null}
+            <Row cue={eventCue(e, c)} title={eventTitle(e, c)} when={eventWhen(e)} />
+          </View>
+        ))}
+        {next.title ? (
+          <>
+            {c.events.length ? <View style={styles.divider} /> : null}
+            <Row title={`Next: ${next.title}`} why={next.why} />
+          </>
+        ) : null}
+      </Card>
 
-      <Gap h={20} />
-      <View style={slabGap}>
-        <SlabRow accessibilityLabel="See the claim sheet" onPress={() => router.push(`/claim-sheet?id=${encodeURIComponent(c.id)}`)}>
-          <T v="bodyStrong">Claim sheet</T>
-          <T v="bodySmall" c={color.sub}>The proof dispatch sees: times, policy, amount</T>
-        </SlabRow>
-      </View>
+      <Gap h={16} />
+      <Button label="See the claim sheet" variant="quiet" onPress={() => router.push(`/claim-sheet?id=${encodeURIComponent(c.id)}`)} />
       {c.stage !== 'paid' ? (
         <>
-          <Gap h={12} />
-          <Button label="Mark paid" variant="quiet" onPress={markPaid} />
+          <Button label="Mark paid" variant="text" onPress={markPaid} />
         </>
       ) : null}
       {next.k === 'payroll' || c.stage === 'payroll' ? (
@@ -190,12 +194,6 @@ function eventTitle(e: ClaimEvent, c: Claim): string {
 
 const eventWhen = (e: ClaimEvent) => (e.k === 'check' ? `Checked ${shortDate(e.at)}` : shortDate(e.at));
 
-function eventTone(e: ClaimEvent, c: Claim): 'done' | 'flag' | 'lime' {
-  if (e.k === 'paid') return 'lime';
-  if (e.k === 'check') return !e.whole && e.got >= c.owed - 0.005 ? 'lime' : 'flag';
-  return 'done';
-}
-
 /**
  * Each step wears the badge the claim wore in the list at that stage (Thumbs.tsx), so the list
  * and the history read as one: the red minus you saw in Claims is the settlement that was short.
@@ -206,36 +204,25 @@ function eventCue(e: ClaimEvent, c: Claim): CueStage {
   return e.k;
 }
 
-function Step({ title, when, tone, cue, last }: { title: string; when?: string; tone: 'done' | 'flag' | 'lime' | 'open'; cue?: CueStage; last?: boolean }) {
+/** One step: its badge, what happened, and when (the next step: what and why, no badge). */
+function Row({ cue, title, when, why }: { cue?: CueStage; title: string; when?: string; why?: string }) {
   return (
-    <View style={styles.step}>
-      <View style={styles.rail}>
-        {cue ? (
-          <ClaimCue stage={cue} />
-        ) : (
-          <View style={[styles.node, tone === 'flag' && styles.nodeFlag, tone === 'lime' && styles.nodeLime, tone === 'open' && styles.nodeOpen]} />
-        )}
-        {last ? null : <View style={styles.stem} />}
+    <View style={styles.row}>
+      {cue ? <ClaimCue stage={cue} ring={color.raise} /> : <View style={styles.cueSpace} />}
+      <View style={styles.flex}>
+        <T v="body" c={cue ? color.ink : color.sub}>{title}</T>
+        {why ? <T v="bodySmall" c={color.sub}>{why}</T> : null}
       </View>
-      <View style={[styles.flex, !last && styles.stepGap]}>
-        <T v="bodyStrong">{title}</T>
-        {when ? <T v="bodyTiny">{when}</T> : null}
-      </View>
+      {when ? <T v="bodySmall" c={color.sub}>{when}</T> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  figure: { fontVariant: ['tabular-nums'], marginTop: 2 },
   confirm: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   remove: { alignSelf: 'flex-start' },
-  step: { flexDirection: 'row', gap: 12 },
-  stepGap: { paddingBottom: 18 },
-  rail: { width: 22, alignItems: 'center' },
-  node: { width: 12, height: 12, borderRadius: 6, marginTop: 5, backgroundColor: color.ink },
-  nodeFlag: { backgroundColor: color.flag },
-  nodeLime: { backgroundColor: color.signal },
-  nodeOpen: { backgroundColor: color.photoClear, borderWidth: 2, borderColor: color.ink },
-  stem: { flex: 1, width: 2, marginTop: 4, backgroundColor: color.line },
+  divider: { height: 1, backgroundColor: color.line },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
+  cueSpace: { width: 22 },
 });

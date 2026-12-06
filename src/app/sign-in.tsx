@@ -16,7 +16,9 @@ export default function SignIn() {
   const { s, a } = useStore();
   const { mode } = useLocalSearchParams<{ mode?: string }>();
   const back = mode === 'back';
-  const [phone, setPhone] = useState(s.phone ? formatPhone(s.phone) : '');
+  // From Account: a new number for a signed-in driver. Nothing is saved until its code is in.
+  const changing = mode === 'change';
+  const [phone, setPhone] = useState(s.phone && !changing ? formatPhone(s.phone) : '');
   const [focused, setFocused] = useState(false);
   // The phone pad has no return key on iPhone: Done over the keyboard puts it away.
   const [done] = useState(() => ({}));
@@ -24,6 +26,10 @@ export default function SignIn() {
   const asked = useRef(false);
   const next = () => {
     if (!ready) return;
+    if (changing) {
+      router.push({ pathname: '/verify', params: { mode: 'change', phone: phoneDigits(phone) } });
+      return;
+    }
     asked.current = true;
     a.setPhone(phoneDigits(phone));
   };
@@ -36,10 +42,10 @@ export default function SignIn() {
   }, [s, phone, back]);
   return (
     <Screen
-      header={<OnboardingBar onBack={() => router.dismissTo('/welcome')} />}
+      header={<OnboardingBar onBack={() => (changing ? router.back() : router.dismissTo('/welcome'))} />}
       footer={<Button label="Text me a code" disabled={!ready} onPress={next} />}
     >
-      <T v="h2">{back ? 'Welcome back' : 'Your phone number'}</T>
+      <T v="h2">{changing ? 'Your new number' : back ? 'Welcome back' : 'Your phone number'}</T>
       {/* No line under the title when signing up (Edward, 4 Dec): why an app wants your number
           goes without saying, and the button says what happens next. Signing back in, the line
           says which number. */}

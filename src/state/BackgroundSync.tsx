@@ -23,11 +23,12 @@ export function BackgroundSync() {
     void syncFences(latest.current.s);
   }, [s.placeCoords, s.load, s.location, s.onboarded]);
 
-  // Reminders follow the stop's times and the rules.
+  // Reminders follow the stop's times and the rules, and the logged stops and their claim steps
+  // (an unsent claim's reminder goes once it's sent).
   const st = s.stop;
   useEffect(() => {
     void syncReminders(latest.current.s);
-  }, [st.phase, st.live, st.arrive, st.appt, st.dayStart, s.rules]);
+  }, [st.phase, st.live, st.arrive, st.appt, st.dayStart, s.rules, s.history, s.claims]);
 
   // Apply crossings saved by the background task: on open, on coming back, and live.
   useEffect(() => {

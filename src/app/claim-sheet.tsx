@@ -1,10 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { BackBar, Screen } from '../components/Chrome';
 import { Button, Card, Gap, Row, T } from '../components/ui';
 import { claimSheetText, shortDate } from '../logic/claims';
-import { clock, dur, money } from '../logic/format';
+import { clock, dur, money, rateShort } from '../logic/format';
 import { loadNo } from '../logic/sampleData';
 import { rulesLine } from '../logic/detention';
 import { useStore } from '../state/AppStore';
@@ -19,7 +19,7 @@ import { color } from '../theme/tokens';
  * and the same sheet backs every follow-up after.
  */
 export default function ClaimSheet() {
-  const { s, a, ui } = useStore();
+  const { s, a } = useStore();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const claims = useClaims();
   const c = claims.find((x) => x.id === id);
@@ -49,7 +49,7 @@ export default function ClaimSheet() {
 
   if (!c) {
     return (
-      <Screen header={<BackBar label="Back" onPress={back} />}>
+      <Screen header={<BackBar label={sends > 0 ? 'Claims' : undefined} fallback="Claims" onPress={back} />}>
         <T v="h2">No claim here</T>
         <Gap h={8} />
         <T v="bodySmall">This stop isn’t owed detention, or it was removed.</T>
@@ -62,13 +62,12 @@ export default function ClaimSheet() {
   const isCurrent = id === currentClaimId(s);
   const hist = s.history.find((h) => h.id === c.id);
   const bol = isCurrent ? s.stop.bol : !!hist?.bol;
-  const photo = isCurrent ? ui.photoUri : null;
   const sent = c.events.filter((e) => e.k === 'sent').at(-1);
   const send = () => a.openClaimMessage([c.id], 'sent', claimSheetText(c, s.rules, bol));
 
   return (
     <Screen
-      header={<BackBar label="Back" onPress={back} />}
+      header={<BackBar label={sends > 0 ? 'Claims' : undefined} fallback="Claims" onPress={back} />}
       footer={<Button label={sent ? 'Send it again' : 'Send claim'} onPress={send} />}
     >
       <Row base>
@@ -96,25 +95,18 @@ export default function ClaimSheet() {
         <View style={styles.rule} />
         <Row base>
           <T v="bodySmall" style={styles.flex}>
-            {dur(c.c.paidMin)} past free time at {money(s.rules.rate)} an hour
+            {dur(c.c.paidMin)} past free time at {rateShort(s.rules.rate)}
           </T>
           <T v="numberS">{money(c.owed)}</T>
         </Row>
         <View style={styles.rule} />
-        {photo ? (
-          <Image source={{ uri: photo }} style={styles.photo} accessibilityLabel="Your BOL photo" />
-        ) : (
-          <View style={styles.noPhoto}>
-            <T v="bodyTiny">{bol ? 'Signed BOL photo on file' : 'No BOL photo. Snap the BOL to add the signed times.'}</T>
-          </View>
-        )}
+        {/* What's true about the BOL: added or not. It was a grey box reading "Signed BOL photo on
+            file" that looked like a button, and the photo isn't kept (Edward, 5 Dec). */}
+        <Line k="BOL" v={bol ? 'Added' : 'None'} />
+        <View style={styles.rule} />
         <Gap h={8} />
         <T v="bodyTiny">Times recorded by the driver’s phone at the facility.</T>
       </Card>
-      <Gap h={12} />
-      <T v="bodyTiny">
-        It opens your own messaging app, so it goes out from you. Text, email or your company’s app all work.
-      </T>
     </Screen>
   );
 }
@@ -141,6 +133,4 @@ const styles = StyleSheet.create({
   rule: { height: 1, backgroundColor: color.line },
   line: { flexDirection: 'row', gap: 12 },
   key: { width: 76 },
-  photo: { height: 160, borderRadius: 18, backgroundColor: color.slab2 },
-  noPhoto: { height: 64, borderRadius: 18, backgroundColor: color.slab2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
 });

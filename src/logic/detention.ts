@@ -2,7 +2,7 @@
  * The detention calculation: the one piece of logic every screen depends on.
  * Pure functions, no UI imports.
  */
-import { dur, money } from './format';
+import { durShort, rateShort } from './format';
 
 export type ClockStart = 'appt' | 'arrival';
 
@@ -63,9 +63,8 @@ export function calc(
 
 /** "2h 00m free from appointment time, then $30.00 an hour" */
 export function rulesLine(r: Rules): string {
-  return `${dur(r.free)} free from ${
-    r.start === 'appt' ? 'appointment time' : 'arrival'
-  }, then ${money(r.rate)} an hour`;
+  // The app's own short forms ("1h", "$22/hr"), not "1h 00m" and "$22.00 an hour" (Edward, 5 Dec).
+  return `${durShort(r.free)} free from ${r.start === 'appt' ? 'appointment time' : 'arrival'}, then ${rateShort(r.rate)}`;
 }
 
 /**

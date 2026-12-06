@@ -46,8 +46,10 @@ export default function EditRules() {
     >
       <T v="h2">{named ? `${named}’s detention rules` : 'Your detention rules'}</T>
       <Gap h={8} />
+      {/* One sentence a line (Edward, 5 Dec): it wrapped as "…company’s / detention policy. / You
+          can…", a sentence ending alone on its own line, with "detention" said twice. */}
       <T v="body" c={color.sub}>
-        Enter the numbers from your company’s detention policy. You can change them later.
+        {'Copy them from your company’s policy.\nYou can change them later.'}
       </T>
       <Gap h={24} />
       <RuleEditor

@@ -59,6 +59,15 @@ export function Figure({ text, style }: { text: string; split?: number; style: S
   );
 }
 
+/**
+ * Space in the amount card, measured on the ink. Label to digits: 13 more than the line boxes
+ * give, so 18pt of ink between them, as "Waited" over the timer on Today (it was 5, Edward,
+ * 5 Dec). Added to the iOS figure pull (tokens figure()), which this margin would otherwise undo.
+ */
+const AMOUNT_TOP = ((type.displayTimer.marginTop as number | undefined) ?? 0) + 13;
+/** Digits to the basis line: as much ink under the $ as there is over it to the label (it was 13, Edward, 5 Dec). */
+const AMOUNT_BASIS = 6;
+
 export const slabGap: ViewStyle = { gap: 10 };
 
 /**
@@ -145,6 +154,53 @@ export function RailRow({
  * Never on a red state, a button or a photo. Keep text out of the bottom third, where the light is.
  * `tone="paid"` is the solid lime card for money that came in, with no light.
  */
+/**
+ * The amount a stop is worth, the same object wherever it appears: Today after you leave, the
+ * stop summary, the claim (Edward, 5 Dec). What it is, the amount at the page's figure size, and
+ * how it was worked out when nothing below already says so. Lit with the lime light when there's
+ * money in it; a stop inside free time gets the plain card.
+ */
+export function AmountCard({
+  label,
+  labelColor,
+  amount,
+  basis,
+  lit = true,
+}: {
+  label: string;
+  labelColor?: string;
+  amount: string;
+  basis?: string;
+  lit?: boolean;
+}) {
+  return (
+    <GlowCard tone={lit ? 'lit' : 'plain'} style={lit ? styles.litAmount : styles.plainAmount}>
+      <View accessible accessibilityLabel={`${label}, ${amount}${basis ? `. ${basis}` : ''}`}>
+        <Text style={[type.bodySmall, { color: labelColor ?? color.sub }]}>{label}</Text>
+        <Figure text={amount} style={[type.displayTimer, styles.amount]} />
+        {basis ? (
+          <Text style={[type.bodySmall, styles.basis, { color: color.sub }]}>{basis}</Text>
+        ) : null}
+      </View>
+    </GlowCard>
+  );
+}
+
+/**
+ * The head of a card of times: what it holds, and an Edit pill, as the whole card opens Fix a
+ * time (Today at the dock and after leaving, the stop summary).
+ */
+export function TimesHead({ label = 'Your times' }: { label?: string }) {
+  return (
+    <View style={styles.timesHead} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Text style={[type.labelSmall, { color: color.sub }]}>{label}</Text>
+      <View style={styles.editPill}>
+        <Text style={[type.labelSmall, { color: color.ink }]}>Edit</Text>
+      </View>
+    </View>
+  );
+}
+
 export function GlowCard({ children, tone = 'lit', style }: { children: ReactNode; tone?: 'lit' | 'plain' | 'paid'; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[styles.glow, tone === 'lit' && paidGlow?.card, tone === 'paid' && styles.paid, style]}>
@@ -155,6 +211,8 @@ export function GlowCard({ children, tone = 'lit', style }: { children: ReactNod
 }
 
 const styles = StyleSheet.create({
+  timesHead: { height: 32, marginBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  editPill: { height: 32, paddingHorizontal: 14, borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.slab2, justifyContent: 'center' },
   go: { alignItems: 'center', justifyContent: 'center' },
   slab: {
     flexDirection: 'row',
@@ -169,6 +227,13 @@ const styles = StyleSheet.create({
     backgroundColor: color.slab,
   },
   body: { flex: 1, minWidth: 0, gap: 2 },
+  amount: { color: color.ink, fontVariant: ['tabular-nums'], marginTop: AMOUNT_TOP },
+  basis: { marginTop: AMOUNT_BASIS },
+  // Lit: 30 over the label too, matching the 30 the glow needs under the digits, so the ink sits
+  // centred (it had 10pt more under the digits than over the label, Edward, 5 Dec). Taking 10 off
+  // the bottom instead let the glow rise into the digits.
+  litAmount: { paddingTop: 30 },
+  plainAmount: { paddingBottom: 20 },
   glow: { padding: 20, paddingBottom: 30, borderRadius: 32, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab },
   paid: { backgroundColor: color.signal, paddingBottom: 20 },
   rail: { borderRadius: 24, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab, paddingVertical: 6 },

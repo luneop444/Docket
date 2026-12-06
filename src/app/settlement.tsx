@@ -113,7 +113,7 @@ export default function Settlement() {
 
   if (!due) {
     return (
-      <Screen header={<BackBar label="Back" onPress={back} />}>
+      <Screen header={<BackBar fallback="Today" onPress={back} />}>
         <T v="h2">Nothing to check</T>
         <Gap h={8} />
         <T v="bodySmall">Every claim is paid or was checked on a recent settlement.</T>
@@ -124,7 +124,7 @@ export default function Settlement() {
   const owed = due.claims.reduce((t, c) => t + c.left, 0);
   const owedText = money(owed);
   return (
-    <Screen header={<BackBar label="Back" onPress={back} />}>
+    <Screen header={<BackBar fallback="Today" onPress={back} />}>
       <T v="h2">Check your settlement</T>
       <Gap h={12} />
       {/* What Docket is looking for leads, like the total on Claims. */}
@@ -148,7 +148,7 @@ export default function Settlement() {
       {/* Scanning is the main way: the same photo card as Claims, the whole card is the tap. */}
       <Tappable
         accessibilityRole="button"
-        accessibilityLabel="Scan the settlement. Claude finds each load on it by its number."
+        accessibilityLabel="Scan the settlement. Docket finds each load on it by its number."
         onPress={scan}
         style={styles.photoCard}
       >
@@ -157,7 +157,7 @@ export default function Settlement() {
         <View style={styles.photoText}>
           <View style={styles.flex}>
             <T v="h2" c={color.ink} style={styles.photoTitle}>Scan the settlement</T>
-            <T v="bodySmall" c={color.ink}>Claude finds each load by its number</T>
+            <T v="bodySmall" c={color.ink}>Docket finds each load by its number</T>
           </View>
           <Go size={56} tone="white" />
         </View>

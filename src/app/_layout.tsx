@@ -17,6 +17,7 @@ import { AppStoreProvider, useStore } from '../state/AppStore';
 import { BackgroundSync } from '../state/BackgroundSync';
 import { LocationWatcher } from '../state/location';
 import { fontAssets, isDark } from '../theme/tokens';
+import { TITLES } from '../components/titles';
 
 /**
  * Setup can't be skipped (P1 reached Claims without it, 24 Nov): until the name, the company and
@@ -35,29 +36,6 @@ function OnboardingGuard() {
   return null;
 }
 
-/** Each screen's browser title, so a tab, a bookmark or a screen reader names it (WCAG 2.4.2). */
-const TITLES: Record<string, string> = {
-  '/welcome': 'Welcome',
-  '/sign-in': 'Sign in',
-  '/verify': 'Enter the code',
-  '/account': 'Your name',
-  '/company': 'Who do you drive for?',
-  '/edit-rules': 'Detention rules',
-  '/rules': 'Detention rules',
-  '/location': 'Notice your stops',
-  '/today': 'Today',
-  '/paycheck': 'Claims',
-  '/companies': 'Companies',
-  '/company-policy': 'Company',
-  '/add-load': 'Add today’s load',
-  '/bol': 'Bill of lading',
-  '/summary': 'Stop summary',
-  '/settlement': 'Check a settlement',
-  '/claim': 'Claim',
-  '/claim-sheet': 'Claim',
-  '/check-stops': 'Check your stops',
-  '/history': 'Your stops',
-};
 
 function PageTitle() {
   const path = usePathname();

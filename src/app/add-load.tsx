@@ -102,7 +102,7 @@ export default function AddLoad() {
       </View>
       {/* Was the end of the first option's line: true of every way in, so it's said once, under both. */}
       <Gap h={14} />
-      <T v="bodyTiny">Claude reads the file once. It isn’t kept.</T>
+      <T v="bodyTiny">Read on your phone. It isn’t kept.</T>
     </Screen>
   );
 }

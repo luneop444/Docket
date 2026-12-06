@@ -52,8 +52,10 @@ describe('dockTimeline (Figma C3 Timeline / Event states)', () => {
 
   it('in detention (Figma C3): events in the order they happened, detention now', () => {
     const ev = dockTimeline(atDock({ checkin: t(13, 49) }), t(16, 21), defaultRules);
-    expect(ev.map((e) => e.title)).toEqual(['Arrived at gate', 'Checked in', 'Appointment time', 'Free time ends', 'Detention']);
-    expect(ev.map((e) => e.state)).toEqual(['done', 'done', 'done', 'done', 'current']);
+    // In detention the last step is getting the BOL signed, still to do.
+    expect(ev.map((e) => e.title)).toEqual(['Arrived at gate', 'Checked in', 'Appointment time', 'Free time ends', 'Detention', 'Get BOL signed']);
+    expect(ev.map((e) => e.state)).toEqual(['done', 'done', 'done', 'done', 'current', 'upcoming']);
+    expect(ev[5].detail).toBe('With in and out times');
     expect(ev[1].time).toBe('1:49 PM');
     expect(ev[3].segment).toBe('past');
     expect(ev[4].time).toBe('Now');
@@ -65,9 +67,9 @@ describe('dockTimeline (Figma C3 Timeline / Event states)', () => {
     const day = new Date(2026, 10, 16).getTime(); // Mon Nov 16
     const st = atDock({ arrive: t(13, 12), checkin: 24 * 60 + t(5, 56), dayStart: day });
     const ev = dockTimeline(st, 24 * 60 + t(6, 6), rules);
-    expect(ev.map((e) => e.title)).toEqual(['Arrived at gate', 'Free time ends', 'Checked in', 'Detention']);
-    expect(ev.map((e) => e.time)).toEqual(['Mon 1:12 PM', 'Mon 2:12 PM', 'Tue 5:56 AM', 'Now']);
-    expect(ev.map((e) => e.segment)).toEqual(['past', 'past', 'past', 'none']);
+    expect(ev.map((e) => e.title)).toEqual(['Arrived at gate', 'Free time ends', 'Checked in', 'Detention', 'Get BOL signed']);
+    expect(ev.map((e) => e.time)).toEqual(['Mon 1:12 PM', 'Mon 2:12 PM', 'Tue 5:56 AM', 'Now', undefined]);
+    expect(ev.map((e) => e.segment)).toEqual(['past', 'past', 'past', 'upcoming', 'none']);
     expect(ev[1].detail).toBe('1 hour free after arrival');
   });
 

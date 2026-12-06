@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { done, tick } from '../logic/haptics';
 import {
@@ -27,7 +28,7 @@ import {
   type AppState,
   type LocationMode,
 } from '../logic/state';
-import { applyFix, type BolTimes, freshStop, startLiveStop, stepFix, stopCalc, stopNow, type FixDraft, type FixKey } from '../logic/stop';
+import { applyFix, type BolTimes, freshStop, simStopId, startLiveStop, stepFix, stopCalc, stopNow, type FixDraft, type FixKey } from '../logic/stop';
 import { clockBare } from '../logic/format';
 
 /** What sending a message does to the claims it's about. */
@@ -56,6 +57,10 @@ interface Ui {
   photoUri: string | null;
   /** "Still here" on the left-the-stop question: don't ask again before this time (epoch ms). */
   leftSnooze: number;
+  /** The arrival question was closed for the stop that arrived at this minute; Today offers it again. */
+  arrivalHiddenAt?: number | null;
+  /** Web prototype: the iPhone's own location alert, drawn, since a browser can't show it. */
+  locationAlert?: 'ask' | 'always' | null;
   /**
    * Your times, open: the timeline card grown to fill the screen. `from` is where the card was,
    * in window points, so it can grow from there and go back to it.
@@ -86,11 +91,11 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
   const removed = useRef<{ h: LoggedStop; at: number; mark: unknown; log: unknown } | null>(null);
 
   return useMemo(() => {
-    const toast = (t: string, undoable = false) => {
+    const toast = (t: string, undoable = false, ms?: number) => {
       setUi((u) => ({ ...u, toast: t, toastUndo: undoable }));
       clearTimeout(timers.current.toast);
       // Long enough to reach Undo; a plain toast is gone in 2.6s.
-      timers.current.toast = setTimeout(() => setUi((u) => ({ ...u, toast: null, toastUndo: false })), undoable ? 6000 : 2600);
+      timers.current.toast = setTimeout(() => setUi((u) => ({ ...u, toast: null, toastUndo: false })), ms ?? (undoable ? 6000 : 2600));
     };
     const flashIsland = () => {
       setUi((u) => ({ ...u, expanded: true }));
@@ -105,6 +110,9 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
       setLock: (lock: boolean) => setUi((u) => ({ ...u, lock })),
       setPhoto: (photoUri: string | null) => setUi((u) => ({ ...u, photoUri })),
       closeSheet: () => setUi((u) => ({ ...u, sheet: null })),
+      /** Close the arrival question without answering it (its X, or dragged down). */
+      hideArrival: (at: number | null) => setUi((u) => ({ ...u, arrivalHiddenAt: at })),
+      showArrival: () => setUi((u) => ({ ...u, arrivalHiddenAt: null })),
       setSheetText: (text: string) =>
         setUi((u) => (u.sheet?.kind === 'message' ? { ...u, sheet: { ...u.sheet, text } } : u)),
 
@@ -113,6 +121,9 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
       /** Sign-in: the number first, then the code. A new number on this phone starts unverified. */
       setPhone: (phone: string | null) => setS((s) => ({ ...s, phone, signedIn: false })),
       verify: () => setS((s) => ({ ...s, signedIn: true })),
+      setFleetContact: (to: string) => setS((s) => ({ ...s, fleetContact: to.trim() || null })),
+      /** A new number from Account, after its code: the driver stays signed in. */
+      changePhone: (phone: string) => setS((s) => ({ ...s, phone })),
       /** Sign out: back to Welcome. The driver's stops and rules stay on the phone for next time. */
       signOut: () => setS((s) => ({ ...s, signedIn: false })),
       /** The company only: its rules are the driver's to enter, never filled in from made-up presets. */
@@ -132,6 +143,8 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
         })),
       setRule: <K extends keyof Rules>(k: K, v: Rules[K]) => setS((s) => ({ ...s, rules: { ...s.rules, [k]: v } })),
       setLocation: (location: LocationMode) => setS((s) => ({ ...s, location })),
+      /** Show (web) or close the drawn system location alert. */
+      locationAlert: (k: 'ask' | 'always' | null) => setUi((u) => ({ ...u, locationAlert: k })),
 
 
       /* loads */
@@ -151,7 +164,8 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
           ...x,
           load,
           knownPlaces: known ? remember(x.knownPlaces, place.name) : x.knownPlaces.filter((n) => n !== place.name),
-          stop: { ...freshStop(), phase: known ? 'dock' : 'arriving', arrive, appt: loadAppt(load) },
+          // Its own id, so a claim made from it never picks up an earlier stop's steps (simStopId).
+          stop: { ...freshStop(), id: simStopId(), phase: known ? 'dock' : 'arriving', arrive, appt: loadAppt(load) },
           now: START_NOW + 1,
           islandAlerted: false,
         }));
@@ -248,6 +262,33 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
         done();
         flashIsland();
       },
+      /**
+       * A stop done inside free time: nothing to claim, so Done saves it to your stops and Today
+       * goes back to watching for the next one. Leaving it on screen read as Done not working
+       * (Edward, 5 Dec). The day's load is finished with it, unless it repeats (same stops).
+       */
+      /**
+       * Not sending the claim now: the stop is already logged with its claim, so Today goes back to
+       * watching and the claim waits in Claims (shown there, lit), with a reminder before the usual
+       * deadline.
+       */
+      sendLater: () => {
+        // A prototype stop's claim exists only while the stop does (demoClaimLoad): it stays.
+        setS((s) => (s.stop.live ? { ...s, stop: freshStop(), load: s.load?.recurring ? s.load : null } : s));
+        toast('It’s here when you’re ready to send it.');
+      },
+      finishStop: () => {
+        setS((s) => {
+          const saved = saveToHistory({ ...s, stop: { ...s.stop, bol: false, phase: 'logged' } });
+          return { ...saved, stop: freshStop(), load: s.load?.recurring ? s.load : null };
+        });
+        done();
+      },
+      /**
+       * Detention just started while the app is open. On a phone the scheduled notification says
+       * this (stopReminders); the web preview can't send one, so it shows here, long enough to read.
+       */
+      detentionStarted: () => toast('Detention started. Get your BOL signed with in and out times before you leave.', false, 6000),
       logStop: (bol: boolean, bolTimes?: BolTimes) => {
         setS((s) => saveToHistory({ ...s, stop: { ...s.stop, bol, bolTimes, phase: 'logged' } }));
         done();
@@ -407,8 +448,12 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const sRef = useRef<AppState>(freshState());
 
   // Load once from AsyncStorage (localStorage on web).
+  // Prototype: a link with ?fresh starts over from Welcome, as a new driver would (Edward, 5 Dec:
+  // the preview opened wherever he'd left off). Web only; the parameter is dropped once used.
   useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY)
+    const fresh = Platform.OS === 'web' && new URLSearchParams(window.location.search).has('fresh');
+    if (fresh) window.history.replaceState(null, '', window.location.pathname);
+    (fresh ? AsyncStorage.removeItem(STORAGE_KEY).then(() => null) : AsyncStorage.getItem(STORAGE_KEY))
       .then(parseState)
       .catch(() => freshState())
       .then((loaded) => {

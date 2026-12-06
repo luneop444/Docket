@@ -5,13 +5,14 @@
 import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, usePathname } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   Animated,
   Easing,
   KeyboardAvoidingView,
   Linking,
+  PanResponder,
   Platform,
   Pressable,
   Share,
@@ -36,12 +37,15 @@ import Svg, { Circle } from 'react-native-svg';
 import { Tappable } from './Tappable';
 import { BandScrollView } from './BandScrollView';
 import { useFramed, useInsets, useIslandStage } from './Chrome';
-import { CheckIcon, DollarIcon, HourglassIcon, PinIcon } from './Icons';
+import { CheckIcon, CloseIcon, DollarIcon, HourglassIcon, PinIcon } from './Icons';
+import { SYSTEM_SPRING_RN } from './spring';
 import { AppIcon, LogoMark } from './Logo';
+import { SystemAlert } from './SystemAlert';
+import { askAlwaysOnce } from '../state/askLocation';
 import { LiquidGroup, LiquidPill } from './LiquidGlass';
 import { useReduceMotion } from './stepMotion';
 import { BreakWheel, TimePill, TimesEditor, TimeWheel, WheelUnder } from './TimesEditor';
-import { Button, Gap, press, Row, T } from './ui';
+import { Button, Gap, noFocusRing, press, Row, T } from './ui';
 
 /* =========================================================
    Sheets
@@ -69,35 +73,92 @@ function useEnter(duration: number) {
   return v;
 }
 
+/**
+ * Every sheet's top, as iOS draws it (Edward, 5 Dec, from the Claude app's own sheet): the grabber,
+ * then a row with a round close button on the left and the title centred. Both work: X closes, and
+ * the top drags the sheet down, closing it past a third of its height or on a flick, springing back
+ * otherwise. Tapping the scrim still closes it too.
+ */
 export function SheetShell({
   onClose,
+  title,
   children,
   scroll,
 }: {
   onClose: () => void;
+  /** Short, like a navigation title ("Fix a time"); the sheet's question or heading goes below. */
+  title: string;
   children: ReactNode;
   /** Long content (editing a load's stops) scrolls inside the sheet. */
   scroll?: boolean;
 }) {
   const { footerBottom } = useInsets();
+  const reduce = useReduceMotion();
   const fade = useEnter(180);
   const up = useEnter(220);
+  const [drag] = useState(() => new Animated.Value(0));
+  const [h, setH] = useState(0);
+  const native = Platform.OS !== 'web';
+  const close = useCallback(() => {
+    if (reduce) return onClose();
+    Animated.timing(drag, { toValue: h || 600, duration: 200, easing: Easing.in(Easing.quad), useNativeDriver: native }).start(onClose);
+  }, [reduce, onClose, drag, h, native]);
+  const pan = useMemo(() => {
+    const back = () => Animated.spring(drag, { toValue: 0, ...SYSTEM_SPRING_RN, useNativeDriver: native }).start();
+    return PanResponder.create({
+      // Claims a press on the top itself (not on X, which claims its own first), so a mouse drag
+      // works as well as a finger.
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_e, g) => g.dy > 4 && Math.abs(g.dy) > Math.abs(g.dx),
+      onPanResponderMove: (_e, g) => drag.setValue(Math.max(0, g.dy)),
+      onPanResponderRelease: (_e, g) => (g.dy > (h || 600) / 3 || g.vy > 0.8 ? close() : back()),
+      onPanResponderTerminate: back,
+    });
+  }, [drag, h, close, native]);
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, { opacity: fade }]}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+    <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, { opacity: Animated.multiply(fade, drag.interpolate({ inputRange: [0, h || 600], outputRange: [1, 0.3], extrapolate: 'clamp' })) }]}>
+      <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close" />
       {/* Keeps text fields (the fleet-manager message) above the iOS keyboard. */}
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.keyboard}>
         <Animated.View
+          accessibilityViewIsModal
+          onLayout={(e) => setH(e.nativeEvent.layout.height)}
           style={[
             styles.sheet,
             { paddingBottom: footerBottom },
             {
               opacity: up.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }),
-              transform: [{ translateY: up.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }],
+              transform: [{ translateY: Animated.add(up.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }), drag) }],
             },
           ]}
         >
-          <View style={styles.grab} />
+          <View {...pan.panHandlers} style={styles.sheetTop}>
+            <View style={styles.grab} />
+            <View style={styles.sheetHead}>
+              {/* Liquid glass, like the X on iOS 26 sheets (Edward's reference, 5 Dec): the
+                  system's glass, the same as the Back pill, over the sheet. It was a flat grey disc. */}
+              <View style={styles.closeBtn}>
+                <View style={StyleSheet.absoluteFill} pointerEvents="none">
+                  <LiquidGroup>
+                    <LiquidPill w={44} h={44} pass />
+                  </LiquidGroup>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Close"
+                  onPress={close}
+                  hitSlop={8}
+                  style={({ pressed }) => [styles.closeHit, pressed && styles.closePressed]}
+                >
+                  <CloseIcon c={color.ink} size={16} />
+                </Pressable>
+              </View>
+              <T v="bodyStrong" style={styles.sheetTitle} numberOfLines={1} accessibilityRole="header">
+                {title}
+              </T>
+              <View style={styles.closeSpace} />
+            </View>
+          </View>
           {scroll ? (
             <BandScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={styles.sheetScroll}>
               {children}
@@ -112,23 +173,37 @@ export function SheetShell({
 }
 
 const SEND_TITLE: Record<MessageStep, string> = {
-  sent: 'Send your claim to dispatch',
-  asked: 'Message your fleet manager',
+  sent: 'Send claim',
+  asked: 'Message fleet manager',
   payroll: 'Write to payroll',
 };
 
 function MessageSheet({ text, ids, step }: { text: string; ids: string[]; step: MessageStep }) {
-  const { a } = useStore();
+  const { s, a } = useStore();
   // The message grows to its full length and the sheet scrolls, so there's one scroll area
   // (with the rubber band) rather than a box scrolling inside a box.
   const [boxH, setBoxH] = useState(0);
+  // Claims and follow-ups go to the fleet manager, typed once here and kept (Edward, 5 Dec: a
+  // driver sends this after most stops, and picked who to send it to every time). Payroll is
+  // someone else, so that message has no To.
+  const toFleet = step !== 'payroll';
+  const [to, setTo] = useState(s.fleetContact ?? '');
+  const [toFocus, setToFocus] = useState(false);
+  const [msgFocus, setMsgFocus] = useState(false);
+  const route = toFleet ? contactRoute(to) : null;
 
-  async function send(how: 'sms' | 'share' | 'copy') {
+  async function send(how: 'direct' | 'share') {
     try {
-      if (how === 'sms') {
-        // Opens the phone's own Messages app with the claim filled in.
-        await Linking.openURL('sms:?&body=' + encodeURIComponent(text));
-      } else if (how === 'share' && (Platform.OS !== 'web' || typeof navigator.share === 'function')) {
+      if (how === 'direct' && route) {
+        a.setFleetContact(to);
+        // Your own Messages or Mail, with the claim filled in and the fleet manager as the recipient.
+        await Linking.openURL(
+          route.kind === 'sms'
+            ? `sms:${route.to}${Platform.OS === 'ios' || Platform.OS === 'web' ? '&' : '?'}body=${encodeURIComponent(text)}`
+            : `mailto:${route.to}?subject=${encodeURIComponent(SEND_TITLE[step])}&body=${encodeURIComponent(text)}`,
+        );
+      } else if (Platform.OS !== 'web' || typeof navigator.share === 'function') {
+        // The share sheet: Messages, Mail, the company's app, and Copy for apps that aren't in it.
         const r = await Share.share({ message: text });
         if (r.action === Share.dismissedAction) return;
       } else {
@@ -142,32 +217,67 @@ function MessageSheet({ text, ids, step }: { text: string; ids: string[]; step: 
   }
 
   return (
-    <SheetShell onClose={a.closeSheet} scroll>
-      <T v="h2">{SEND_TITLE[step]}</T>
-      <Gap h={8} />
-      <T v="bodySmall">
-        Edit anything before you send. It opens your own messaging app, so it goes out from you, not from Docket.
-      </T>
-      <Gap h={12} />
+    <SheetShell onClose={a.closeSheet} title={SEND_TITLE[step]} scroll>
+      {toFleet ? (
+        <>
+          <T v="bodySmall">To</T>
+          <Gap h={6} />
+          <TextInput
+            value={to}
+            onChangeText={(v) => {
+              setTo(v);
+              a.setFleetContact(v);
+            }}
+            onFocus={() => setToFocus(true)}
+            onBlur={() => setToFocus(false)}
+            placeholder="Fleet manager’s phone or email"
+            placeholderTextColor={color.sub}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            textContentType="emailAddress"
+            accessibilityLabel="To: fleet manager’s phone or email"
+            style={[styles.toInput, toFocus && styles.fieldFocus]}
+          />
+          <Gap h={16} />
+        </>
+      ) : null}
+      {/* Labelled like the To field, so it reads as a field you can change; the line saying so goes. */}
+      <T v="bodySmall">Message</T>
+      <Gap h={6} />
       <TextInput
         multiline
         value={text}
         onChangeText={a.setSheetText}
+        onFocus={() => setMsgFocus(true)}
+        onBlur={() => setMsgFocus(false)}
         scrollEnabled={false}
         onContentSizeChange={(e) => setBoxH(Math.ceil(e.nativeEvent.contentSize.height))}
-        style={[styles.textarea, boxH ? { height: Math.max(260, boxH) } : null]}
+        style={[styles.textarea, boxH ? { height: Math.max(200, boxH) } : null, msgFocus && styles.fieldFocus]}
         textAlignVertical="top"
         accessibilityLabel="Message"
       />
-      <Gap h={12} />
-      <Button label="Send as text" onPress={() => send('sms')} />
-      <Gap h={8} />
-      <Row style={{ gap: 6 }}>
-        <Button label="Share…" variant="quiet" small style={styles.flex} onPress={() => send('share')} />
-        <Button label="Copy" variant="quiet" small style={styles.flex} onPress={() => send('copy')} />
-      </Row>
+      <Gap h={16} />
+      {/* With a number or email: one tap, to them. Without: the share sheet. The other way stays
+          under it either way. */}
+      {route ? (
+        <>
+          <Button label={route.kind === 'sms' ? 'Text it' : 'Email it'} onPress={() => send('direct')} />
+          <Button label="Send another way" variant="text" onPress={() => send('share')} />
+        </>
+      ) : (
+        <Button label="Send…" onPress={() => send('share')} />
+      )}
     </SheetShell>
   );
+}
+
+/** A typed recipient as somewhere to send: ten US digits text, an address with an @ emails. */
+function contactRoute(raw: string): { kind: 'sms' | 'mail'; to: string } | null {
+  const v = raw.trim();
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return { kind: 'mail', to: v };
+  const d = v.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+  return d.length === 10 ? { kind: 'sms', to: `+1${d}` } : null;
 }
 
 type FixOpen = 'arrive' | 'leave' | 'brk' | null;
@@ -214,9 +324,7 @@ function FixSheet({ draft: start, id }: { draft: FixDraft; id?: string }) {
     </View>
   );
   return (
-    <SheetShell onClose={a.closeSheet}>
-      <T v="h2">Fix a time</T>
-      <Gap h={6} />
+    <SheetShell onClose={a.closeSheet} title="Fix a time">
       <T v="bodySmall">
         {id ? 'Set the day and time you really left.' : 'Tap a time to change it. Your location’s times stay on record.'}
       </T>
@@ -264,8 +372,8 @@ function ArrivalSheet() {
   const arrive = s.stop.arrive ?? s.now;
   const r = s.rules;
   return (
-    <SheetShell onClose={() => {}}>
-      <T v="h2">Loading or unloading at {placeOf(s.load).name}?</T>
+    <SheetShell onClose={() => a.hideArrival(s.stop.arrive)} title={placeOf(s.load).name}>
+      <T v="h2">Loading or unloading here?</T>
       <Gap h={8} />
       <T v="body" c={color.sub}>
         You’ve been parked here 30 min. If yes, your wait counts from {clock(arrive)}, when you pulled in.
@@ -278,7 +386,15 @@ function ArrivalSheet() {
         </T>
       </View>
       <Gap h={24} />
-      <Button label="Yes, count it" onPress={a.confirmArrival} />
+      {/* Your first real stop is when Always matters: the next one should be noticed with Docket
+          closed. iOS offers Always only as this second step (askLocation.ts). */}
+      <Button
+        label="Yes, count it"
+        onPress={() => {
+          a.confirmArrival();
+          if (s.location === 'always') void askAlwaysOnce(a);
+        }}
+      />
       <Button label="Not a stop" variant="text" onPress={a.cancelArrival} />
     </SheetShell>
   );
@@ -289,8 +405,8 @@ function LeftSheet({ at }: { at: number }) {
   const { s, a } = useStore();
   const d = new Date(at);
   return (
-    <SheetShell onClose={a.stillHere}>
-      <T v="h2">Did you leave {placeOf(s.load).short}?</T>
+    <SheetShell onClose={a.stillHere} title={placeOf(s.load).name}>
+      <T v="h2">Did you leave?</T>
       <Gap h={6} />
       <T v="bodySmall">Your location moved away from the facility at {clock(d.getHours() * 60 + d.getMinutes())}.</T>
       <Gap h={16} />
@@ -758,7 +874,7 @@ export function Overlays() {
   return (
     <>
       {/* Answered on the lock screen first; unlocking without answering leaves it here, unconfirmed. */}
-      {s.stop.phase === 'arriving' && path === '/today' && !ui.lock ? <ArrivalSheet /> : null}
+      {s.stop.phase === 'arriving' && path === '/today' && !ui.lock && ui.arrivalHiddenAt !== s.stop.arrive ? <ArrivalSheet /> : null}
       {ui.sheet?.kind === 'message' ? <MessageSheet text={ui.sheet.text} ids={ui.sheet.ids} step={ui.sheet.step} /> : null}
       {ui.sheet?.kind === 'fix' ? <FixSheet draft={ui.sheet.draft} id={ui.sheet.id} /> : null}
       {ui.sheet?.kind === 'left' && !ui.lock ? <LeftSheet at={ui.sheet.at} /> : null}
@@ -766,6 +882,7 @@ export function Overlays() {
       {ui.undo && !ui.sheet && !ui.lock ? <UndoToast key={ui.undo} text={ui.undo} /> : null}
       {ui.toast ? <Toast key={ui.toast} text={ui.toast} atTop={!!ui.sheet} undo={ui.toastUndo ? a.undoRemove : undefined} /> : null}
       <Island />
+      <SystemAlert />
       {/* The lock screen covers the whole app, island included (like v1). */}
       {ui.lock ? <LockScreen /> : null}
       {ui.siri ? <SiriScreen /> : null}
@@ -787,13 +904,25 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingHorizontal: 20,
   },
-  grab: { width: 36, height: 5, borderRadius: 3, borderCurve: 'continuous', backgroundColor: color.line, alignSelf: 'center', marginBottom: 14 },
+  // iOS's grabber: 36 x 5, centred; the whole top (grabber and title row) is the drag handle.
+  grab: { width: 36, height: 5, borderRadius: 3, borderCurve: 'continuous', backgroundColor: color.line, alignSelf: 'center', marginBottom: 10 },
+  sheetTop: { marginTop: -4, paddingTop: 4, marginBottom: 12 },
+  sheetHead: { height: 44, flexDirection: 'row', alignItems: 'center' },
+  closeBtn: { width: 44, height: 44 },
+  closeHit: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  closePressed: { opacity: 0.6 },
+  closeSpace: { width: 44 },
+  sheetTitle: { flex: 1, textAlign: 'center', marginHorizontal: 8 },
+  // The app's text field (StopsEditor input): 48 tall, chip round, slab.
+  toInput: { ...type.body, height: 48, paddingHorizontal: 14, borderRadius: radius.chip, borderCurve: 'continuous', ...flat, color: color.ink, ...noFocusRing },
+  fieldFocus: { boxShadow: `inset 0 0 0 2px ${color.ink}` },
   textarea: {
     ...type.bodySmall,
     fontSize: 15,
     lineHeight: 22,
     color: color.ink,
-    minHeight: 260,
+    minHeight: 200,
+    ...noFocusRing,
     borderRadius: 18, borderCurve: 'continuous',
     ...flat,
     padding: 14,

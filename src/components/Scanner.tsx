@@ -6,8 +6,7 @@ import { color, colorDark, protoColor, radius, type as typo } from '../theme/tok
 import { useInsets } from './Chrome';
 import { CameraIcon, CheckIcon, CloseIcon, DocIcon } from './Icons';
 import { ScanViewfinder, type CamState, type Shot, type Viewfinder } from './ScanViewfinder';
-import { BackdropCtx, GlassInkCtx, GlassTuneCtx, NO_TUNE, repicture, RiseCtx, SCAN_BEND, SCAN_DEPTH, SCAN_FROST, SCAN_SPLIT, sceneShift } from './backdrop';
-import { BEZEL } from './glassLook';
+import { BackdropCtx, GlassInkCtx, GlassTuneCtx, NO_TUNE, repicture, RiseCtx, sceneShift } from './backdrop';
 import { MOVE_EVENT } from './contentMove';
 import { GlassInk } from './GlassInk';
 import { LiquidGroup, LiquidPill } from './LiquidGlass';
@@ -330,7 +329,9 @@ export function Scanner({
             <Text style={styles.skip}>{skip.label}</Text>
           </Pressable>
         ) : null}
-        <Text style={styles.privacy}>Sent once to Claude to read. Not stored, and your company never sees it.</Text>
+        {/* One line, the one drivers care about (Edward, 5 Dec). Where it's read is the app's
+            business, not something to explain over the camera; two lines wrapped into three. */}
+        <Text style={styles.privacy} numberOfLines={1}>Your company never sees this photo.</Text>
         <View style={styles.controls}>
           {/* After the iPhone's own camera (iOS 26): the shutter is a white disc on a liquid
               glass circle, the last shot sits in a circle to its left, and the other action is
@@ -355,9 +356,9 @@ export function Scanner({
                 </View>
               </View>
             ) : (
-              <GlassPill h={THUMB} minW={THUMB} fixed>
-                <View />
-              </GlassPill>
+              // No photos yet: a plain grey circle, not glass (Edward, 5 Dec). Empty glass read as a
+              // control; this just holds the place the first photo lands in.
+              <View style={styles.thumbEmpty} accessible={false} />
             )}
           </View>
           <GlassPill h={SHUTTER} minW={SHUTTER} fixed>
@@ -595,7 +596,13 @@ const HAND_MS = 1800;
  * 0.25 dark is what it shows before it has measured. The result card keeps the light
  * appearance: its backdrop is the white page.
  */
-const PILL_TUNE = { ...NO_TUNE, bend: SCAN_BEND, split: SCAN_SPLIT, frost: SCAN_FROST, bezel: BEZEL * SCAN_DEPTH, tint: 0.25, adapt: { light: { ink: color.ink, min: 0.3, max: 0.62 }, dark: { ink: WHITE, min: 0.1, max: 0.5 } } };
+/**
+ * The system's glass, unchanged (Edward, 5 Dec: "accurate to the liquid glass on other pages").
+ * It had its own clearer tint (0.25, adapting 0.1 to 0.5 black by what the camera saw) where
+ * every other pill, the Back pill and the tab bar take the system's grey at 0.8; bend, splay,
+ * frost and depth were already the system's.
+ */
+const PILL_TUNE = NO_TUNE;
 
 /**
  * A hand's path into the frame, as the camera sees it, worked out once as motion rather than
@@ -696,26 +703,32 @@ const styles = StyleSheet.create({
   titleRow: { position: 'absolute', left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
   top: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: L.edge, gap: L.gap },
   circle: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  title: { ...typo.labelControl, color: WHITE },
+  // The screen's name, above the controls and the hint in weight and size, as iOS titles are
+  // (semibold 17); it was medium 15 under a semibold hint (Edward, 5 Dec: text hierarchy).
+  title: { ...typo.bodyStrong, color: WHITE },
   filePill: { height: 44, paddingHorizontal: L.gapL, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  fileText: { ...typo.labelControl, color: WHITE },
+  // Buttons in glass take the Back pill's label (medium 17, Chrome backText), as everywhere else.
+  fileText: { ...typo.labelControl, fontSize: 17, color: WHITE },
   pressed: { opacity: 0.6 },
   chipRow: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: L.chip, borderRadius: L.chip / 2, paddingHorizontal: L.gap },
   chipLocked: { backgroundColor: color.signal },
-  chipText: { ...typo.labelSmall, color: WHITE },
+  // The hint: the controls' size and weight (medium 15), under the title.
+  chipText: { ...typo.labelControl, color: WHITE },
   chipTextLocked: { color: color.onSignal },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', gap: L.gapL },
   // White with a soft shadow, like the camera's own labels: it reads over a light seat or a dark one.
   skipHit: { alignSelf: 'center', paddingVertical: 6, marginBottom: 8 },
-  skip: { ...typo.labelSmall, color: WHITE, textDecorationLine: 'underline', textShadowColor: 'rgba(0,0,0,0.55)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },
-  privacy: { ...typo.bodyTiny, color: WHITE, textAlign: 'center', paddingHorizontal: L.edge * 2, textShadowColor: 'rgba(0,0,0,0.55)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },
+  // A text button, as everywhere in the app: no underline (a web link's mark), the app's button type.
+  skip: { ...typo.labelButton, color: WHITE, textShadowColor: 'rgba(0,0,0,0.55)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },
+  privacy: { ...typo.bodyTiny, color: WHITE, textAlign: 'center', alignSelf: 'stretch', paddingHorizontal: L.edge, textShadowColor: 'rgba(0,0,0,0.55)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },
   controls: { width: '100%', flexDirection: 'row', alignItems: 'center', paddingHorizontal: L.edge },
   side: { flex: 1, alignItems: 'flex-start' },
   sideRight: { alignItems: 'flex-end' },
   thumbWrap: { width: THUMB, height: THUMB },
   thumb: { width: THUMB, height: THUMB, borderRadius: THUMB / 2, overflow: 'hidden', backgroundColor: '#F6F4EF' },
   thumbImg: { width: '100%', height: '100%' },
+  thumbEmpty: { width: THUMB, height: THUMB, borderRadius: THUMB / 2, backgroundColor: color.slab2 },
   thumbPdf: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   count: { zIndex: 2, position: 'absolute', top: -4, right: -4, minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 5, backgroundColor: color.signal, alignItems: 'center', justifyContent: 'center' },
   countText: { ...typo.labelPill, color: color.onSignal },
@@ -725,7 +738,7 @@ const styles = StyleSheet.create({
   flash: { backgroundColor: WHITE },
   scrimSvg: { position: 'absolute', left: 0 },
   doneHit: { height: THUMB, width: DONE_W, alignItems: 'center', justifyContent: 'center' },
-  doneText: { ...typo.labelControl, color: WHITE },
+  doneText: { ...typo.labelControl, fontSize: 17, color: WHITE },
   doneOff: { opacity: 0.45 },
   ring: { position: 'absolute', top: 0, left: 0 },
   bracket: { position: 'absolute' },

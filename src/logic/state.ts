@@ -65,6 +65,8 @@ export interface AppState {
   onboarded: boolean;
   /** The phone number the driver signs in with, digits only. Prototype: kept on this phone. */
   phone: string | null;
+  /** Where claims go: the fleet manager's phone or email, as typed in the Send claim sheet. */
+  fleetContact?: string | null;
   /** Signed in: the texted code was entered. Signing out keeps everything else on the phone. */
   signedIn: boolean;
   /** What Docket calls the driver: the first setup step (Dan, 24 Nov: account first). */

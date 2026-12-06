@@ -71,14 +71,38 @@ export function fenceNotice(action: Exclude<FenceAction, null>, short: string, a
 
 export interface Reminder {
   /** Fixed ids, so scheduling again replaces instead of piling up. */
-  id: 'free-soon' | 'detention';
+  id: 'free-soon' | 'detention' | 'claim-unsent';
   /** Epoch ms. */
   at: number;
   title: string;
   body: string;
+  /** Where tapping it opens (Today when left out). */
+  url?: string;
 }
 
-export const REMINDER_IDS: Reminder['id'][] = ['free-soon', 'detention'];
+export const REMINDER_IDS: Reminder['id'][] = ['free-soon', 'detention', 'claim-unsent'];
+
+/** How long after leaving an unsent claim gets its reminder: inside the 24 to 48 hours many companies allow. */
+export const CLAIM_NUDGE_MS = 20 * 3600_000;
+
+/**
+ * One reminder for claims still unsent (Edward, 5 Dec: "what if you don't want to send it now"),
+ * timed from the oldest one's stop: many companies want a claim within a day or two. Real stops
+ * only (`leftAt` from the real clock); none once its time has passed.
+ */
+export function claimReminder(unsent: { name: string; owed: number; leftAt: number }[], nowMs: number): Reminder | null {
+  const due = unsent.map((u) => ({ ...u, at: u.leftAt + CLAIM_NUDGE_MS })).filter((u) => u.at > nowMs).sort((a, b) => a.at - b.at);
+  if (!due.length) return null;
+  const first = due[0];
+  const more = due.length - 1;
+  return {
+    id: 'claim-unsent',
+    at: first.at,
+    title: more ? `${due.length} claims not sent yet` : 'Claim not sent yet',
+    body: `$${first.owed.toFixed(2)} detention from ${first.name}${more ? ` and ${more} more` : ''}. Many companies want it within a day or two.`,
+    url: '/paycheck',
+  };
+}
 
 /** Reminders for a live stop at the dock, from the real clock. Nothing for prototype stops or times already past. */
 export function stopReminders(stop: Stop, rules: Rules, short: string, nowMs: number): Reminder[] {
@@ -96,7 +120,9 @@ export function stopReminders(stop: Stop, rules: Rules, short: string, nowMs: nu
       id: 'detention',
       at: ms(freeEnd),
       title: `Detention started at ${short}`,
-      body: `You're past free time. Docket is counting what you're owed.`,
+      // The moment the signed BOL starts to matter, and the phone is likely in a pocket: the ask
+      // goes here too, not only in Your times (Edward, 5 Dec).
+      body: `Docket is counting what you're owed. Get your BOL signed with in and out times before you leave.`,
     },
   ];
   return list.filter((r) => r.at > nowMs);
