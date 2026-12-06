@@ -137,6 +137,8 @@ export function settlementDue(cs: Claim[], now: number): { label: string; claims
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** "Oct 27" */
+const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
+
 export const shortDate = (ms: number) => {
   const d = new Date(ms);
   return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
@@ -235,7 +237,9 @@ export function stageWords(c: Claim): { chip: string; tone: 'flag' | 'plain' | '
     case 'unsent':
       return { chip: 'Not sent', tone: 'flag', note: 'Send the claim sheet to dispatch' };
     case 'waiting':
-      return { chip: `Sent ${shortDate(last('sent')!.at)}`, tone: 'plain', note: 'Waiting on a settlement' };
+      // The date only once it differs from the stop's (Edward, 6 Dec): "Sent Dec 6" over "Sun Dec 6"
+      // said the same day twice. Later it's what tells you how long it's been waiting.
+      return { chip: sameDay(last('sent')!.at, c.day) ? 'Sent' : `Sent ${shortDate(last('sent')!.at)}`, tone: 'plain', note: 'Waiting on a settlement' };
     case 'short':
       return { chip: c.paid > 0 ? `Paid ${money(c.paid)}` : 'Not on settlement', tone: 'flag', note: c.paid > 0 ? 'Paid less than owed' : c.missed > 1 ? `Missing from ${c.missed} settlements` : 'Often a settlement late' };
     case 'asked':

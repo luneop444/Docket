@@ -7,7 +7,7 @@ import { ClaimArt } from '../../components/Thumbs';
 import { ActionCard, Button, Card, Gap, T } from '../../components/ui';
 import { CameraIcon } from '../../components/Icons';
 import { isOpen, needsYou, stageWords, type Claim } from '../../logic/claims';
-import { dur, money } from '../../logic/format';
+import { clock, dur, money } from '../../logic/format';
 import { tooLong } from '../../logic/history';
 import { loadNo } from '../../logic/sampleData';
 import { useStore } from '../../state/AppStore';
@@ -46,6 +46,9 @@ export default function Claims() {
   // Even one with claim history: its total would be an impossible figure (a 104h stop read as
   // $5,651.25 owed, Edward, 1 Dec). Its steps stay saved and come back once it's fixed.
   const toFix = s.history.filter((h) => tooLong(h));
+  // Claims sharing a place, a day and a load number with another: only the time tells them apart.
+  const same = (c: Claim, d: Claim) => d.id !== c.id && d.load.name === c.load.name && d.day === c.day && loadNo(d.load) === loadNo(c.load);
+  const twins = new Set(claims.filter((c) => claims.some((d) => same(c, d))).map((c) => c.id));
   const oldest = open.length ? Math.max(...open.map((c) => Math.floor((now - c.day) / 864e5))) : 0;
 
   return (
@@ -73,7 +76,9 @@ export default function Claims() {
                 ? `${open.length} open claim${open.length > 1 ? 's' : ''}${oldest > 1 ? ` · oldest ${oldest} days` : ''}`
                 : 'Every claim is paid.'
             }
-            lit={owed > 0}
+            // Plain while a claim needs you, as the claim's own page goes plain then: lime light
+            // round the total said all was well over a red "Not sent" (Edward, 6 Dec).
+            lit={owed > 0 && !mine.length}
           />
         </>
       )}
@@ -84,7 +89,7 @@ export default function Claims() {
           <Gap h={24} />
           <T v="bodyStrong">Needs you</T>
           <Gap h={8} />
-          {mine.length ? <RailList>{mine.map((c) => <ClaimRow key={c.id} c={c} />)}</RailList> : null}
+          {mine.length ? <RailList>{mine.map((c) => <ClaimRow key={c.id} c={c} twin={twins.has(c.id)} />)}</RailList> : null}
           {toFix.length ? (
             <>
               {mine.length ? <Gap h={12} /> : null}
@@ -108,14 +113,15 @@ export default function Claims() {
             <T v="bodyStrong">Waiting on pay</T>
           </View>
           <Gap h={8} />
-          <RailList>{waiting.map((c) => <ClaimRow key={c.id} c={c} lit={c.id === fresh} />)}</RailList>
+          <RailList>{waiting.map((c) => <ClaimRow key={c.id} c={c} lit={c.id === fresh} twin={twins.has(c.id)} />)}</RailList>
           {/* The settlement check sits with the claims it checks: one scan of the weekly statement
               marks each of these paid or short, instead of opening them one by one. */}
           <Gap h={12} />
           <ActionCard
             icon={(c) => <CameraIcon c={c} />}
             label="Scan your settlement"
-            sub={`On payday, Docket marks ${waiting.length > 1 ? `these ${waiting.length} claims` : 'this claim'} paid or short`}
+            // One line: "paid or short" ended its sentence alone on the next one (Edward, 6 Dec).
+            sub={`Marks ${waiting.length > 1 ? `these ${waiting.length} claims` : 'this claim'} paid or short`}
             onPress={() => router.push('/settlement')}
           />
         </>
@@ -125,13 +131,13 @@ export default function Claims() {
           <Gap h={24} />
           <T v="bodyStrong">Paid</T>
           <Gap h={8} />
-          <RailList>{paid.map((c) => <ClaimRow key={c.id} c={c} />)}</RailList>
+          <RailList>{paid.map((c) => <ClaimRow key={c.id} c={c} twin={twins.has(c.id)} />)}</RailList>
         </>
       ) : null}
       {s.history.length ? (
         <>
           <Gap h={16} />
-          <Button label="All your stops · copy or export" variant="text" onPress={() => router.push('/history')} />
+          <Button label="All your stops" variant="text" onPress={() => router.push('/history')} />
         </>
       ) : null}
     </Screen>
@@ -143,7 +149,7 @@ export default function Claims() {
  * you, grey is waiting on them, lime is paid), the place with the amount on its right, where it
  * stands in a few words, and the day. What to do next lives on the claim, not here.
  */
-function ClaimRow({ c, lit }: { c: Claim; lit?: boolean }) {
+function ClaimRow({ c, lit, twin }: { c: Claim; lit?: boolean; twin?: boolean }) {
   const w = stageWords(c);
   const no = loadNo(c.load);
   const amount = money(c.stage === 'paid' ? c.owed : c.left);
@@ -159,7 +165,9 @@ function ClaimRow({ c, lit }: { c: Claim; lit?: boolean }) {
       // "Paid $20.00" alone, in red, read as good news: say it's short.
       line={c.stage === 'short' && c.paid > 0 ? `Short · paid ${money(c.paid)}` : w.chip}
       lineTone={flag ? 'flag' : undefined}
-      meta={no ? `${c.load.day} · Load ${no}` : c.load.day}
+      // When another claim has the same place, day and load, the time is what tells them apart
+      // (Edward, 6 Dec), in the load's place: all three didn't fit on one line.
+      meta={twin ? `${c.load.day} · ${clock(c.load.arrive)}` : no ? `${c.load.day} · Load ${no}` : c.load.day}
       accessibilityHint={w.note || undefined}
       onPress={() => router.push(`/claim?id=${encodeURIComponent(c.id)}`)}
       />
