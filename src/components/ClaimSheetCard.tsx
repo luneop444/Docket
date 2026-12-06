@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { Card, Gap, T } from './ui';
 import { TimesHead } from './Slab';
 import { type Claim } from '../logic/claims';
-import { clock, dur, durShort, money, rateShort } from '../logic/format';
+import { clock, dur, durShort, rateShort } from '../logic/format';
 import { useStore } from '../state/AppStore';
 import { currentClaimId } from '../state/currentClaim';
 import { color } from '../theme/tokens';
@@ -24,15 +24,16 @@ export function ClaimSheetCard({ c }: { c: Claim }) {
   const bol = current ? s.stop.bol : !!hist?.bol;
   // Paid claims are settled: their times stay as they were paid.
   const edit = c.stage === 'paid' ? undefined : current ? a.openFix : hist ? () => a.openFixLogged(c.id) : undefined;
+  // The same breakdown as Today's card once you've left (Edward, 6 Dec: seven equal rows of
+  // times, policy and facts read as a list, not as why it's that much). The times, then the
+  // sum: at the dock, minus free time, is the detention at your rate. The amount itself is the
+  // card above; the BOL is a fact about the sheet, so it's in the note.
   const rows: { k: string; v: string; strong?: boolean }[] = [
-    { k: 'Arrived', v: clock(l.arrive) },
-    { k: 'Left', v: clock(l.leave) },
-    ...(c.c.minus ? [{ k: 'Off-duty break', v: `${dur(c.c.minus)}, not counted` }] : []),
-    { k: 'Free time', v: `${durShort(r.free)} from ${r.start === 'appt' ? 'appointment' : 'arrival'}` },
-    { k: 'Rate', v: rateShort(r.rate) },
-    { k: 'Past free time', v: dur(c.c.paidMin) },
-    { k: 'BOL', v: bol ? 'Added' : 'None' },
-    { k: 'Owed', v: money(c.owed), strong: true },
+    { k: 'Times', v: `${clock(l.arrive)} – ${clock(l.leave)}` },
+    { k: 'At the dock', v: dur(l.leave - l.arrive) },
+    ...(c.c.minus ? [{ k: 'Off-duty break', v: dur(c.c.minus) }] : []),
+    { k: r.start === 'appt' ? 'Free time from appointment' : 'Free time', v: durShort(r.free) },
+    { k: `Detention at ${rateShort(r.rate)}`, v: dur(c.c.paidMin), strong: true },
   ];
   const card = (
     <Card>
@@ -57,7 +58,7 @@ export function ClaimSheetCard({ c }: { c: Claim }) {
         </View>
       ))}
       <Gap h={12} />
-      <T v="bodyTiny">Times are from your phone’s location at the facility.</T>
+      <T v="bodyTiny">{bol ? 'BOL added. ' : 'No BOL. '}Times are from your phone’s location.</T>
     </Card>
   );
   // The card is the times, so editing is on it, as on the stop summary: "Claim sheet · Edit",
