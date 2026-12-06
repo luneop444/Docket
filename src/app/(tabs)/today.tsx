@@ -1,4 +1,6 @@
-import { AmountCard, TimesHead } from '../../components/Slab';
+import { AmountCard, RailList, RailRow, TimesHead } from '../../components/Slab';
+import { ClaimArt } from '../../components/Thumbs';
+import { needsYou, stageWords } from '../../logic/claims';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { Fragment, useEffect, useRef } from 'react';
 import { Animated, Platform, StyleSheet, Text, View, type ViewInstance } from 'react-native';
@@ -74,6 +76,45 @@ export default function Today() {
 /* ---------- the current stop ---------- */
 
 /**
+ * Between stops, today's claims that need you, as the Claims tab's rows (Edward, 6 Dec): the
+ * only thing on the page a driver can act on, and claims have a 24 to 48 hour deadline. A
+ * today-so-far card went: none of it led to an action, and its money was on Claims already.
+ */
+function TodaySoFar() {
+  const claims = useClaims();
+  const day = new Date();
+  day.setHours(0, 0, 0, 0);
+  const fix = claims.filter((c) => c.day === day.getTime() && needsYou(c));
+  if (!fix.length) return null;
+  return (
+    <View>
+      {fix.length ? (
+        <>
+          <Gap h={40} />
+          <T v="bodyStrong">Needs you</T>
+          <Gap h={8} />
+          <RailList>
+            {fix.map((c) => (
+              <RailRow
+                key={c.id}
+                art={<ClaimArt stage={c.stage} />}
+                title={c.load.name}
+                figure={money(c.left)}
+                line={stageWords(c).chip}
+                lineTone="flag"
+                // Today's, so the time alone.
+                meta={clock(c.load.arrive)}
+                onPress={() => router.push(`/claim?id=${encodeURIComponent(c.id)}`)}
+              />
+            ))}
+          </RailList>
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+/**
  * Location finds the stops and nothing needs the load: when the clock starts at arrival, the
  * appointment time isn't needed. (Starting at the appointment, the load is what gives Docket it.)
  */
@@ -116,6 +157,7 @@ function NoStop() {
           <T v="h2">Watching for your next stop</T>
           <Gap h={6} />
           <T v="bodySmall" c={color.sub}>When you park, Docket asks if you’re loading.</T>
+          <TodaySoFar />
         </View>
       );
     }
