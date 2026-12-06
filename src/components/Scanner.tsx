@@ -330,7 +330,8 @@ export function Scanner({
             <Text style={styles.skip}>{skip.label}</Text>
           </Pressable>
         ) : null}
-        <Text style={styles.privacy}>Sent once to Claude to read. Not stored, and your company never sees it.</Text>
+        {/* One sentence a line, so neither ends on a line of its own. */}
+        <Text style={styles.privacy}>{'Claude reads it once and doesn’t keep it.\nYour company never sees it.'}</Text>
         <View style={styles.controls}>
           {/* After the iPhone's own camera (iOS 26): the shutter is a white disc on a liquid
               glass circle, the last shot sits in a circle to its left, and the other action is
@@ -696,19 +697,23 @@ const styles = StyleSheet.create({
   titleRow: { position: 'absolute', left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
   top: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: L.edge, gap: L.gap },
   circle: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  title: { ...typo.labelControl, color: WHITE },
+  // The screen's name, above the controls and the hint in weight and size, as iOS titles are
+  // (semibold 17); it was medium 15 under a semibold hint (Edward, 5 Dec: text hierarchy).
+  title: { ...typo.bodyStrong, color: WHITE },
   filePill: { height: 44, paddingHorizontal: L.gapL, flexDirection: 'row', alignItems: 'center', gap: 6 },
   fileText: { ...typo.labelControl, color: WHITE },
   pressed: { opacity: 0.6 },
   chipRow: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: L.chip, borderRadius: L.chip / 2, paddingHorizontal: L.gap },
   chipLocked: { backgroundColor: color.signal },
-  chipText: { ...typo.labelSmall, color: WHITE },
+  // The hint: the controls' size and weight (medium 15), under the title.
+  chipText: { ...typo.labelControl, color: WHITE },
   chipTextLocked: { color: color.onSignal },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', gap: L.gapL },
   // White with a soft shadow, like the camera's own labels: it reads over a light seat or a dark one.
   skipHit: { alignSelf: 'center', paddingVertical: 6, marginBottom: 8 },
-  skip: { ...typo.labelSmall, color: WHITE, textDecorationLine: 'underline', textShadowColor: 'rgba(0,0,0,0.55)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },
+  // A text button, as everywhere in the app: no underline (a web link's mark), the app's button type.
+  skip: { ...typo.labelButton, color: WHITE, textShadowColor: 'rgba(0,0,0,0.55)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },
   privacy: { ...typo.bodyTiny, color: WHITE, textAlign: 'center', paddingHorizontal: L.edge * 2, textShadowColor: 'rgba(0,0,0,0.55)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },
   controls: { width: '100%', flexDirection: 'row', alignItems: 'center', paddingHorizontal: L.edge },
   side: { flex: 1, alignItems: 'flex-start' },
