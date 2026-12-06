@@ -31,6 +31,15 @@ const toWhite = (rgb: string, share: number) =>
  * then a gradient band along the bottom edge only, 1 Dec.)
  * Put it first inside the card, so the content sits on top.
  */
+/**
+ * The masked glow layers stay out of the glass's page picture. The picture (html2canvas) can't
+ * draw a CSS mask, so it drew the inset glow unfaded on every edge, and on the iPhone without its
+ * blur: a hard lime band down the card's left side that doesn't exist on screen. Glass in the
+ * card bent that band into half the Scan settlement pill (Edward, 6 Dec). Without them the
+ * picture keeps the glow's gradient fill (Glow below), which it draws as the screen does.
+ */
+const NOT_IN_PICTURE = { dataSet: { noglass: '1' } } as object;
+
 export function EdgeLight({ at, to, small, tone = 'lime', rim = true }: { at: number; to?: number; small?: boolean; tone?: 'lime' | 'flag'; rim?: boolean }) {
   const g = tone === 'flag' ? flagGlow : paidGlow;
   if (!g) return null;
@@ -52,11 +61,13 @@ export function EdgeLight({ at, to, small, tone = 'lime', rim = true }: { at: nu
           styles.light,
           { boxShadow: small ? g.edgeSmall : g.edge, maskImage: fade, WebkitMaskImage: fade } as object,
         ]}
+        {...NOT_IN_PICTURE}
       />
       {hot ? (
         <View
           pointerEvents="none"
           style={[StyleSheet.absoluteFill, styles.light, { boxShadow: hot, maskImage: hotFade, WebkitMaskImage: hotFade } as object]}
+          {...NOT_IN_PICTURE}
         />
       ) : null}
       </Glow>
