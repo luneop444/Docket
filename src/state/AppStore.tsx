@@ -19,7 +19,7 @@ import { toLogged, upsert, type LoggedStop } from '../logic/history';
 import { SIM_MINUTES_PER_SECOND, START_NOW } from '../logic/sampleData';
 import { demoClaimLoad } from './demoClaim';
 import { currentClaimId } from './currentClaim';
-import { markFresh } from './freshClaim';
+import { markFresh, unmarkFresh } from './freshClaim';
 import { router } from 'expo-router';
 import {
   parseState,
@@ -380,6 +380,8 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
           return { ...s, claims: { ...s.claims, [id]: [...(s.claims[id] ?? c?.events ?? []), { k: 'paid', at: Date.now() }] } };
         });
         done();
+        // Lit in Paid when Claims is next on screen.
+        markFresh(id);
         // One tap closes it at the full amount, so it can be taken back (Edward, 6 Dec: a pill now).
         toast('Marked paid.', true);
       },
@@ -436,6 +438,7 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
         const p = unpaid.current;
         unpaid.current = null;
         if (p) {
+          unmarkFresh(p.id);
           setS((s) => {
             const claims = { ...s.claims } as Record<string, unknown>;
             if (p.log === undefined) delete claims[p.id];

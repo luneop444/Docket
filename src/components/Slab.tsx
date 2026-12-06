@@ -2,6 +2,8 @@ import { Children, createContext, isValidElement, useContext, useState, type Rea
 import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { color, paidGlow, type } from '../theme/tokens';
 import { EdgeLight } from './EdgeLight';
+import { RollText } from './RollText';
+import { Swap } from './Swap';
 import { ChevronRight, PencilIcon } from './Icons';
 import { GlassTuneCtx, NO_TUNE } from './backdrop';
 import { LiquidGroup, LiquidPill } from './LiquidGlass';
@@ -51,14 +53,26 @@ export function SlabRow({
  * needed). `split` and `dim` are kept so callers don't change; they no longer dim anything.
  */
 export function Figure({ text, style }: { text: string; split?: number; style: StyleProp<TextStyle>; dim?: string }) {
+  // Rolls when it changes, as Today's amount does (Edward, 6 Dec: the Claims total and a claim's
+  // amount snapped to a new value after Mark paid, a scan or a fixed time).
+  // Shrinks to fit its line, as iOS's adjustsFontSizeToFit does: on the web that prop did
+  // nothing, and a total like $662.40 was cut to "$662...." (measured at 393pt).
+  const flat = (StyleSheet.flatten(style) ?? {}) as TextStyle;
+  const size = flat.fontSize ?? 0;
+  const [box, setBox] = useState(0);
+  const [natural, setNatural] = useState(0);
+  const k = box && natural > box ? box / natural : 1;
+  const fitted: StyleProp<TextStyle> =
+    k < 1 ? [style, styles.tabular, { fontSize: size * k, lineHeight: flat.lineHeight ? flat.lineHeight * k : undefined }] : [style, styles.tabular];
   // A "$" carries side space of its own, about 0.085 of the size (4pt at 48), so a big figure
   // sat in from the text above and below it. Pulled back to line up by eye (measured, 3 Dec).
-  const size = StyleSheet.flatten(style)?.fontSize ?? 0;
-  const pull = text.startsWith('$') ? -Math.round(size * 0.085) : 0;
+  const pull = text.startsWith('$') ? -Math.round(size * k * 0.085) : 0;
   return (
-    <Text style={[style, pull ? { marginLeft: pull } : null]} numberOfLines={1} adjustsFontSizeToFit accessibilityRole="text">
-      {text}
-    </Text>
+    <View style={styles.figureBox} onLayout={(e) => setBox(Math.floor(e.nativeEvent.layout.width - pull))}>
+      <View style={[styles.figureRow, pull ? { marginLeft: pull } : null]} onLayout={(e) => setNatural(e.nativeEvent.layout.width / k)}>
+        <RollText text={text} style={fitted} />
+      </View>
+    </View>
   );
 }
 
@@ -201,7 +215,15 @@ export function AmountCard({
   return (
     <GlowCard tone={lit ? 'lit' : 'plain'} style={[lit ? styles.litAmount : styles.plainAmount, action && styles.withAction]}>
       <View accessible accessibilityLabel={`${label}, ${amount}${basis ? `. ${basis}` : ''}`}>
-        <Text style={[type.bodySmall, { color: labelColor ?? color.sub }]}>{label}</Text>
+        {/* The status moves when it changes (Mark paid: "Owed to you · Sent" to a lime "Paid in
+            full"), the same drift as a rolling digit, so the moment is seen (Edward, 6 Dec). */}
+        <Swap
+          k={`${labelColor ?? color.sub}|${label}`}
+          render={(k) => {
+            const cut = k.indexOf('|');
+            return <Text style={[type.bodySmall, { color: k.slice(0, cut) }]}>{k.slice(cut + 1)}</Text>;
+          }}
+        />
         <Figure text={amount} style={[type.displayTimer, styles.amount]} />
         {basis ? (
           <Text style={[type.bodySmall, styles.basis, { color: color.sub }]}>{basis}</Text>
@@ -326,6 +348,9 @@ export function GlowCard({ children, tone = 'lit', style }: { children: ReactNod
 }
 
 const styles = StyleSheet.create({
+  figureBox: { alignSelf: 'stretch' },
+  figureRow: { alignSelf: 'flex-start' },
+  tabular: { fontVariant: ['tabular-nums'] },
   timesHead: { height: 32, marginBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   actionWrap: { marginTop: 20, alignItems: 'flex-start' },
   actionHit: { height: ACTION_H, borderRadius: ACTION_H / 2 },
