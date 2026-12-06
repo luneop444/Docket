@@ -2,7 +2,7 @@ import { Children, createContext, isValidElement, useContext, useState, type Rea
 import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { color, paidGlow, type } from '../theme/tokens';
 import { EdgeLight } from './EdgeLight';
-import { ChevronRight } from './Icons';
+import { ChevronRight, PencilIcon } from './Icons';
 import { GlassTuneCtx, NO_TUNE } from './backdrop';
 import { LiquidGroup, LiquidPill } from './LiquidGlass';
 import { Tappable } from './Tappable';
@@ -293,6 +293,7 @@ export function GlassEditPill() {
         </View>
       ) : null}
       <View style={styles.editLabel} {...NO_PICTURE} onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
+        <PencilIcon c={color.ink} size={13} />
         <Text style={[type.labelSmall, { color: color.ink }]}>Edit</Text>
       </View>
     </View>
@@ -320,7 +321,8 @@ const styles = StyleSheet.create({
   // read as sliding off the card. Left-aligned with the label and figure: one edge, not two.
   withAction: { paddingBottom: 24 },
   editWrap: { height: 32 },
-  editLabel: { height: 32, paddingHorizontal: 14, justifyContent: 'center' },
+  // SF Symbols' pencil before the label, as iOS pairs an icon with a button's word.
+  editLabel: { height: 32, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 5 },
   go: { alignItems: 'center', justifyContent: 'center' },
   slab: {
     flexDirection: 'row',
