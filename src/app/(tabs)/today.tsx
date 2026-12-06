@@ -578,7 +578,8 @@ function Line({ k, v, strong, last }: { k: string; v: string; strong?: boolean; 
   return (
     <View style={[styles.line, last && styles.lineLast]}>
       <T v="body" c={strong ? color.ink : color.sub} style={styles.flex}>{k}</T>
-      <T v={strong ? 'bodyStrong' : 'body'} c={color.ink}>{v}</T>
+      {/* Rolls when a fixed time changes it, as the amount above does (Edward, 6 Dec). */}
+      <RollText text={v} style={[type[strong ? 'bodyStrong' : 'body'], { color: color.ink }]} />
     </View>
   );
 }
