@@ -267,6 +267,16 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
        * goes back to watching for the next one. Leaving it on screen read as Done not working
        * (Edward, 5 Dec). The day's load is finished with it, unless it repeats (same stops).
        */
+      /**
+       * Not sending the claim now: the stop is already logged with its claim, so Today goes back to
+       * watching and the claim waits in Claims (shown there, lit), with a reminder before the usual
+       * deadline.
+       */
+      sendLater: () => {
+        // A prototype stop's claim exists only while the stop does (demoClaimLoad): it stays.
+        setS((s) => (s.stop.live ? { ...s, stop: freshStop(), load: s.load?.recurring ? s.load : null } : s));
+        toast('It’s here when you’re ready to send it.');
+      },
       finishStop: () => {
         setS((s) => {
           const saved = saveToHistory({ ...s, stop: { ...s.stop, bol: false, phase: 'logged' } });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import {
+  claimReminder,
   fenceAction,
   fenceNotice,
   fenceRegions,
@@ -93,5 +94,25 @@ describe('stopReminders', () => {
   it('nothing for a prototype stop or when not at the dock', () => {
     expect(stopReminders({ ...freshStop(), phase: 'dock', arrive: 600 }, rules, 'X', 0)).toEqual([]);
     expect(stopReminders(freshStop(), rules, 'X', 0)).toEqual([]);
+  });
+});
+
+describe('claimReminder', () => {
+  const H = 3600_000;
+  it('nudges 20h after the oldest unsent stop, naming how many', () => {
+    const r = claimReminder(
+      [
+        { name: 'Harbor Foods DC', owed: 16, leftAt: 10 * H },
+        { name: 'Kroger', owed: 30, leftAt: 2 * H },
+      ],
+      5 * H,
+    );
+    expect(r?.at).toBe(22 * H);
+    expect(r?.title).toBe('2 claims not sent yet');
+    expect(r?.body).toBe('$30.00 detention from Kroger and 1 more. Many companies want it within a day or two.');
+    expect(r?.url).toBe('/paycheck');
+  });
+  it('skips a nudge whose time has passed', () => {
+    expect(claimReminder([{ name: 'A', owed: 5, leftAt: 0 }], 21 * H)).toBeNull();
   });
 });

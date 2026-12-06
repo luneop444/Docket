@@ -66,7 +66,7 @@ export default function StopSummary() {
   // Owed detention: the claim goes to dispatch from here, while the deadline is far off.
   const id = currentClaimId(s);
   const claim = useClaims().find((c) => c.id === id);
-  const sendClaim = useSendClaim(claim);
+  const { send: sendClaim, later: sendLater } = useSendClaim(claim);
   const sendable = claim && claim.stage === 'unsent';
   // The BOL's own wait, when it has both times.
   const bolWait = bol && bol.in != null && bol.out != null && bol.out >= bol.in ? bol.out - bol.in : null;
@@ -195,10 +195,10 @@ export default function StopSummary() {
           <Button label="Not now" variant="text" onPress={() => router.navigate('/today')} />
         </>
       ) : sendable ? (
-        <Button
-          label="Send claim to dispatch"
-          onPress={sendClaim}
-        />
+        <>
+          <Button label="Send claim to dispatch" onPress={sendClaim} />
+          <Button label="Send later" variant="text" onPress={sendLater} />
+        </>
       ) : (
         <Button label="Done" onPress={() => router.navigate('/today')} />
       )}

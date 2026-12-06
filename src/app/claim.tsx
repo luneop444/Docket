@@ -24,7 +24,7 @@ export default function ClaimDetail() {
   const { s, a } = useStore();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const c = useClaims().find((x) => x.id === id);
-  const sendClaim = useSendClaim(c);
+  const { send: sendClaim } = useSendClaim(c);
   const [removing, setRemoving] = useState(false);
   const now = useNow();
   const back = () => (router.canGoBack() ? router.back() : router.navigate('/paycheck'));

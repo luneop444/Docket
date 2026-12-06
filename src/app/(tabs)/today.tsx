@@ -430,7 +430,7 @@ function Finished() {
   const leave = st.leave ?? s.now;
   const id = currentClaimId(s);
   const claim = useClaims().find((x) => x.id === id);
-  const sendClaim = useSendClaim(claim);
+  const { send: sendClaim, later: sendLater } = useSendClaim(claim);
   const freeUsed = Math.max(0, Math.min(leave, c.freeEnd) - c.start);
   const freeAll = Math.max(0, c.freeEnd - c.start);
   // Done inside free time: nothing to claim, so nothing to prove. No BOL, no claim, no summary
@@ -511,8 +511,9 @@ function Finished() {
       ) : claim?.stage === 'unsent' ? (
         <>
           <Button label="Send claim to dispatch" onPress={sendClaim} />
-          <Gap h={8} />
-          <T v="bodyTiny">Many companies set a 24 to 48 hour deadline for detention claims.</T>
+          {/* Not now is a choice, said as one (Edward, 5 Dec). The claim waits in Claims, and a
+              reminder comes before the usual 24 to 48 hour deadline, so that line goes. */}
+          <Button label="Send later" variant="text" onPress={sendLater} />
         </>
       ) : claim ? (
         <Button label="See the claim" variant="quiet" onPress={() => router.push(`/claim?id=${encodeURIComponent(claim.id)}`)} />

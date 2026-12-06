@@ -23,10 +23,19 @@ export function useSendClaim(c: Claim | undefined) {
     if (router.canDismiss()) router.dismissAll();
     router.navigate('/paycheck');
   }, [sends, c]);
-  return () => {
+  const send = () => {
     if (!c) return;
     const hist = s.history.find((h) => h.id === c.id);
     const bol = c.id === currentClaimId(s) ? s.stop.bol : !!hist?.bol;
     a.openClaimMessage([c.id], 'sent', claimSheetText(c, s.rules, !!bol));
   };
+  /** Not now: to Claims with the claim lit, so you see where it waits (as after a send). */
+  const later = () => {
+    if (!c) return;
+    a.sendLater();
+    markFresh(c.id);
+    if (router.canDismiss()) router.dismissAll();
+    router.navigate('/paycheck');
+  };
+  return { send, later };
 }

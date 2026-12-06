@@ -19,11 +19,13 @@ import {
   fenceAction,
   fenceNotice,
   fenceRegions,
+  claimReminder,
   REMINDER_IDS,
   stopReminders,
   type FenceContext,
   type FenceRecord,
 } from '../logic/background';
+import { claimsOf } from '../logic/claims';
 import { parseState, placeOf, STORAGE_KEY, type AppState } from '../logic/state';
 
 export const FENCE_TASK = 'docket-fences';
@@ -134,12 +136,23 @@ export async function syncReminders(s: AppState): Promise<void> {
   if (!NATIVE) return;
   try {
     await Promise.all(REMINDER_IDS.map((id) => Notifications.cancelScheduledNotificationAsync(id).catch(() => {})));
-    const list = stopReminders(s.stop, s.rules, placeOf(s.load).short, Date.now());
+    const now = Date.now();
+    const list = stopReminders(s.stop, s.rules, placeOf(s.load).short, now);
+    // Unsent claims (history holds real stops only): one nudge before the usual deadline.
+    const unsent = claimsOf(s.history, s.rules, s.claims, null)
+      .filter((c) => c.stage === 'unsent')
+      .map((c) => {
+        const h = s.history.find((x) => x.id === c.id);
+        return h ? { name: c.load.name, owed: c.owed, leftAt: h.dayStart + h.leave * 60000 } : null;
+      })
+      .filter((x): x is { name: string; owed: number; leftAt: number } => !!x);
+    const nudge = claimReminder(unsent, now);
+    if (nudge) list.push(nudge);
     if (!list.length || !(await Notifications.getPermissionsAsync()).granted) return;
     for (const r of list) {
       await Notifications.scheduleNotificationAsync({
         identifier: r.id,
-        content: { title: r.title, body: r.body, data: { url: '/today' } },
+        content: { title: r.title, body: r.body, data: { url: r.url ?? '/today' } },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(r.at) },
       });
     }
