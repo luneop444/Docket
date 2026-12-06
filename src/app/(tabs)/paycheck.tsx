@@ -81,9 +81,9 @@ export default function Claims() {
             // Lit whenever something's owed, a claim needing you or not (Edward, 6 Dec: keep the
             // glow): the total is money earned; the red row under it says what needs doing.
             lit={owed > 0}
-            // The settlement scan in the total's head (Edward, 6 Dec): from Claims a scan checks
+            // The settlement scan in the total's foot (Edward, 6 Dec): from Claims a scan checks
             // every open claim, Needs you as well as Waiting on pay, so it acts on this total.
-            action={checkable ? { label: 'Scan settlement', icon: (c) => <CameraIcon c={c} size={15} />, onPress: () => router.push('/settlement') } : undefined}
+            action={checkable ? { label: 'Scan settlement', icon: (c) => <CameraIcon c={c} size={18} />, onPress: () => router.push('/settlement') } : undefined}
           />
         </>
       )}
