@@ -278,8 +278,7 @@ function Outcome({ c, e, unmatched }: { c: Claim; e?: Extract<ClaimEvent, { k: '
   if (unmatched || !e) return <Chip text="Not found" />;
   if (e.whole) return <Chip text="Not confirmed" />;
   if (e.got >= c.left - 0.005) return <Chip text={`Paid ${money(e.got)}`} tone="lime" />;
-  // R2-P3 read a red "Paid $x of $y" as unpaid. Lead with what's short, so red only ever means short.
-  if (e.got > 0) return <Chip text={`${money(c.left - e.got)} short`} tone="flag" />;
+  if (e.got > 0) return <Chip text={`Paid ${money(e.got)} of ${money(c.left)}`} tone="flag" />;
   return <Chip text="Not on it" tone="flag" />;
 }
 
