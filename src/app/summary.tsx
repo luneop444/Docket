@@ -103,7 +103,8 @@ export default function StopSummary() {
   // The line under the table: said only when there's something to say.
   const note = [
     !st.bol ? 'No BOL added. These are your times.' : !showBol ? `No times read off the BOL.${st.bolTimes?.note ? ` ${st.bolTimes.note}` : ''}` : '',
-    off ? 'Your company may pay by the BOL. If your time is the right one, keep it.' : '',
+    // One short line (Edward, 6 Dec: "more scannable"): the red and the Owed row already say it's off.
+    off ? 'Your company may pay by the BOL.' : '',
     orig ? 'You fixed a time. The original is kept.' : '',
   ]
     .filter(Boolean)
