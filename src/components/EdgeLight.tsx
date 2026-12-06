@@ -35,11 +35,11 @@ const toWhite = (rgb: string, share: number) =>
  * How the glow's masked layers are drawn in the glass's page picture. html2canvas can't draw a
  * CSS mask, so it drew the inset glow unfaded on every edge: a lime band down the card's left
  * side that isn't on screen, which the Scan settlement pill bent into half itself (Edward, 6
- * Dec). Leaving the layers out instead left the picture far dimmer than the screen, and the glass
- * flat. So the picture swaps each for what it looks like on screen: a band of the glow's colour
- * up from the card's bottom edge, full at the edge and gone 44pt up (the 40px glow, 4px rim).
+ * Dec). A bottom band in its place was right for that card and wrong for Today's, where the light
+ * runs up both sides behind the tab bar, so the bar went flat. So the picture paints the layer
+ * itself, as the browser does: the same inset shadows, faded by the same mask (pagePicture.ts).
  */
-const inPicture = (rgb: string) => ({ dataSet: { pictureglow: `linear-gradient(to top, rgba(${rgb},0.95) 0px, rgba(${rgb},0.5) 12px, rgba(${rgb},0.15) 28px, rgba(${rgb},0) 44px)` } }) as object;
+const inPicture = (shadow: string, from: number, to: number) => ({ dataSet: { pictureglow: JSON.stringify({ shadow, from, to }) } }) as object;
 
 export function EdgeLight({ at, to, small, tone = 'lime', rim = true }: { at: number; to?: number; small?: boolean; tone?: 'lime' | 'flag'; rim?: boolean }) {
   const g = tone === 'flag' ? flagGlow : paidGlow;
@@ -62,13 +62,13 @@ export function EdgeLight({ at, to, small, tone = 'lime', rim = true }: { at: nu
           styles.light,
           { boxShadow: small ? g.edgeSmall : g.edge, maskImage: fade, WebkitMaskImage: fade } as object,
         ]}
-        {...inPicture(g.rgb)}
+        {...inPicture(small ? g.edgeSmall : g.edge, a, b)}
       />
       {hot ? (
         <View
           pointerEvents="none"
           style={[StyleSheet.absoluteFill, styles.light, { boxShadow: hot, maskImage: hotFade, WebkitMaskImage: hotFade } as object]}
-          {...inPicture(g.rgb)}
+          {...inPicture(hot, hotFrom, 100)}
         />
       ) : null}
       </Glow>
