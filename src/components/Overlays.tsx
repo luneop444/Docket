@@ -364,6 +364,22 @@ function FixSheet({ draft: start, id }: { draft: FixDraft; id?: string }) {
           }}
         />
       ) : null}
+      {/* A stop in history: removing it is part of editing its record, as deleting is at the
+          foot of editing an event in Calendar. It was a third loose link at the foot of the claim
+          page (Edward, 6 Dec). Two taps, like Cancel above. */}
+      {logged ? (
+        <Button
+          label={sure ? 'Tap again to remove this stop' : 'Not a real stop? Remove it'}
+          variant="text"
+          onPress={() => {
+            if (!sure) return setSure(true);
+            a.closeSheet();
+            a.removeLogged(logged.id);
+            if (router.canDismiss()) router.dismissAll();
+            router.navigate('/paycheck');
+          }}
+        />
+      ) : null}
     </SheetShell>
   );
 }
