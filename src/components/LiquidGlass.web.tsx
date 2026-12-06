@@ -17,8 +17,8 @@ import { protoColor } from '../theme/tokens';
  */
 
 interface Rec {
-  /** Over the live camera: the small frame of the video under this glass, and when its tint was last measured. */
-  cam?: { cv: HTMLCanvasElement; tintAt: number };
+  /** Over the live camera: the shared frame it last uploaded, and when its tint was last measured. */
+  cam?: { n: number; tintAt: number };
   el: HTMLDivElement;
   cv: HTMLCanvasElement;
   w: number;
@@ -55,10 +55,11 @@ export function LiquidGroup({ children }: { children: ReactNode }) {
 
   const frame = useCallback(() => {
     const p = pic.current, el = content.current;
-    // Over the live camera: straight from the video, every frame (liveFrame below).
+    // Over the live camera: straight from the video, each new camera frame (liveFrame below).
     const vid = scene.current && el?.isConnected ? playingVideo(el) : null;
-    if (vid) {
-      for (const r of recs.current) liveFrame(r, vid, scale, tune);
+    if (vid && el) {
+      const shot = camFrame(vid, el);
+      if (shot) for (const r of recs.current) liveFrame(r, shot, scale, tune);
       return;
     }
     if (!p || !el || !el.isConnected) return;
@@ -157,26 +158,40 @@ export function LiquidGroup({ children }: { children: ReactNode }) {
     return () => document.removeEventListener(REPICTURE_EVENT, again);
   }, [backdrop, load]);
 
-  // Over the live camera, the glass follows it every frame (about 30 a second), from the video
-  // itself: re-picturing the whole scene and frosting it on the CPU took most of a second on an
-  // iPhone, so the pills updated in slow steps (Edward, 5 Dec).
+  // Over the live camera the glass follows it, frame for frame: it redraws when the camera has
+  // a new frame (requestVideoFrameCallback), not on a timer of its own. A 30ms throttle on the
+  // screen's frames gave uneven steps (33, 17, 33ms) against the camera's own 30 a second.
   useEffect(() => {
     if (!backdrop) return;
     let raf = 0;
-    let last = 0;
-    const tick = (t: number) => {
-      raf = requestAnimationFrame(tick);
-      if (t - last < 30) return;
-      last = t;
+    let vfc = 0;
+    let vid: HTMLVideoElement | null = null;
+    let gone = false;
+    const onFrame = () => {
+      if (gone) return;
       const c = content.current ?? backdrop.current;
-      if (!c || !playingVideo(c)) return;
-      content.current = c;
-      scene.current = true;
-      setLive(true);
-      frame();
+      const v = c ? playingVideo(c) : null;
+      if (c && v) {
+        content.current = c;
+        scene.current = true;
+        setLive(true);
+        frame();
+      }
+      watch();
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    const watch = () => {
+      const c = content.current ?? backdrop.current;
+      const v = c?.querySelector('video') ?? null;
+      vid = v;
+      if (v && 'requestVideoFrameCallback' in v) vfc = (v as VideoWithFrames).requestVideoFrameCallback(onFrame);
+      else raf = requestAnimationFrame(onFrame);
+    };
+    watch();
+    return () => {
+      gone = true;
+      cancelAnimationFrame(raf);
+      if (vid && 'cancelVideoFrameCallback' in vid) (vid as VideoWithFrames).cancelVideoFrameCallback(vfc);
+    };
   }, [backdrop, frame]);
 
   // A new picture when the content changes size; the old one stays until it's in.
@@ -354,43 +369,74 @@ function playingVideo(el: HTMLElement): HTMLVideoElement | null {
   return v && v.videoWidth > 0 && !v.paused ? v : null;
 }
 
+type VideoWithFrames = HTMLVideoElement & {
+  requestVideoFrameCallback(cb: () => void): number;
+  cancelVideoFrameCallback(id: number): void;
+};
+
+/** The scene's camera frame, small and frosted by its size, shared by every glass over it. */
+interface CamShot {
+  cv: HTMLCanvasElement;
+  /** Counts frames drawn, so each glass uploads a frame once. */
+  n: number;
+  /** The scene on screen, which the small frame covers. */
+  rect: DOMRect;
+}
+const shots = new WeakMap<HTMLVideoElement, CamShot & { at: number }>();
+/** A sixth of the size: the GPU's upscale frosts it about as much as the scene's picture was. */
+const CAM_DOWN = 6;
+
 /**
- * One glass over the live camera, this frame: the video under it (and the edge its rim reads)
- * drawn small, so the GPU's upscale frosts it, then the scrim the scene has outside the frame.
- * A sixth of the size is about the frost the scene's picture had.
+ * The camera's current frame, drawn once for all the glass over it: the whole scene at a sixth
+ * of its size, with the scrim the scene has outside the frame. One small draw per camera frame
+ * instead of one per pill, on a canvas the GPU keeps (no read-back each frame: reading a 1080p
+ * frame back for every pill was what an iPhone couldn't keep up with).
  */
-function liveFrame(r: Rec, v: HTMLVideoElement, scale: number, tune: GlassTune) {
-  const b = r.el.getBoundingClientRect();
-  if (!b.width || !b.height) return;
-  const reach = glassReach(r.h);
-  const R = { x: b.left - reach, y: b.top - reach, w: b.width + reach * 2, h: b.height + reach * 2 };
-  const DOWN = 6;
-  const cw = Math.max(4, Math.round(R.w / DOWN)), ch = Math.max(4, Math.round(R.h / DOWN));
-  if (!r.cam) r.cam = { cv: document.createElement('canvas'), tintAt: 0 };
-  const cv = r.cam.cv;
-  if (cv.width !== cw || cv.height !== ch) {
-    cv.width = cw;
-    cv.height = ch;
+function camFrame(v: HTMLVideoElement, scene: HTMLElement): CamShot | null {
+  const now = performance.now();
+  const had = shots.get(v);
+  // Already drawn this camera frame by another glass on the scene.
+  if (had && now - had.at < 8) return had;
+  const rect = scene.getBoundingClientRect();
+  if (!rect.width || !rect.height || !v.videoWidth) return null;
+  const cw = Math.max(8, Math.round(rect.width / CAM_DOWN)), ch = Math.max(8, Math.round(rect.height / CAM_DOWN));
+  const shot = had ?? { cv: document.createElement('canvas'), n: 0, rect, at: 0 };
+  if (shot.cv.width !== cw || shot.cv.height !== ch) {
+    shot.cv.width = cw;
+    shot.cv.height = ch;
   }
-  const g = cv.getContext('2d', { willReadFrequently: true });
-  if (!g) return;
-  // Where the video's image is on screen (object-fit: cover), in this small canvas's units.
+  const g = shot.cv.getContext('2d');
+  if (!g) return null;
   const vr = v.getBoundingClientRect();
   const k = Math.max(vr.width / v.videoWidth, vr.height / v.videoHeight);
   const iw = v.videoWidth * k, ih = v.videoHeight * k;
-  const ox = vr.left + (vr.width - iw) / 2, oy = vr.top + (vr.height - ih) / 2;
-  const to = cw / R.w;
+  const to = cw / rect.width;
   g.fillStyle = '#000';
   g.fillRect(0, 0, cw, ch);
   try {
-    g.drawImage(v, (ox - R.x) * to, (oy - R.y) * to, iw * to, ih * to);
+    g.drawImage(v, (vr.left + (vr.width - iw) / 2 - rect.left) * to, (vr.top + (vr.height - ih) / 2 - rect.top) * to, iw * to, ih * to);
   } catch {
-    return;
+    return null;
   }
   g.fillStyle = protoColor.scrim;
   g.fillRect(0, 0, cw, ch);
-  r.g.setPage(cv);
-  r.slice = null;
+  shot.rect = rect;
+  shot.n++;
+  shot.at = now;
+  shots.set(v, shot);
+  return shot;
+}
+
+/** One glass over the live camera: the shared small frame, uploaded once per frame, then drawn. */
+function liveFrame(r: Rec, shot: CamShot, scale: number, tune: GlassTune) {
+  const b = r.el.getBoundingClientRect();
+  if (!b.width || !b.height) return;
+  if (!r.cam) r.cam = { n: -1, tintAt: 0 };
+  if (r.cam.n !== shot.n) {
+    r.g.setPage(shot.cv);
+    r.cam.n = shot.n;
+    r.slice = null;
+  }
   // The tint follows what the camera sees, measured a few times a second, not every frame.
   const now = performance.now();
   if (r.tint && now - r.cam.tintAt > 400) {
@@ -398,11 +444,13 @@ function liveFrame(r: Rec, v: HTMLVideoElement, scale: number, tune: GlassTune) 
     r.cam.tintAt = now;
   }
   if (!r.g.ready()) return;
+  const sr = shot.rect;
+  const to = shot.cv.width / sr.width;
   const at: [number, number] = [b.left, b.top], size: [number, number] = [b.width, b.height];
-  const fake: Slice = { top: 0, height: R.h, canvas: cv };
+  const whole: Slice = { top: 0, height: sr.height, canvas: shot.cv };
   r.g.draw({
-    pageOrigin: [R.x, R.y],
-    pageSize: [R.w, R.h],
+    pageOrigin: [sr.left, sr.top],
+    pageSize: [sr.width, sr.height],
     barOrigin: at,
     barSize: size,
     pillOrigin: at,
@@ -415,7 +463,7 @@ function liveFrame(r: Rec, v: HTMLVideoElement, scale: number, tune: GlassTune) 
     chroma: chromaTimes(tune.split),
     spec: SPEC,
     barTint: tune.adapt
-      ? tintFor(r, fake, to, reach, reach, b.width, b.height, tune.adapt)
+      ? tintFor(r, whole, to, b.left - sr.left, b.top - sr.top, b.width, b.height, tune.adapt)
       : tune.tint == null
         ? BAR_TINT_GL
         : [BAR_TINT_GL[0], BAR_TINT_GL[1], BAR_TINT_GL[2], tune.tint],
