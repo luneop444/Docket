@@ -1,8 +1,10 @@
-import { Children, createContext, isValidElement, useContext, type ReactNode } from 'react';
+import { Children, createContext, isValidElement, useContext, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { color, paidGlow, type } from '../theme/tokens';
 import { EdgeLight } from './EdgeLight';
 import { ChevronRight } from './Icons';
+import { GlassTuneCtx, NO_TUNE, type GlassTune } from './backdrop';
+import { LiquidGroup, LiquidPill } from './LiquidGlass';
 import { Tappable } from './Tappable';
 import { MARK_W } from './CompanyMark';
 
@@ -181,15 +183,22 @@ export function AmountCard({
   amount,
   basis,
   lit = true,
+  action,
 }: {
   label: string;
   labelColor?: string;
   amount: string;
   basis?: string;
   lit?: boolean;
+  /**
+   * One action on the amount (Claims' Scan settlement): a glass pill centred under the figure,
+   * over the card's lime glow, as in Edward's reference (6 Dec: a play pill floating in the foot
+   * of a lit card). The glow gives the glass something to bend; on a flat card it would be grey.
+   */
+  action?: { label: string; icon: (c: string) => ReactNode; onPress: () => void };
 }) {
   return (
-    <GlowCard tone={lit ? 'lit' : 'plain'} style={lit ? styles.litAmount : styles.plainAmount}>
+    <GlowCard tone={lit ? 'lit' : 'plain'} style={[lit ? styles.litAmount : styles.plainAmount, action && styles.withAction]}>
       <View accessible accessibilityLabel={`${label}, ${amount}${basis ? `. ${basis}` : ''}`}>
         <Text style={[type.bodySmall, { color: labelColor ?? color.sub }]}>{label}</Text>
         <Figure text={amount} style={[type.displayTimer, styles.amount]} />
@@ -197,7 +206,47 @@ export function AmountCard({
           <Text style={[type.bodySmall, styles.basis, { color: color.sub }]}>{basis}</Text>
         ) : null}
       </View>
+      {action ? <CardAction {...action} /> : null}
     </GlowCard>
+  );
+}
+
+const ACTION_H = 48;
+/**
+ * The pill's glass and label stay out of the page picture: the glass sits inside the page it
+ * bends, so otherwise it bent a picture of itself (its own label and grey) instead of the glow.
+ * Only these two: the pill's 48pt box stays, so the card keeps its height in the picture.
+ */
+/**
+ * Clear glass, as in Edward's reference: the system's bend, rims and lift, but no grey fill.
+ * The tab bar's glass is 80% grey (it has to stay legible over any page), so on this card it
+ * read as a grey button, not glass. Here the glass takes only as much black as its label needs
+ * for 4.5:1 over what's under it (the lime band is the bright part), as Liquid Glass's clear
+ * variant does with its dimming.
+ */
+const CLEAR: GlassTune = { ...NO_TUNE, tint: 0.15, adapt: { dark: { ink: color.ink, min: 0.05, max: 0.6 } } };
+const NO_PICTURE = { dataSet: { noglass: '1' } } as object;
+
+function CardAction({ label, icon, onPress }: { label: string; icon: (c: string) => ReactNode; onPress: () => void }) {
+  const [w, setW] = useState(0);
+  return (
+    <View style={styles.actionWrap}>
+      <Tappable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.actionHit}>
+        {w ? (
+          <View style={styles.actionGlass} pointerEvents="none" {...NO_PICTURE}>
+            <GlassTuneCtx.Provider value={CLEAR}>
+              <LiquidGroup>
+                <LiquidPill w={w} h={ACTION_H} />
+              </LiquidGroup>
+            </GlassTuneCtx.Provider>
+          </View>
+        ) : null}
+        <View style={styles.actionRow} {...NO_PICTURE} onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
+          {icon(color.ink)}
+          <Text style={[type.labelControl, { color: color.ink }]}>{label}</Text>
+        </View>
+      </Tappable>
+    </View>
   );
 }
 
@@ -227,6 +276,13 @@ export function GlowCard({ children, tone = 'lit', style }: { children: ReactNod
 
 const styles = StyleSheet.create({
   timesHead: { height: 32, marginBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  actionWrap: { marginTop: 20, alignItems: 'flex-start' },
+  actionHit: { height: ACTION_H, borderRadius: ACTION_H / 2 },
+  actionGlass: { position: 'absolute', top: 0, left: 0 },
+  actionRow: { height: ACTION_H, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  // 24 under the pill, as round the card's other content: at 14 it sat on the glow's rim and
+  // read as sliding off the card. Left-aligned with the label and figure: one edge, not two.
+  withAction: { paddingBottom: 24 },
   editPill: { height: 32, paddingHorizontal: 14, borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.slab2, justifyContent: 'center' },
   go: { alignItems: 'center', justifyContent: 'center' },
   slab: {
