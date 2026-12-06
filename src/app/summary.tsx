@@ -143,7 +143,10 @@ export default function StopSummary() {
               {/* "Yours": Docket's record of the stop (In from your location, Checked in from your
               tap), against the facility's on the BOL. "Location" read as a place (Edward, 3 Dec). */}
               <Text style={styles.th}>Yours</Text>
-              {showBol ? <Text style={styles.th}>BOL{aiRead ? ' · AI' : ''}</Text> : null}
+              {/* "BOL", not "BOL · AI" (Edward, 5 Dec): you checked these against the paper on the
+                  BOL sheet ("Do these match your paper?", Yes, save) before they got here, so
+                  how they were read tells you nothing. */}
+              {showBol ? <Text style={styles.th}>BOL</Text> : null}
             </View>
           ) : null}
           <TRow
