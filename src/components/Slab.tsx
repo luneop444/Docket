@@ -3,7 +3,7 @@ import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle 
 import { color, paidGlow, type } from '../theme/tokens';
 import { EdgeLight } from './EdgeLight';
 import { ChevronRight } from './Icons';
-import { GlassTuneCtx, NO_TUNE, type GlassTune } from './backdrop';
+import { GlassTuneCtx, NO_TUNE } from './backdrop';
 import { LiquidGroup, LiquidPill } from './LiquidGlass';
 import { Tappable } from './Tappable';
 import { MARK_W } from './CompanyMark';
@@ -217,19 +217,6 @@ const ACTION_H = 48;
  * bends, so otherwise it bent a picture of itself (its own label and grey) instead of the glow.
  * Only these two: the pill's 48pt box stays, so the card keeps its height in the picture.
  */
-/**
- * The design system's Glass, as Figma has it (effect style "Glass", fill color/glass in Dark):
- * #2C2C2A at 62%, a 1px white rim at 45% with a 95% line along the top and a 4% shade along the
- * bottom, and a 0 8 24 lift at 9.5%. The bend and colour split are the system's (refraction 0.6,
- * depth 24, dispersion 0.2). The app's other dark glass is greyer (39 at 80%) with fainter rims.
- */
-const SYSTEM_GLASS: GlassTune = {
-  ...NO_TUNE,
-  tint: 0.62,
-  tintRgb: [44 / 255, 44 / 255, 42 / 255],
-  lift: '0 8px 24px rgba(0,0,0,0.095)',
-  rim: 'inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -1px 0 rgba(0,0,0,0.04), inset 0 0 0 1px rgba(255,255,255,0.45)',
-};
 const NO_PICTURE = { dataSet: { noglass: '1' } } as object;
 
 function CardAction({ label, icon, onPress }: { label: string; icon: (c: string) => ReactNode; onPress: () => void }) {
@@ -239,7 +226,8 @@ function CardAction({ label, icon, onPress }: { label: string; icon: (c: string)
       <Tappable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.actionHit}>
         {w ? (
           <View style={styles.actionGlass} pointerEvents="none" {...NO_PICTURE}>
-            <GlassTuneCtx.Provider value={SYSTEM_GLASS}>
+            {/* The app's glass, untuned: the same LiquidPill as the tab bar and header pills. */}
+            <GlassTuneCtx.Provider value={NO_TUNE}>
               <LiquidGroup>
                 <LiquidPill w={w} h={ACTION_H} />
               </LiquidGroup>
