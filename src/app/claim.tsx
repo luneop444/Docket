@@ -13,7 +13,7 @@ import { useNow } from '../state/useNow';
 import { color } from '../theme/tokens';
 import { ClaimCue, type CueStage } from '../components/Thumbs';
 import { ClaimSheetCard } from '../components/ClaimSheetCard';
-import { CameraIcon, ShareIcon } from '../components/Icons';
+import { ShareIcon } from '../components/Icons';
 
 /**
  * One claim, start to finish: every step with its date, then the next one. After a claim
@@ -43,12 +43,9 @@ export default function ClaimDetail() {
   const next = nextStep(c);
   const act = () => {
     if (next.k === 'sent') sendClaim();
-    else if (next.k === 'check') router.push('/settlement');
     else if (next.k === 'asked' || next.k === 'payroll') a.openClaimMessage([c.id], next.k, followUpText([c], s.rules, next.k));
   };
   const markPaid = () => a.markClaimPaid(c.id);
-  // The scan goes in the lit amount card; the steps that need you stay a white pill.
-  const inCard = next.k === 'check' && w.tone !== 'flag';
   const days = Math.max(0, Math.floor((now - c.day) / 864e5));
   const amount = money(c.stage === 'paid' ? c.owed : c.left);
   const status =
@@ -81,23 +78,24 @@ export default function ClaimDetail() {
         labelColor={c.stage === 'paid' ? color.signal : w.tone === 'flag' ? color.flag : undefined}
         amount={amount}
         lit={w.tone !== 'flag'}
-        // Scan settlement in the amount card's foot, where the Claims tab has it (Edward, 6 Dec:
-        // under the cards it was below the fold). The same action in the same place on both pages.
-        // A follow-up that needs you (ask your fleet manager, write to payroll) is the white pill
-        // there. Sending the claim itself is on the claim sheet card, the sheet it sends (Edward,
-        // 6 Dec).
-        action={
-          inCard
-            ? { label: 'Scan settlement', icon: (cc) => <CameraIcon c={cc} size={18} />, onPress: act }
-            : next.button && next.k !== 'sent'
-              ? { label: next.button, icon: (cc) => <ShareIcon c={cc} size={18} />, onPress: act, strong: true }
-              : undefined
-        }
+        // A sent claim waits on the next settlement: the card says so, with no button (Edward, 6
+        // Dec). The settlement scan checks every open claim, not this one, so it lives on the
+        // Claims total and Today's payday card. A follow-up that needs you (ask your fleet
+        // manager, write to payroll) is the white pill here; sending the claim is on the sheet.
+        basis={next.k === 'check' ? 'Checked on your next settlement' : undefined}
+        action={next.button && next.k !== 'sent' ? { label: next.button, icon: (cc) => <ShareIcon c={cc} size={18} />, onPress: act, strong: true } : undefined}
       />
 
       {/* The sheet under the amount it explains, as on Today. */}
       <Gap h={12} />
-      <ClaimSheetCard c={c} onSend={next.k === 'sent' ? act : undefined} />
+      {/* Sending is at the foot of the sheet it sends, before and after the first send (Edward, 6
+          Dec): Send claim sheet, white before the first send and quiet after (the status and History
+          already say it went; the button only names the action). */}
+      <ClaimSheetCard
+        c={c}
+        onSend={next.k === 'sent' ? act : c.stage !== 'paid' ? sendClaim : undefined}
+        again={next.k !== 'sent'}
+      />
       {/* What's happened: a row per step, laid out as the sheet card. Before the first send
           there's nothing yet, so no card. */}
       {c.events.length ? (
@@ -116,14 +114,9 @@ export default function ClaimDetail() {
           </Card>
         </>
       ) : null}
-      {/* The fallbacks under the cards, as quiet pills side by side. */}
+      {/* Mark paid under the cards: a fallback, as the settlement scan is how a claim gets paid. */}
       {c.stage !== 'paid' ? <Gap h={28} /> : null}
-      {c.stage !== 'paid' ? (
-        <View style={styles.pair}>
-          {c.stage !== 'unsent' ? <Button label="Send again" variant="quiet" onPress={sendClaim} style={styles.half} /> : null}
-          <Button label="Mark paid" variant="quiet" onPress={markPaid} style={styles.half} />
-        </View>
-      ) : null}
+      {c.stage !== 'paid' ? <Button label="Mark paid" variant="quiet" onPress={markPaid} /> : null}
       {next.k === 'payroll' || c.stage === 'payroll' ? (
         <>
           <Gap h={16} />
@@ -142,17 +135,17 @@ function nextStep(c: Claim): { k?: 'sent' | 'check' | 'asked' | 'payroll'; title
     case 'unsent':
       return { k: 'sent', title: 'send the claim sheet to dispatch', why: 'Many companies set a 24 to 48 hour deadline.', button: 'Send claim sheet' };
     case 'waiting':
-      return { k: 'check', title: 'check it on your next settlement', why: 'Docket asks on Today when it’s due.', button: 'Scan settlement' };
+      return { k: 'check', title: 'check it on your next settlement', why: 'Docket asks on Today when it’s due.', button: undefined };
     case 'short':
       return c.paid > 0
         ? { k: 'asked', title: 'ask your fleet manager', why: 'It was paid less than you claimed.', button: 'Ask your fleet manager' }
         : { k: 'asked', title: 'ask your fleet manager, or wait a week', why: 'Detention is often a settlement late. It’s checked again next time.', button: 'Ask your fleet manager' };
     case 'asked':
-      return { k: 'check', title: 'see if the next settlement pays it', why: 'Docket checks it again on Today.', button: 'Scan settlement' };
+      return { k: 'check', title: 'see if the next settlement pays it', why: 'Docket checks it again on Today.', button: undefined };
     case 'askedShort':
       return { k: 'payroll', title: 'put it to payroll in writing', why: 'Same claim sheet, with each settlement it was missing from.', button: 'Write to payroll' };
     case 'payroll':
-      return { k: 'check', title: 'keep checking settlements', why: 'Your written record is saved with its date.', button: 'Scan settlement' };
+      return { k: 'check', title: 'keep checking settlements', why: 'Your written record is saved with its date.', button: undefined };
     case 'paid':
       return {};
   }
@@ -206,8 +199,6 @@ const styles = StyleSheet.create({
   divider: { height: 1, backgroundColor: color.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
   rowLast: { paddingBottom: 0 },
-  pair: { flexDirection: 'row', gap: 12 },
-  half: { flex: 1 },
   // The claim sheet card's head, without its Edit pill.
   head: { height: 32, marginBottom: 8, lineHeight: 32 },
   cueSpace: { width: 22 },

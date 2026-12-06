@@ -16,7 +16,7 @@ import { Tappable } from './Tappable';
  * policy, the time past free time, what that's owed. The facility, day and load are the page's
  * own header right above it, so they aren't repeated here.
  */
-export function ClaimSheetCard({ c, onSend }: { c: Claim; /** Before the first send: Send claim sheet, on the sheet it sends (Edward, 6 Dec). */ onSend?: () => void }) {
+export function ClaimSheetCard({ c, onSend, again }: { c: Claim; /** Send claim sheet, on the sheet it sends (Edward, 6 Dec). */ onSend?: () => void; /** Sent already: the same button, quiet, as a fallback. */ again?: boolean }) {
   const { s, a } = useStore();
   const l = c.load;
   const r = s.rules;
@@ -63,7 +63,14 @@ export function ClaimSheetCard({ c, onSend }: { c: Claim; /** Before the first s
       {onSend ? (
         <>
           <Gap h={20} />
-          <Button label="Send claim sheet" icon={(cc) => <ShareIcon c={cc} size={18} />} onPress={onSend} />
+          <Button
+            label="Send claim sheet"
+            variant={again ? 'quiet' : 'primary'}
+            icon={(cc) => <ShareIcon c={cc} size={18} />}
+            onPress={onSend}
+            // Quiet on the card's own grey would vanish: a step up from it.
+            style={again ? { backgroundColor: color.slab2 } : undefined}
+          />
         </>
       ) : null}
     </Card>
