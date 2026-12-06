@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
-import { Card, Gap, T } from './ui';
+import { Button, Card, Gap, T } from './ui';
+import { ShareIcon } from './Icons';
 import { TimesHead } from './Slab';
 import { type Claim } from '../logic/claims';
 import { clock, dur, durShort, rateShort } from '../logic/format';
@@ -15,7 +16,7 @@ import { Tappable } from './Tappable';
  * policy, the time past free time, what that's owed. The facility, day and load are the page's
  * own header right above it, so they aren't repeated here.
  */
-export function ClaimSheetCard({ c }: { c: Claim }) {
+export function ClaimSheetCard({ c, onSend }: { c: Claim; /** Before the first send: Send claim sheet, on the sheet it sends (Edward, 6 Dec). */ onSend?: () => void }) {
   const { s, a } = useStore();
   const l = c.load;
   const r = s.rules;
@@ -59,6 +60,12 @@ export function ClaimSheetCard({ c }: { c: Claim }) {
       ))}
       <Gap h={12} />
       <T v="bodyTiny">{bol ? 'BOL added. ' : 'No BOL. '}Times are from your phone’s location.</T>
+      {onSend ? (
+        <>
+          <Gap h={20} />
+          <Button label="Send claim sheet" icon={(cc) => <ShareIcon c={cc} size={18} />} onPress={onSend} />
+        </>
+      ) : null}
     </Card>
   );
   // The card is the times, so editing is on it, as on the stop summary: "Claim sheet · Edit",

@@ -83,12 +83,13 @@ export default function ClaimDetail() {
         lit={w.tone !== 'flag'}
         // Scan settlement in the amount card's foot, where the Claims tab has it (Edward, 6 Dec:
         // under the cards it was below the fold). The same action in the same place on both pages.
-        // The next step that needs you (send, ask, write to payroll) is there too, as the white
-        // pill with the send icon (Edward, 6 Dec), so the page's next step is always in the card.
+        // A follow-up that needs you (ask your fleet manager, write to payroll) is the white pill
+        // there. Sending the claim itself is on the claim sheet card, the sheet it sends (Edward,
+        // 6 Dec).
         action={
           inCard
             ? { label: 'Scan settlement', icon: (cc) => <CameraIcon c={cc} size={18} />, onPress: act }
-            : next.button
+            : next.button && next.k !== 'sent'
               ? { label: next.button, icon: (cc) => <ShareIcon c={cc} size={18} />, onPress: act, strong: true }
               : undefined
         }
@@ -96,7 +97,7 @@ export default function ClaimDetail() {
 
       {/* The sheet under the amount it explains, as on Today. */}
       <Gap h={12} />
-      <ClaimSheetCard c={c} />
+      <ClaimSheetCard c={c} onSend={next.k === 'sent' ? act : undefined} />
       {/* What's happened: a row per step, laid out as the sheet card. Before the first send
           there's nothing yet, so no card. */}
       {c.events.length ? (
