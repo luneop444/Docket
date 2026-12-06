@@ -5,7 +5,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, usePathname } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   Animated,
@@ -22,6 +22,7 @@ import {
   View,
   type StyleProp,
   type ViewStyle,
+  type ViewInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { clock, clockBare, dur, durShort, rateShort } from '../logic/format';
@@ -115,13 +116,61 @@ export function SheetShell({
       onPanResponderTerminate: back,
     });
   }, [drag, h, close, native]);
+  // On the web, a dialog: focus moves into it and Tab stays inside it, as it does on the phone with
+  // accessibilityViewIsModal (WCAG 2.4.3: Tab reached Mark paid and Back behind the sheet).
+  const sheetRef = useRef<ViewInstance>(null);
+  const closeRef = useRef(close);
+  useEffect(() => {
+    closeRef.current = close;
+  }, [close]);
+  useEffect(() => {
+    if (native) return;
+    const el = sheetRef.current as unknown as HTMLElement | null;
+    if (!el) return;
+    const focusables = () =>
+      Array.from(el.querySelectorAll<HTMLElement>('button, [role="button"], input, textarea, select, a[href], [tabindex]:not([tabindex="-1"])')).filter(
+        (e) => !e.hasAttribute('disabled') && e.getClientRects().length > 0,
+      );
+    const before = document.activeElement as HTMLElement | null;
+    const t = setTimeout(() => focusables()[0]?.focus(), 50);
+    const onKey = (e: KeyboardEvent) => {
+      // Escape closes it, as a dialog does (with Tab held inside, it's the keyboard's way out,
+      // WCAG 2.1.2).
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeRef.current();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const f = focusables();
+      if (!f.length) return;
+      const i = f.indexOf(document.activeElement as HTMLElement);
+      if (e.shiftKey && (i <= 0)) {
+        e.preventDefault();
+        f[f.length - 1].focus();
+      } else if (!e.shiftKey && (i === -1 || i === f.length - 1)) {
+        e.preventDefault();
+        f[0].focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener('keydown', onKey);
+      before?.focus?.();
+    };
+  }, [native]);
   return (
     <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, { opacity: Animated.multiply(fade, drag.interpolate({ inputRange: [0, h || 600], outputRange: [1, 0.3], extrapolate: 'clamp' })) }]}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close" />
+      {/* The scrim closes on a tap, but isn't a control of its own: the X is (it was an unnamed
+          full-screen tab stop on the web, WCAG 4.1.2). */}
+      <Pressable style={StyleSheet.absoluteFill} onPress={close} accessible={false} focusable={false} />
       {/* Keeps text fields (the fleet-manager message) above the iOS keyboard. */}
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.keyboard}>
         <Animated.View
+          ref={sheetRef}
           accessibilityViewIsModal
+          {...(native ? null : ({ role: 'dialog', 'aria-modal': true, 'aria-label': title } as object))}
           onLayout={(e) => setH(e.nativeEvent.layout.height)}
           style={[
             styles.sheet,

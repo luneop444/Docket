@@ -102,7 +102,7 @@ export default function ClaimDetail() {
         <>
           <Gap h={12} />
           <Card>
-            <T v="labelSmall" c={color.sub} style={styles.head}>
+            <T v="labelSmall" c={color.sub} style={styles.head} accessibilityRole="header" aria-level={2}>
               History
             </T>
             {c.events.map((e, i) => (
