@@ -141,6 +141,10 @@ export const HandTapIcon = ({ c = color.ink, size = 22 }: P) =>
 export const ShareIcon = ({ c = color.ink, size = 22 }: P) =>
   sf('square.and.arrow.up', 'medium', c, size);
 
+/** SF Symbols' pencil: the Edit pills. */
+export const PencilIcon = ({ c = color.ink, size = 13 }: P) =>
+  sf('pencil', 'medium', c, size);
+
 export const MailIcon = ({ c = color.ink, size = 22 }: P) =>
   sf('envelope', 'medium', c, size);
 
