@@ -98,7 +98,7 @@ export default function ClaimDetail() {
       {/* The sheet under the amount it explains, as on Today. */}
       <Gap h={12} />
       {/* Sending is at the foot of the sheet it sends, before and after the first send (Edward, 6
-          Dec): Send claim sheet in white, then Send again, quiet, with the same icon. */}
+          Dec): Send claim sheet in white, then Resend claim sheet, quiet, with the same icon. */}
       <ClaimSheetCard
         c={c}
         onSend={next.k === 'sent' ? act : c.stage !== 'paid' ? sendClaim : undefined}
