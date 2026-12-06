@@ -97,7 +97,13 @@ export default function ClaimDetail() {
 
       {/* The sheet under the amount it explains, as on Today. */}
       <Gap h={12} />
-      <ClaimSheetCard c={c} onSend={next.k === 'sent' ? act : undefined} />
+      {/* Sending is at the foot of the sheet it sends, before and after the first send (Edward, 6
+          Dec): Send claim sheet in white, then Send again, quiet, with the same icon. */}
+      <ClaimSheetCard
+        c={c}
+        onSend={next.k === 'sent' ? act : c.stage !== 'paid' ? sendClaim : undefined}
+        again={next.k !== 'sent'}
+      />
       {/* What's happened: a row per step, laid out as the sheet card. Before the first send
           there's nothing yet, so no card. */}
       {c.events.length ? (
@@ -116,14 +122,9 @@ export default function ClaimDetail() {
           </Card>
         </>
       ) : null}
-      {/* The fallbacks under the cards, as quiet pills side by side. */}
+      {/* Mark paid under the cards: a fallback, as the settlement scan is how a claim gets paid. */}
       {c.stage !== 'paid' ? <Gap h={28} /> : null}
-      {c.stage !== 'paid' ? (
-        <View style={styles.pair}>
-          {c.stage !== 'unsent' ? <Button label="Send again" variant="quiet" onPress={sendClaim} style={styles.half} /> : null}
-          <Button label="Mark paid" variant="quiet" onPress={markPaid} style={styles.half} />
-        </View>
-      ) : null}
+      {c.stage !== 'paid' ? <Button label="Mark paid" variant="quiet" onPress={markPaid} /> : null}
       {next.k === 'payroll' || c.stage === 'payroll' ? (
         <>
           <Gap h={16} />
@@ -206,8 +207,6 @@ const styles = StyleSheet.create({
   divider: { height: 1, backgroundColor: color.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
   rowLast: { paddingBottom: 0 },
-  pair: { flexDirection: 'row', gap: 12 },
-  half: { flex: 1 },
   // The claim sheet card's head, without its Edit pill.
   head: { height: 32, marginBottom: 8, lineHeight: 32 },
   cueSpace: { width: 22 },
