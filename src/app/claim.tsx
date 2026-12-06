@@ -14,6 +14,7 @@ import { useNow } from '../state/useNow';
 import { color } from '../theme/tokens';
 import { Tappable } from '../components/Tappable';
 import { ClaimCue, type CueStage } from '../components/Thumbs';
+import { ClaimSheetCard } from '../components/ClaimSheetCard';
 
 /**
  * One claim, start to finish: every step with its date, then the next one. After a claim
@@ -105,11 +106,24 @@ export default function ClaimDetail() {
         ) : null}
       </Card>
 
-      <Gap h={16} />
-      <Button label="See the claim sheet" variant="quiet" onPress={() => router.push(`/claim-sheet?id=${encodeURIComponent(c.id)}`)} />
       {c.stage !== 'paid' ? (
         <>
+          <Gap h={8} />
           <Button label="Mark paid" variant="text" onPress={markPaid} />
+        </>
+      ) : null}
+      {/* The sheet itself, on this page (Edward, 6 Dec): it was a second page behind a "See the
+          claim sheet" button, for the same claim, with the amount and Send repeated. */}
+      <Gap h={c.stage !== 'paid' ? 16 : 24} />
+      <T v="bodyStrong">Claim sheet</T>
+      <Gap h={8} />
+      <ClaimSheetCard c={c} />
+      {/* A resend, as the sheet's own page had: dispatch can lose it. Not before the first send,
+          when the page's main button already sends it, nor once it's paid. */}
+      {c.stage !== 'unsent' && c.stage !== 'paid' ? (
+        <>
+          <Gap h={8} />
+          <Button label="Send it again" variant="text" onPress={sendClaim} />
         </>
       ) : null}
       {next.k === 'payroll' || c.stage === 'payroll' ? (
