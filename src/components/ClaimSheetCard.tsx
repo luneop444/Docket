@@ -7,7 +7,7 @@ import { clock, dur, durShort, rateShort } from '../logic/format';
 import { useStore } from '../state/AppStore';
 import { currentClaimId } from '../state/currentClaim';
 import { color } from '../theme/tokens';
-import { Tappable } from './Tappable';
+import { NOT_A_STOP, Tappable } from './Tappable';
 
 /**
  * The claim sheet on the claim's page, in the stop summary's Times card (Edward, 6 Dec: "higher
@@ -39,9 +39,9 @@ export function ClaimSheetCard({ c, onSend, again }: { c: Claim; /** Send claim 
   const card = (
     <Card>
       {edit ? (
-        <TimesHead label="Claim sheet" />
+        <TimesHead label="Claim sheet" onEdit={edit} />
       ) : (
-        <T v="labelSmall" c={color.sub} style={styles.head}>
+        <T v="labelSmall" c={color.sub} style={styles.head} accessibilityRole="header" aria-level={2}>
           Claim sheet
         </T>
       )}
@@ -78,7 +78,7 @@ export function ClaimSheetCard({ c, onSend, again }: { c: Claim; /** Send claim 
   // The card is the times, so editing is on it, as on the stop summary: "Claim sheet · Edit",
   // and the whole card opens Fix a time.
   return edit ? (
-    <Tappable accessibilityRole="button" accessibilityLabel="Claim sheet" accessibilityHint="Opens the times to fix them" onPress={edit} highlight="none" give={0.985}>
+    <Tappable accessible={false} focusable={false} {...NOT_A_STOP} onPress={edit} highlight="none" give={0.985}>
       {card}
     </Tappable>
   ) : (

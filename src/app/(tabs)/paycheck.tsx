@@ -91,7 +91,7 @@ export default function Claims() {
       {mine.length || toFix.length ? (
         <>
           <Gap h={24} />
-          <T v="bodyStrong">Needs you</T>
+          <T v="bodyStrong" accessibilityRole="header" aria-level={2}>Needs you</T>
           <Gap h={8} />
           {mine.length ? <RailList>{mine.map((c) => <ClaimRow key={c.id} c={c} twin={twins.has(c.id)} />)}</RailList> : null}
           {toFix.length ? (
@@ -114,7 +114,7 @@ export default function Claims() {
         <>
           <Gap h={24} />
           <View onLayout={(e) => setWaitingY(e.nativeEvent.layout.y)}>
-            <T v="bodyStrong">Waiting on pay</T>
+            <T v="bodyStrong" accessibilityRole="header" aria-level={2}>Waiting on pay</T>
           </View>
           <Gap h={8} />
           <RailList>{waiting.map((c) => <ClaimRow key={c.id} c={c} lit={c.id === fresh} twin={twins.has(c.id)} />)}</RailList>
@@ -125,7 +125,7 @@ export default function Claims() {
       {paid.length ? (
         <>
           <Gap h={24} />
-          <T v="bodyStrong">Paid</T>
+          <T v="bodyStrong" accessibilityRole="header" aria-level={2}>Paid</T>
           <Gap h={8} />
           <RailList>{paid.map((c) => <ClaimRow key={c.id} c={c} twin={twins.has(c.id)} />)}</RailList>
         </>

@@ -630,7 +630,9 @@ export function TabBar() {
                 key={href}
                 type="button"
                 aria-current={on ? 'page' : undefined}
-                aria-label={href === '/paycheck' && todo ? `${label}, ${todo} need${todo === 1 ? 's' : ''} you` : undefined}
+                // Always named: the current tab hides its own label for the lens to draw, which hid
+                // it from screen readers too ("button, current page", WCAG 4.1.2).
+                aria-label={href === '/paycheck' && todo ? `${label}, ${todo} need${todo === 1 ? 's' : ''} you` : label}
                 onPointerDown={() => (downAt.current = performance.now())}
                 onClick={() => go(i, href)}
                 style={S.tab}

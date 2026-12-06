@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { BackBar, Screen } from '../components/Chrome';
 import { AmountCard, TimesHead } from '../components/Slab';
-import { Tappable } from '../components/Tappable';
+import { NOT_A_STOP, Tappable } from '../components/Tappable';
 import { Button, Card, Gap, T } from '../components/ui';
 import { dur, money, rateShort } from '../logic/format';
 import { placeOf } from '../logic/state';
@@ -140,16 +140,9 @@ export default function StopSummary() {
       <Gap h={12} />
       {/* The card is the times, so editing them is on it, as on Today: "Times · Edit", and the
           whole card opens Fix a time (no separate "Fix a time" button under the main one). */}
-      <Tappable
-        accessibilityRole="button"
-        accessibilityLabel="Times"
-        accessibilityHint="Opens them to fix a time"
-        onPress={a.openFix}
-        highlight="none"
-        give={0.985}
-      >
+      <Tappable accessible={false} focusable={false} {...NOT_A_STOP} onPress={a.openFix} highlight="none" give={0.985}>
         <Card>
-          <TimesHead label="Times" />
+          <TimesHead label="Times" onEdit={a.openFix} />
           {showBol ? (
             <View style={styles.thead} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
               <View style={styles.flex} />

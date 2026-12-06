@@ -262,7 +262,15 @@ function CardAction({ label, icon, onPress, strong }: { label: string; icon: (c:
  * The head of a card of times: what it holds, and an Edit pill, as the whole card opens Fix a
  * time (Today at the dock and after leaving, the stop summary).
  */
-export function TimesHead({ label = 'Your times' }: { label?: string }) {
+export function TimesHead({ label = 'Your times', onEdit }: { label?: string; /** Edit as its own button (WCAG 4.1.2, 2.5.3): "Edit your times". */ onEdit?: () => void }) {
+  if (onEdit) {
+    return (
+      <View style={styles.timesHead}>
+        <Text accessibilityRole="header" aria-level={2} style={[type.labelSmall, { color: color.sub }]}>{label}</Text>
+        <GlassEditPill onPress={onEdit} name={`Edit ${label.toLowerCase()}`} />
+      </View>
+    );
+  }
   return (
     <View style={styles.timesHead} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Text style={[type.labelSmall, { color: color.sub }]}>{label}</Text>
@@ -277,12 +285,14 @@ const ON_CARD = { ...NO_TUNE, lift: '0 0 0 transparent' };
 /**
  * The Edit pill: liquid glass, as the sheets' X is (Edward, 6 Dec: it was a flat grey pill). The
  * system's glass with no lift, 32 tall; its glass and label stay out of the page picture, or the
- * glass would bend a copy of itself.
+ * glass would bend a copy of itself. With onPress it's the card's Edit button, named "Edit your
+ * times" so "Edit" is in its name (WCAG 2.5.3); the card around it is then not a button, so no
+ * button holds another (4.1.2).
  */
-export function GlassEditPill() {
+export function GlassEditPill({ onPress, name }: { onPress?: () => void; name?: string }) {
   const [w, setW] = useState(0);
-  return (
-    <View style={styles.editWrap}>
+  const body = (
+    <>
       {w ? (
         <View style={styles.actionGlass} pointerEvents="none" {...NO_PICTURE}>
           <GlassTuneCtx.Provider value={ON_CARD}>
@@ -296,7 +306,13 @@ export function GlassEditPill() {
         <PencilIcon c={color.ink} size={13} />
         <Text style={[type.labelSmall, { color: color.ink }]}>Edit</Text>
       </View>
-    </View>
+    </>
+  );
+  if (!onPress) return <View style={styles.editWrap}>{body}</View>;
+  return (
+    <Tappable accessibilityRole="button" accessibilityLabel={name} onPress={onPress} hitSlop={8} give={0.96} highlight="fade" style={styles.editWrap}>
+      {body}
+    </Tappable>
   );
 }
 

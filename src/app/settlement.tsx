@@ -148,7 +148,7 @@ export default function Settlement() {
       {/* Scanning is the main way: the same photo card as Claims, the whole card is the tap. */}
       <Tappable
         accessibilityRole="button"
-        accessibilityLabel="Scan the settlement. Docket finds each load on it by its number."
+        accessibilityLabel="Scan the settlement. Docket finds each load by its number."
         onPress={scan}
         style={styles.photoCard}
       >
