@@ -6,8 +6,7 @@ import { color, colorDark, protoColor, radius, type as typo } from '../theme/tok
 import { useInsets } from './Chrome';
 import { CameraIcon, CheckIcon, CloseIcon, DocIcon } from './Icons';
 import { ScanViewfinder, type CamState, type Shot, type Viewfinder } from './ScanViewfinder';
-import { BackdropCtx, GlassInkCtx, GlassTuneCtx, NO_TUNE, repicture, RiseCtx, SCAN_BEND, SCAN_DEPTH, SCAN_FROST, SCAN_SPLIT, sceneShift } from './backdrop';
-import { BEZEL } from './glassLook';
+import { BackdropCtx, GlassInkCtx, GlassTuneCtx, NO_TUNE, repicture, RiseCtx, sceneShift } from './backdrop';
 import { MOVE_EVENT } from './contentMove';
 import { GlassInk } from './GlassInk';
 import { LiquidGroup, LiquidPill } from './LiquidGlass';
@@ -597,7 +596,13 @@ const HAND_MS = 1800;
  * 0.25 dark is what it shows before it has measured. The result card keeps the light
  * appearance: its backdrop is the white page.
  */
-const PILL_TUNE = { ...NO_TUNE, bend: SCAN_BEND, split: SCAN_SPLIT, frost: SCAN_FROST, bezel: BEZEL * SCAN_DEPTH, tint: 0.25, adapt: { light: { ink: color.ink, min: 0.3, max: 0.62 }, dark: { ink: WHITE, min: 0.1, max: 0.5 } } };
+/**
+ * The system's glass, unchanged (Edward, 5 Dec: "accurate to the liquid glass on other pages").
+ * It had its own clearer tint (0.25, adapting 0.1 to 0.5 black by what the camera saw) where
+ * every other pill, the Back pill and the tab bar take the system's grey at 0.8; bend, splay,
+ * frost and depth were already the system's.
+ */
+const PILL_TUNE = NO_TUNE;
 
 /**
  * A hand's path into the frame, as the camera sees it, worked out once as motion rather than
@@ -702,7 +707,8 @@ const styles = StyleSheet.create({
   // (semibold 17); it was medium 15 under a semibold hint (Edward, 5 Dec: text hierarchy).
   title: { ...typo.bodyStrong, color: WHITE },
   filePill: { height: 44, paddingHorizontal: L.gapL, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  fileText: { ...typo.labelControl, color: WHITE },
+  // Buttons in glass take the Back pill's label (medium 17, Chrome backText), as everywhere else.
+  fileText: { ...typo.labelControl, fontSize: 17, color: WHITE },
   pressed: { opacity: 0.6 },
   chipRow: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: L.chip, borderRadius: L.chip / 2, paddingHorizontal: L.gap },
@@ -732,7 +738,7 @@ const styles = StyleSheet.create({
   flash: { backgroundColor: WHITE },
   scrimSvg: { position: 'absolute', left: 0 },
   doneHit: { height: THUMB, width: DONE_W, alignItems: 'center', justifyContent: 'center' },
-  doneText: { ...typo.labelControl, color: WHITE },
+  doneText: { ...typo.labelControl, fontSize: 17, color: WHITE },
   doneOff: { opacity: 0.45 },
   ring: { position: 'absolute', top: 0, left: 0 },
   bracket: { position: 'absolute' },

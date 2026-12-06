@@ -18,7 +18,7 @@ import { protoColor } from '../theme/tokens';
 
 interface Rec {
   /** Over the live camera: the shared frame it last uploaded, and when its tint was last measured. */
-  cam?: { n: number; tintAt: number };
+  cam?: { n: number; tintAt: number; cv: HTMLCanvasElement };
   el: HTMLDivElement;
   cv: HTMLCanvasElement;
   w: number;
@@ -383,8 +383,12 @@ interface CamShot {
   rect: DOMRect;
 }
 const shots = new WeakMap<HTMLVideoElement, CamShot & { at: number }>();
-/** A sixth of the size: the GPU's upscale frosts it about as much as the scene's picture was. */
-const CAM_DOWN = 6;
+/**
+ * One pixel a point: the system's frost is 1pt (glassLook FROST), and drawn at a point a pixel
+ * the GPU's upscale to the screen's 2 or 3 pixels a point softens it by about that. A sixth of
+ * the size frosted the camera about 6pt, far more than any other glass in the app.
+ */
+const CAM_DOWN = 1;
 
 /**
  * The camera's current frame, drawn once for all the glass over it: the whole scene at a sixth
@@ -431,9 +435,26 @@ function camFrame(v: HTMLVideoElement, scene: HTMLElement): CamShot | null {
 function liveFrame(r: Rec, shot: CamShot, scale: number, tune: GlassTune) {
   const b = r.el.getBoundingClientRect();
   if (!b.width || !b.height) return;
-  if (!r.cam) r.cam = { n: -1, tintAt: 0 };
+  const sr = shot.rect;
+  const to = shot.cv.width / sr.width;
+  // Only the part under this glass (and the edge its rim reads) is uploaded: the whole frame at
+  // a pixel a point, six times a frame, would be most of what the phone uploads.
+  const reach = glassReach(r.h);
+  const R = { x: b.left - reach, y: b.top - reach, w: b.width + reach * 2, h: b.height + reach * 2 };
+  if (!r.cam) r.cam = { n: -1, tintAt: 0, cv: document.createElement('canvas') };
   if (r.cam.n !== shot.n) {
-    r.g.setPage(shot.cv);
+    const cv = r.cam.cv;
+    const cw = Math.max(1, Math.round(R.w * to)), ch = Math.max(1, Math.round(R.h * to));
+    if (cv.width !== cw || cv.height !== ch) {
+      cv.width = cw;
+      cv.height = ch;
+    }
+    const g = cv.getContext('2d');
+    if (!g) return;
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, cw, ch);
+    g.drawImage(shot.cv, (sr.left - R.x) * to, (sr.top - R.y) * to);
+    r.g.setPage(cv);
     r.cam.n = shot.n;
     r.slice = null;
   }
@@ -444,13 +465,11 @@ function liveFrame(r: Rec, shot: CamShot, scale: number, tune: GlassTune) {
     r.cam.tintAt = now;
   }
   if (!r.g.ready()) return;
-  const sr = shot.rect;
-  const to = shot.cv.width / sr.width;
   const at: [number, number] = [b.left, b.top], size: [number, number] = [b.width, b.height];
   const whole: Slice = { top: 0, height: sr.height, canvas: shot.cv };
   r.g.draw({
-    pageOrigin: [sr.left, sr.top],
-    pageSize: [sr.width, sr.height],
+    pageOrigin: [R.x, R.y],
+    pageSize: [R.w, R.h],
     barOrigin: at,
     barSize: size,
     pillOrigin: at,
