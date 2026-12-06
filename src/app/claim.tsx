@@ -116,11 +116,15 @@ export default function ClaimDetail() {
           Mark paid closes it at the full amount without the settlement's check. Send again:
           dispatch can lose it, or you fixed a time after sending; not before the first send nor
           once paid. Removing the stop is in Edit (Fix a time). */}
+      {/* Pills, as every button is (Edward, 6 Dec: as grey text they didn't read as buttons). Two
+          quiet ones side by side under the cards, below the page's own pill in weight. */}
       {c.stage !== 'paid' ? (
         <>
-          <Gap h={20} />
-          {c.stage !== 'unsent' ? <Button label="Send again" variant="text" onPress={sendClaim} /> : null}
-          <Button label="Mark paid" variant="text" onPress={markPaid} />
+          <Gap h={28} />
+          <View style={styles.pair}>
+            {c.stage !== 'unsent' ? <Button label="Send again" variant="quiet" onPress={sendClaim} style={styles.half} /> : null}
+            <Button label="Mark paid" variant="quiet" onPress={markPaid} style={styles.half} />
+          </View>
         </>
       ) : null}
       {next.k === 'payroll' || c.stage === 'payroll' ? (
@@ -205,6 +209,8 @@ const styles = StyleSheet.create({
   divider: { height: 1, backgroundColor: color.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
   rowLast: { paddingBottom: 0 },
+  pair: { flexDirection: 'row', gap: 12 },
+  half: { flex: 1 },
   // The claim sheet card's head, without its Edit pill.
   head: { height: 32, marginBottom: 8, lineHeight: 32 },
   cueSpace: { width: 22 },
