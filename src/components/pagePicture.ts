@@ -186,6 +186,16 @@ async function take(el: HTMLElement, key: string, skip: Element | null, scene: P
         logging: false,
         // Skipped too: anything marked as not part of the scene (the camera's grain).
         ignoreElements: (e: Element) => skipBase(e) || out(e),
+        // A layer html2canvas can't draw as the screen does (a CSS mask) carries what to draw
+        // in its place (EdgeLight's glow).
+        onclone: (doc: Document) => {
+          for (const e of Array.from(doc.querySelectorAll<HTMLElement>('[data-pictureglow]'))) {
+            e.style.boxShadow = 'none';
+            e.style.maskImage = 'none';
+            e.style.setProperty('-webkit-mask-image', 'none');
+            e.style.backgroundImage = e.dataset.pictureglow ?? '';
+          }
+        },
       }).catch(() => null);
       if (!shot || readable(shot)) {
         leftOut = ['nothing', 'icons', 'images'][i];

@@ -32,13 +32,14 @@ const toWhite = (rgb: string, share: number) =>
  * Put it first inside the card, so the content sits on top.
  */
 /**
- * The masked glow layers stay out of the glass's page picture. The picture (html2canvas) can't
- * draw a CSS mask, so it drew the inset glow unfaded on every edge, and on the iPhone without its
- * blur: a hard lime band down the card's left side that doesn't exist on screen. Glass in the
- * card bent that band into half the Scan settlement pill (Edward, 6 Dec). Without them the
- * picture keeps the glow's gradient fill (Glow below), which it draws as the screen does.
+ * How the glow's masked layers are drawn in the glass's page picture. html2canvas can't draw a
+ * CSS mask, so it drew the inset glow unfaded on every edge: a lime band down the card's left
+ * side that isn't on screen, which the Scan settlement pill bent into half itself (Edward, 6
+ * Dec). Leaving the layers out instead left the picture far dimmer than the screen, and the glass
+ * flat. So the picture swaps each for what it looks like on screen: a band of the glow's colour
+ * up from the card's bottom edge, full at the edge and gone 44pt up (the 40px glow, 4px rim).
  */
-const NOT_IN_PICTURE = { dataSet: { noglass: '1' } } as object;
+const inPicture = (rgb: string) => ({ dataSet: { pictureglow: `linear-gradient(to top, rgba(${rgb},0.95) 0px, rgba(${rgb},0.5) 12px, rgba(${rgb},0.15) 28px, rgba(${rgb},0) 44px)` } }) as object;
 
 export function EdgeLight({ at, to, small, tone = 'lime', rim = true }: { at: number; to?: number; small?: boolean; tone?: 'lime' | 'flag'; rim?: boolean }) {
   const g = tone === 'flag' ? flagGlow : paidGlow;
@@ -61,13 +62,13 @@ export function EdgeLight({ at, to, small, tone = 'lime', rim = true }: { at: nu
           styles.light,
           { boxShadow: small ? g.edgeSmall : g.edge, maskImage: fade, WebkitMaskImage: fade } as object,
         ]}
-        {...NOT_IN_PICTURE}
+        {...inPicture(g.rgb)}
       />
       {hot ? (
         <View
           pointerEvents="none"
           style={[StyleSheet.absoluteFill, styles.light, { boxShadow: hot, maskImage: hotFade, WebkitMaskImage: hotFade } as object]}
-          {...NOT_IN_PICTURE}
+          {...inPicture(g.rgb)}
         />
       ) : null}
       </Glow>
