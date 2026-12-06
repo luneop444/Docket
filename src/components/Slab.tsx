@@ -3,6 +3,7 @@ import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle 
 import { color, paidGlow, type } from '../theme/tokens';
 import { EdgeLight } from './EdgeLight';
 import { ChevronRight } from './Icons';
+import { GlassTuneCtx, NO_TUNE, type GlassTune } from './backdrop';
 import { LiquidGroup, LiquidPill } from './LiquidGlass';
 import { Tappable } from './Tappable';
 import { MARK_W } from './CompanyMark';
@@ -216,6 +217,14 @@ const ACTION_H = 48;
  * bends, so otherwise it bent a picture of itself (its own label and grey) instead of the glow.
  * Only these two: the pill's 48pt box stays, so the card keeps its height in the picture.
  */
+/**
+ * Clear glass, as in Edward's reference: the system's bend, rims and lift, but no grey fill.
+ * The tab bar's glass is 80% grey (it has to stay legible over any page), so on this card it
+ * read as a grey button, not glass. Here the glass takes only as much black as its label needs
+ * for 4.5:1 over what's under it (the lime band is the bright part), as Liquid Glass's clear
+ * variant does with its dimming.
+ */
+const CLEAR: GlassTune = { ...NO_TUNE, tint: 0.15, adapt: { dark: { ink: color.ink, min: 0.05, max: 0.6 } } };
 const NO_PICTURE = { dataSet: { noglass: '1' } } as object;
 
 function CardAction({ label, icon, onPress }: { label: string; icon: (c: string) => ReactNode; onPress: () => void }) {
@@ -225,9 +234,11 @@ function CardAction({ label, icon, onPress }: { label: string; icon: (c: string)
       <Tappable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.actionHit}>
         {w ? (
           <View style={styles.actionGlass} pointerEvents="none" {...NO_PICTURE}>
-            <LiquidGroup>
-              <LiquidPill w={w} h={ACTION_H} />
-            </LiquidGroup>
+            <GlassTuneCtx.Provider value={CLEAR}>
+              <LiquidGroup>
+                <LiquidPill w={w} h={ACTION_H} />
+              </LiquidGroup>
+            </GlassTuneCtx.Provider>
           </View>
         ) : null}
         <View style={styles.actionRow} {...NO_PICTURE} onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
