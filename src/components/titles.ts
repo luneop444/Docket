@@ -16,7 +16,6 @@ export const TITLES: Record<string, string> = {
   '/summary': 'Stop summary',
   '/settlement': 'Check a settlement',
   '/claim': 'Claim',
-  '/claim-sheet': 'Claim',
   '/check-stops': 'Check your stops',
   '/history': 'Your stops',
   '/account-settings': 'Account',
