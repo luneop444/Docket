@@ -4,8 +4,8 @@ import { Animated, StyleSheet, View, type ScrollViewInstance } from 'react-nativ
 import { PageHead, Screen } from '../../components/Chrome';
 import { AmountCard, RailList, RailRow } from '../../components/Slab';
 import { ClaimArt } from '../../components/Thumbs';
-import { ActionCard, Button, Card, Gap, T } from '../../components/ui';
-import { CameraIcon } from '../../components/Icons';
+import { Button, Card, Gap, ListCard, ListRow, Row, T } from '../../components/ui';
+import { CameraIcon, ChevronRight } from '../../components/Icons';
 import { isOpen, needsYou, stageWords, type Claim } from '../../logic/claims';
 import { clock, dur, money } from '../../logic/format';
 import { tooLong } from '../../logic/history';
@@ -116,14 +116,10 @@ export default function Claims() {
           <RailList>{waiting.map((c) => <ClaimRow key={c.id} c={c} lit={c.id === fresh} twin={twins.has(c.id)} />)}</RailList>
           {/* The settlement check sits with the claims it checks: one scan of the weekly statement
               marks each of these paid or short, instead of opening them one by one. */}
+          {/* A pill, as every button in the app is (Edward, 6 Dec): built as a card with an icon
+              tile like the claim rows above it, it read as a third claim. */}
           <Gap h={12} />
-          <ActionCard
-            icon={(c) => <CameraIcon c={c} />}
-            label="Scan your settlement"
-            // One line: "paid or short" ended its sentence alone on the next one (Edward, 6 Dec).
-            sub={`Marks ${waiting.length > 1 ? `these ${waiting.length} claims` : 'this claim'} paid or short`}
-            onPress={() => router.push('/settlement')}
-          />
+          <Button label="Scan your settlement" variant="quiet" icon={(c) => <CameraIcon c={c} size={18} />} onPress={() => router.push('/settlement')} />
         </>
       ) : null}
       {paid.length ? (
@@ -136,8 +132,19 @@ export default function Claims() {
       ) : null}
       {s.history.length ? (
         <>
-          <Gap h={16} />
-          <Button label="All your stops" variant="text" onPress={() => router.push('/history')} />
+          {/* Somewhere to go, so a row that opens a page, as in iOS settings lists and Account
+              (Edward, 6 Dec): text buttons in the app are the second choice under a main one. */}
+          <Gap h={24} />
+          <ListCard>
+            <ListRow onPress={() => router.push('/history')} accessibilityLabel="All your stops">
+              <Row style={styles.navRow}>
+                <T v="body" style={styles.flex}>
+                  All your stops
+                </T>
+                <ChevronRight />
+              </Row>
+            </ListRow>
+          </ListCard>
         </>
       ) : null}
     </Screen>
@@ -192,6 +199,7 @@ function Lit() {
 const styles = StyleSheet.create({
   lit: { backgroundColor: color.signal },
   flex: { flex: 1 },
+  navRow: { flex: 1, alignItems: 'center' },
   centre: { alignItems: 'center' },
   // Pulled back by the "$"'s own side space (0.085 of the size), as Figure does, to line up.
 });
