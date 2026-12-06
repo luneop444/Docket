@@ -1,9 +1,8 @@
 import { AmountCard } from '../components/Slab';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BackBar, Screen } from '../components/Chrome';
-import { Button, Card, Gap, press, T } from '../components/ui';
+import { Button, Card, Gap, T } from '../components/ui';
 import { followUpText, shortDate, stageWords, type Claim, type ClaimEvent } from '../logic/claims';
 import { dur, money } from '../logic/format';
 import { loadNo } from '../logic/sampleData';
@@ -12,8 +11,9 @@ import { useSendClaim } from '../state/useSendClaim';
 import { useClaims } from '../state/useClaims';
 import { useNow } from '../state/useNow';
 import { color } from '../theme/tokens';
-import { Tappable } from '../components/Tappable';
 import { ClaimCue, type CueStage } from '../components/Thumbs';
+import { ClaimSheetCard } from '../components/ClaimSheetCard';
+import { ShareIcon } from '../components/Icons';
 
 /**
  * One claim, start to finish: every step with its date, then the next one. After a claim
@@ -25,7 +25,6 @@ export default function ClaimDetail() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const c = useClaims().find((x) => x.id === id);
   const { send: sendClaim } = useSendClaim(c);
-  const [removing, setRemoving] = useState(false);
   const now = useNow();
   const back = () => (router.canGoBack() ? router.back() : router.navigate('/paycheck'));
 
@@ -44,7 +43,6 @@ export default function ClaimDetail() {
   const next = nextStep(c);
   const act = () => {
     if (next.k === 'sent') sendClaim();
-    else if (next.k === 'check') router.push('/settlement');
     else if (next.k === 'asked' || next.k === 'payroll') a.openClaimMessage([c.id], next.k, followUpText([c], s.rules, next.k));
   };
   const markPaid = () => a.markClaimPaid(c.id);
@@ -80,73 +78,51 @@ export default function ClaimDetail() {
         labelColor={c.stage === 'paid' ? color.signal : w.tone === 'flag' ? color.flag : undefined}
         amount={amount}
         lit={w.tone !== 'flag'}
+        // A sent claim waits on the next settlement: the card says so, with no button (Edward, 6
+        // Dec). The settlement scan checks every open claim, not this one, so it lives on the
+        // Claims total and Today's payday card. A follow-up that needs you (ask your fleet
+        // manager, write to payroll) is the white pill here; sending the claim is on the sheet.
+        basis={next.k === 'check' ? 'Checked on your next settlement' : undefined}
+        action={next.button && next.k !== 'sent' ? { label: next.button, icon: (cc) => <ShareIcon c={cc} size={18} />, onPress: act, strong: true } : undefined}
       />
 
-      {next.button ? (
+      {/* The sheet under the amount it explains, as on Today. */}
+      <Gap h={12} />
+      {/* Sending is at the foot of the sheet it sends, before and after the first send (Edward, 6
+          Dec): Send claim sheet, white before the first send and quiet after (the status and History
+          already say it went; the button only names the action). */}
+      <ClaimSheetCard
+        c={c}
+        onSend={next.k === 'sent' ? act : c.stage !== 'paid' ? sendClaim : undefined}
+        again={next.k !== 'sent'}
+      />
+      {/* What's happened: a row per step, laid out as the sheet card. Before the first send
+          there's nothing yet, so no card. */}
+      {c.events.length ? (
         <>
-          <Gap h={28} />
-          <Button label={next.button} onPress={act} />
+          <Gap h={12} />
+          <Card>
+            <T v="labelSmall" c={color.sub} style={styles.head} accessibilityRole="header" aria-level={2}>
+              History
+            </T>
+            {c.events.map((e, i) => (
+              <View key={i}>
+                {i > 0 ? <View style={styles.divider} /> : null}
+                <Row cue={eventCue(e, c)} title={eventTitle(e, c)} when={eventWhen(e)} last={i === c.events.length - 1} />
+              </View>
+            ))}
+          </Card>
         </>
       ) : null}
-
-      <Gap h={next.button ? 28 : 12} />
-      <Card>
-        {c.events.map((e, i) => (
-          <View key={i}>
-            {i > 0 ? <View style={styles.divider} /> : null}
-            <Row cue={eventCue(e, c)} title={eventTitle(e, c)} when={eventWhen(e)} />
-          </View>
-        ))}
-        {next.title ? (
-          <>
-            {c.events.length ? <View style={styles.divider} /> : null}
-            <Row title={`Next: ${next.title}`} why={next.why} />
-          </>
-        ) : null}
-      </Card>
-
-      <Gap h={16} />
-      <Button label="See the claim sheet" variant="quiet" onPress={() => router.push(`/claim-sheet?id=${encodeURIComponent(c.id)}`)} />
-      {c.stage !== 'paid' ? (
-        <>
-          <Button label="Mark paid" variant="text" onPress={markPaid} />
-        </>
-      ) : null}
+      {/* Mark paid under the cards: a fallback, as the settlement scan is how a claim gets paid. */}
+      {c.stage !== 'paid' ? <Gap h={28} /> : null}
+      {c.stage !== 'paid' ? <Button label="Mark paid" variant="quiet" onPress={markPaid} /> : null}
       {next.k === 'payroll' || c.stage === 'payroll' ? (
         <>
           <Gap h={16} />
           <T v="bodyTiny">
             For company drivers, detention is set by company policy, not by law. A dated, written record with the claim sheet is the strongest thing you have.
           </T>
-        </>
-      ) : null}
-      {!c.demo ? (
-        <>
-          <Gap h={24} />
-          {removing ? (
-            <View style={styles.confirm}>
-              <T v="bodyTiny" style={styles.flex}>Remove {c.load.name} from your stops?</T>
-              <Tappable highlight="fade" accessibilityRole="button" onPress={() => setRemoving(false)} hitSlop={10} give={1} style={press.hit}>
-                <T v="labelSmall">Keep</T>
-              </Tappable>
-              <Tappable highlight="fade"
-                accessibilityRole="button"
-                onPress={() => {
-                  a.removeLogged(c.id);
-                  back();
-                }}
-                hitSlop={10}
-                give={1}
-                style={press.hit}
-              >
-                <T v="labelSmall" c={color.flag}>Remove</T>
-              </Tappable>
-            </View>
-          ) : (
-            <Tappable highlight="fade" accessibilityRole="button" onPress={() => setRemoving(true)} hitSlop={8} give={1} style={[press.hit, styles.remove]}>
-              <T v="bodyTiny">Not a real stop? Remove it</T>
-            </Tappable>
-          )}
         </>
       ) : null}
     </Screen>
@@ -205,9 +181,9 @@ function eventCue(e: ClaimEvent, c: Claim): CueStage {
 }
 
 /** One step: its badge, what happened, and when (the next step: what and why, no badge). */
-function Row({ cue, title, when, why }: { cue?: CueStage; title: string; when?: string; why?: string }) {
+function Row({ cue, title, when, why, last }: { cue?: CueStage; title: string; when?: string; why?: string; last?: boolean }) {
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, last && styles.rowLast]}>
       {cue ? <ClaimCue stage={cue} ring={color.raise} /> : <View style={styles.cueSpace} />}
       <View style={styles.flex}>
         <T v="body" c={cue ? color.ink : color.sub}>{title}</T>
@@ -220,9 +196,10 @@ function Row({ cue, title, when, why }: { cue?: CueStage; title: string; when?: 
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  confirm: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  remove: { alignSelf: 'flex-start' },
   divider: { height: 1, backgroundColor: color.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
+  rowLast: { paddingBottom: 0 },
+  // The claim sheet card's head, without its Edit pill.
+  head: { height: 32, marginBottom: 8, lineHeight: 32 },
   cueSpace: { width: 22 },
 });

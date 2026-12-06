@@ -599,7 +599,6 @@ export function TabBar() {
     run.current = requestAnimationFrame(step);
   };
 
-  const badge = todo ? <span aria-hidden style={S.badge}>{todo > 9 ? '9+' : todo}</span> : null;
   return (
     <div style={{ ...S.wrap, bottom: pillBottom }}>
       {debug ? (
@@ -630,7 +629,9 @@ export function TabBar() {
                 key={href}
                 type="button"
                 aria-current={on ? 'page' : undefined}
-                aria-label={href === '/paycheck' && todo ? `${label}, ${todo} need${todo === 1 ? 's' : ''} you` : undefined}
+                // Always named: the current tab hides its own label for the lens to draw, which hid
+                // it from screen readers too ("button, current page", WCAG 4.1.2).
+                aria-label={href === '/paycheck' && todo ? `${label}, ${todo} need${todo === 1 ? 's' : ''} you` : label}
                 onPointerDown={() => (downAt.current = performance.now())}
                 onClick={() => go(i, href)}
                 style={S.tab}
@@ -673,7 +674,7 @@ export function TabBar() {
             <span key={href} style={S.tab}>
               <span style={{ ...S.iconBox, visibility: 'hidden' }}>
                 <Icon on={false} c={color.ink} />
-                {href === '/paycheck' && badge ? <span style={{ ...S.badgeAt, visibility: 'visible' }}>{badge}</span> : null}
+                {href === '/paycheck' ? <TabBadge count={todo} /> : null}
               </span>
               <span style={{ ...S.label, visibility: 'hidden' }}>{label}</span>
             </span>
@@ -681,6 +682,50 @@ export function TabBar() {
         </div>
       </nav>
     </div>
+  );
+}
+
+/**
+ * The Claims count, popping in, out and on each change, as iOS tab badges do (Edward, 6 Dec: it
+ * appeared and went with no motion). Scale from 0.5 on a slight overshoot; out to 0.5 and gone.
+ * Under Reduce Motion it just shows and hides.
+ */
+function TabBadge({ count }: { count: number }) {
+  const el = useRef<HTMLSpanElement>(null);
+  // The count as last drawn, the number to show (kept while it shrinks away), and what to play.
+  const [last, setLast] = useState(count);
+  const [num, setNum] = useState(count);
+  const [play, setPlay] = useState<'in' | 'bump' | 'out' | null>(null);
+  if (count !== last) {
+    setLast(count);
+    if (count) setNum(count);
+    setPlay(count ? (last ? 'bump' : 'in') : 'out');
+  }
+  useLayoutEffect(() => {
+    const node = el.current;
+    if (!play || !node) return;
+    node.getAnimations().forEach((x) => x.cancel());
+    const still = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (play === 'out') {
+      if (still || !node.animate) return void setPlay(null);
+      const run = node.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(0.5)', opacity: 0 }], { duration: 200, easing: 'ease-in', fill: 'forwards' });
+      run.onfinish = () => setPlay(null);
+      return;
+    }
+    if (!still && node.animate) {
+      node.animate(
+        play === 'bump'
+          ? [{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }]
+          : [{ transform: 'scale(0.5)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }],
+        { duration: play === 'bump' ? 280 : 320, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' },
+      );
+    }
+  }, [play, last]);
+  if (!count && play !== 'out') return null;
+  return (
+    <span ref={el} style={{ ...S.badgeAt, visibility: 'visible' }}>
+      <span aria-hidden style={S.badge}>{num > 9 ? '9+' : num}</span>
+    </span>
   );
 }
 

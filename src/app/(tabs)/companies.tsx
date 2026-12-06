@@ -51,7 +51,9 @@ function PolicyRow({ p }: { p: Policy }) {
     <RailRow
       art={<CompanyMark name={p.company} />}
       plate
-      title={p.company}
+      // The short name, as the onboarding tiles use it: the full one wrapped to two lines
+      // ('J.B. Hunt / Transport'), so its row stood taller than the rest (Edward, 6 Dec).
+      title={LOGOS[p.company]?.list ?? LOGOS[p.company]?.short ?? p.company}
       figure={rate}
       line={rest || p.segment}
       lineTone={none || !rest ? undefined : 'ink'}
@@ -260,7 +262,7 @@ export default function Companies() {
       {/* A noun, like every other section label ("Needs you", "History"): the sentence it
           replaced read as a heading (Edward, 5 Dec). The $/hr on each row says what they're
           compared on; the chevrons say a row opens. */}
-      <T v="bodyStrong">Other companies</T>
+      <T v="bodyStrong" accessibilityRole="header" aria-level={2}>Other companies</T>
       <Gap h={8} />
       <View style={[styles.field, focused && styles.fieldFocus]}>
         <SearchIcon c={color.faint} />

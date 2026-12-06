@@ -1,9 +1,14 @@
-import type { ReactNode } from 'react';
+import { Children, createContext, isValidElement, useContext, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { color, paidGlow, type } from '../theme/tokens';
 import { EdgeLight } from './EdgeLight';
-import { ChevronRight } from './Icons';
+import { RollText } from './RollText';
+import { Swap } from './Swap';
+import { ChevronRight, PencilIcon } from './Icons';
+import { GlassTuneCtx, NO_TUNE } from './backdrop';
+import { LiquidGroup, LiquidPill } from './LiquidGlass';
 import { Tappable } from './Tappable';
+import { MARK_W } from './CompanyMark';
 
 /**
  * Figma "v8 · Docket dark" pieces (Luna, 30 Nov): only rows that open something get a slab and
@@ -48,14 +53,26 @@ export function SlabRow({
  * needed). `split` and `dim` are kept so callers don't change; they no longer dim anything.
  */
 export function Figure({ text, style }: { text: string; split?: number; style: StyleProp<TextStyle>; dim?: string }) {
+  // Rolls when it changes, as Today's amount does (Edward, 6 Dec: the Claims total and a claim's
+  // amount snapped to a new value after Mark paid, a scan or a fixed time).
+  // Shrinks to fit its line, as iOS's adjustsFontSizeToFit does: on the web that prop did
+  // nothing, and a total like $662.40 was cut to "$662...." (measured at 393pt).
+  const flat = (StyleSheet.flatten(style) ?? {}) as TextStyle;
+  const size = flat.fontSize ?? 0;
+  const [box, setBox] = useState(0);
+  const [natural, setNatural] = useState(0);
+  const k = box && natural > box ? box / natural : 1;
+  const fitted: StyleProp<TextStyle> =
+    k < 1 ? [style, styles.tabular, { fontSize: size * k, lineHeight: flat.lineHeight ? flat.lineHeight * k : undefined }] : [style, styles.tabular];
   // A "$" carries side space of its own, about 0.085 of the size (4pt at 48), so a big figure
   // sat in from the text above and below it. Pulled back to line up by eye (measured, 3 Dec).
-  const size = StyleSheet.flatten(style)?.fontSize ?? 0;
-  const pull = text.startsWith('$') ? -Math.round(size * 0.085) : 0;
+  const pull = text.startsWith('$') ? -Math.round(size * k * 0.085) : 0;
   return (
-    <Text style={[style, pull ? { marginLeft: pull } : null]} numberOfLines={1} adjustsFontSizeToFit accessibilityRole="text">
-      {text}
-    </Text>
+    <View style={styles.figureBox} onLayout={(e) => setBox(Math.floor(e.nativeEvent.layout.width - pull))}>
+      <View style={[styles.figureRow, pull ? { marginLeft: pull } : null]} onLayout={(e) => setNatural(e.nativeEvent.layout.width / k)}>
+        <RollText text={text} style={fitted} />
+      </View>
+    </View>
   );
 }
 
@@ -78,10 +95,22 @@ export const slabGap: ViewStyle = { gap: 10 };
  */
 const RAIL = 76;
 
+/**
+ * Rows after the first draw a hairline over themselves, starting where the text starts, as iOS
+ * lists with a picture on each row do (Messages, Contacts) and as the app's own text lists do
+ * (ListCard) (Edward, 6 Dec, from Claude's settings list).
+ */
+const RailPos = createContext(0);
+
 export function RailList({ children }: { children: ReactNode }) {
+  const items = Children.toArray(children).filter(isValidElement);
   return (
     <View style={styles.rail}>
-      {children}
+      {items.map((child, i) => (
+        <RailPos.Provider key={child.key ?? i} value={i}>
+          {child}
+        </RailPos.Provider>
+      ))}
     </View>
   );
 }
@@ -121,8 +150,10 @@ export function RailRow({
   // "tap Sysco" works for Voice Control and VoiceOver reads what's on screen; anything more goes
   // in the hint. It read the figure before the line, out of the row's order.
   const label = accessibilityLabel ?? [title, line, meta, figure].filter(Boolean).join(', ');
+  const i = useContext(RailPos);
   return (
     <Tappable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={accessibilityHint} onPress={onPress} give={1} style={styles.railRow}>
+      {i > 0 ? <View style={[styles.railLine, { left: plate ? 20 + MARK_W + 10 : RAIL + 10 }]} pointerEvents="none" /> : null}
       <View style={plate ? styles.thumbPlate : styles.thumb}>{pic}</View>
       <View style={styles.body}>
         {/* Names and dates can take a second line; cut short, "J.B. Hunt …" or "Load 482…" loses
@@ -166,23 +197,86 @@ export function AmountCard({
   amount,
   basis,
   lit = true,
+  action,
 }: {
   label: string;
   labelColor?: string;
   amount: string;
   basis?: string;
   lit?: boolean;
+  /**
+   * One action on the amount (Claims' Scan settlement): a glass pill centred under the figure,
+   * over the card's lime glow, as in Edward's reference (6 Dec: a play pill floating in the foot
+   * of a lit card). The glow gives the glass something to bend; on a flat card it would be grey.
+   */
+  /** strong: the white pill, for a step that needs you (Send claim sheet), not glass. */
+  action?: { label: string; icon: (c: string) => ReactNode; onPress: () => void; strong?: boolean };
 }) {
   return (
-    <GlowCard tone={lit ? 'lit' : 'plain'} style={lit ? styles.litAmount : styles.plainAmount}>
+    <GlowCard tone={lit ? 'lit' : 'plain'} style={[lit ? styles.litAmount : styles.plainAmount, action && styles.withAction]}>
       <View accessible accessibilityLabel={`${label}, ${amount}${basis ? `. ${basis}` : ''}`}>
-        <Text style={[type.bodySmall, { color: labelColor ?? color.sub }]}>{label}</Text>
+        {/* The status moves when it changes (Mark paid: "Owed to you · Sent" to a lime "Paid in
+            full"), the same drift as a rolling digit, so the moment is seen (Edward, 6 Dec). */}
+        <Swap
+          k={`${labelColor ?? color.sub}|${label}`}
+          render={(k) => {
+            const cut = k.indexOf('|');
+            return <Text style={[type.bodySmall, { color: k.slice(0, cut) }]}>{k.slice(cut + 1)}</Text>;
+          }}
+        />
         <Figure text={amount} style={[type.displayTimer, styles.amount]} />
         {basis ? (
           <Text style={[type.bodySmall, styles.basis, { color: color.sub }]}>{basis}</Text>
         ) : null}
       </View>
+      {action ? <CardAction {...action} /> : null}
     </GlowCard>
+  );
+}
+
+const ACTION_H = 48;
+/**
+ * The pill's glass and label stay out of the page picture: the glass sits inside the page it
+ * bends, so otherwise it bent a picture of itself (its own label and grey) instead of the glow.
+ * Only these two: the pill's 48pt box stays, so the card keeps its height in the picture.
+ */
+const NO_PICTURE = { dataSet: { noglass: '1' } } as object;
+
+function CardAction({ label, icon, onPress, strong }: { label: string; icon: (c: string) => ReactNode; onPress: () => void; strong?: boolean }) {
+  const [w, setW] = useState(0);
+  if (strong) {
+    return (
+      <View style={styles.actionWrap}>
+        <Tappable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} give={0.97} highlight="wash" style={[styles.actionHit, styles.actionStrong]}>
+          {({ lit }: { lit: boolean }) => (
+            <View style={styles.actionRow}>
+              {icon(lit ? color.onSignal : color.bg)}
+              <Text style={[type.labelControl, { color: lit ? color.onSignal : color.bg }]}>{label}</Text>
+            </View>
+          )}
+        </Tappable>
+      </View>
+    );
+  }
+  return (
+    <View style={styles.actionWrap}>
+      <Tappable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.actionHit}>
+        {w ? (
+          <View style={styles.actionGlass} pointerEvents="none" {...NO_PICTURE}>
+            {/* The app's glass, untuned: the same LiquidPill as the tab bar and header pills. */}
+            <GlassTuneCtx.Provider value={NO_TUNE}>
+              <LiquidGroup>
+                <LiquidPill w={w} h={ACTION_H} />
+              </LiquidGroup>
+            </GlassTuneCtx.Provider>
+          </View>
+        ) : null}
+        <View style={styles.actionRow} {...NO_PICTURE} onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
+          {icon(color.ink)}
+          <Text style={[type.labelControl, { color: color.ink }]}>{label}</Text>
+        </View>
+      </Tappable>
+    </View>
   );
 }
 
@@ -190,14 +284,57 @@ export function AmountCard({
  * The head of a card of times: what it holds, and an Edit pill, as the whole card opens Fix a
  * time (Today at the dock and after leaving, the stop summary).
  */
-export function TimesHead({ label = 'Your times' }: { label?: string }) {
+export function TimesHead({ label = 'Your times', onEdit }: { label?: string; /** Edit as its own button (WCAG 4.1.2, 2.5.3): "Edit your times". */ onEdit?: () => void }) {
+  if (onEdit) {
+    return (
+      <View style={styles.timesHead}>
+        <Text accessibilityRole="header" aria-level={2} style={[type.labelSmall, { color: color.sub }]}>{label}</Text>
+        <GlassEditPill onPress={onEdit} name={`Edit ${label.toLowerCase()}`} />
+      </View>
+    );
+  }
   return (
     <View style={styles.timesHead} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Text style={[type.labelSmall, { color: color.sub }]}>{label}</Text>
-      <View style={styles.editPill}>
+      <GlassEditPill />
+    </View>
+  );
+}
+
+/** Glass on a card: the sheet X's (no lift), since it sits on the card, not floating over it. */
+const ON_CARD = { ...NO_TUNE, lift: '0 0 0 transparent' };
+
+/**
+ * The Edit pill: liquid glass, as the sheets' X is (Edward, 6 Dec: it was a flat grey pill). The
+ * system's glass with no lift, 32 tall; its glass and label stay out of the page picture, or the
+ * glass would bend a copy of itself. With onPress it's the card's Edit button, named "Edit your
+ * times" so "Edit" is in its name (WCAG 2.5.3); the card around it is then not a button, so no
+ * button holds another (4.1.2).
+ */
+export function GlassEditPill({ onPress, name }: { onPress?: () => void; name?: string }) {
+  const [w, setW] = useState(0);
+  const body = (
+    <>
+      {w ? (
+        <View style={styles.actionGlass} pointerEvents="none" {...NO_PICTURE}>
+          <GlassTuneCtx.Provider value={ON_CARD}>
+            <LiquidGroup>
+              <LiquidPill w={w} h={32} pass />
+            </LiquidGroup>
+          </GlassTuneCtx.Provider>
+        </View>
+      ) : null}
+      <View style={styles.editLabel} {...NO_PICTURE} onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
+        <PencilIcon c={color.ink} size={13} />
         <Text style={[type.labelSmall, { color: color.ink }]}>Edit</Text>
       </View>
-    </View>
+    </>
+  );
+  if (!onPress) return <View style={styles.editWrap}>{body}</View>;
+  return (
+    <Tappable accessibilityRole="button" accessibilityLabel={name} onPress={onPress} hitSlop={8} give={0.96} highlight="fade" style={styles.editWrap}>
+      {body}
+    </Tappable>
   );
 }
 
@@ -211,8 +348,22 @@ export function GlowCard({ children, tone = 'lit', style }: { children: ReactNod
 }
 
 const styles = StyleSheet.create({
+  figureBox: { alignSelf: 'stretch' },
+  figureRow: { alignSelf: 'flex-start' },
+  tabular: { fontVariant: ['tabular-nums'] },
   timesHead: { height: 32, marginBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  editPill: { height: 32, paddingHorizontal: 14, borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.slab2, justifyContent: 'center' },
+  actionWrap: { marginTop: 20, alignItems: 'flex-start' },
+  actionHit: { height: ACTION_H, borderRadius: ACTION_H / 2 },
+  actionGlass: { position: 'absolute', top: 0, left: 0 },
+  // The primary button's white, as a pill in the card's foot.
+  actionStrong: { backgroundColor: color.ink },
+  actionRow: { height: ACTION_H, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  // 24 under the pill, as round the card's other content: at 14 it sat on the glow's rim and
+  // read as sliding off the card. Left-aligned with the label and figure: one edge, not two.
+  withAction: { paddingBottom: 24 },
+  editWrap: { height: 32 },
+  // SF Symbols' pencil before the label, as iOS pairs an icon with a button's word.
+  editLabel: { height: 32, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 5 },
   go: { alignItems: 'center', justifyContent: 'center' },
   slab: {
     flexDirection: 'row',
@@ -241,6 +392,7 @@ const styles = StyleSheet.create({
   // the "Your company" card's above them, Edward, 3 Dec).
   railRow: { flexDirection: 'row', alignItems: 'center', minHeight: 84, paddingRight: 20, paddingVertical: 8, gap: 10 },
   thumbPlate: { paddingLeft: 20 },
+  railLine: { position: 'absolute', top: 0, right: 20, height: 1, backgroundColor: color.line },
   thumb: { width: RAIL, alignItems: 'center', justifyContent: 'center' },
   money: { fontVariant: ['tabular-nums'], fontSize: 17, flexShrink: 0, textAlign: 'right' },
 });

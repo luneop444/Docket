@@ -1,11 +1,10 @@
-import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { Animated, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { router, useIsFocused } from 'expo-router';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, Easing, Platform, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { PageHead, Screen } from '../../components/Chrome';
 import { AmountCard, RailList, RailRow } from '../../components/Slab';
 import { ClaimArt } from '../../components/Thumbs';
 import { Card, Gap, T } from '../../components/ui';
-import { Tappable } from '../../components/Tappable';
 import { CameraIcon } from '../../components/Icons';
 import { isOpen, needsYou, stageWords, type Claim } from '../../logic/claims';
 import { clock, dur, money } from '../../logic/format';
@@ -13,10 +12,12 @@ import { tooLong } from '../../logic/history';
 import { loadNo } from '../../logic/sampleData';
 import { useStore } from '../../state/AppStore';
 import { useClaims } from '../../state/useClaims';
-import { useFresh } from '../../state/freshClaim';
+import { seen, useFresh } from '../../state/freshClaim';
 import { useReduceMotion } from '../../components/stepMotion';
 import { useNow } from '../../state/useNow';
 import { color } from '../../theme/tokens';
+
+const NONE: ReadonlySet<string> = new Set();
 
 /**
  * Claims: every load you're owed detention for, and where each one stands, from the claim
@@ -36,11 +37,18 @@ export default function Claims() {
   const lastSent = (c: Claim) => Math.max(0, ...c.events.filter((e) => e.k === 'sent').map((e) => e.at));
   const waiting = open.filter((c) => !needsYou(c)).sort((x, y) => lastSent(y) - lastSent(x));
   // Just sent for the first time: scroll its group to the top and light the row (Edward, 2 Dec).
-  const fresh = useFresh();
+  const freshIds = useFresh();
+  // Lit only while Claims is on screen: a claim marked paid on its own page lights when you come
+  // back, not unseen behind it.
+  const focused = useIsFocused();
+  const fresh = focused ? freshIds : NONE;
+  useEffect(() => {
+    if (focused && freshIds.size) seen();
+  }, [focused, freshIds]);
   const scroll = useRef<ScrollViewInstance | null>(null);
   const [waitingY, setWaitingY] = useState<number | null>(null);
   useEffect(() => {
-    if (fresh && waitingY != null && waiting.some((c) => c.id === fresh)) scroll.current?.scrollTo({ y: Math.max(0, waitingY - 8), animated: true });
+    if (fresh.size && waitingY != null && waiting.some((c) => fresh.has(c.id))) scroll.current?.scrollTo({ y: Math.max(0, waitingY - 8), animated: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fresh, waitingY]);
   // Stops that ran past a day, held out of claims until the driver fixes when they left.
@@ -49,6 +57,8 @@ export default function Claims() {
   const toFix = s.history.filter((h) => tooLong(h));
   // Claims sharing a place, a day and a load number with another: only the time tells them apart.
   const same = (c: Claim, d: Claim) => d.id !== c.id && d.load.name === c.load.name && d.day === c.day && loadNo(d.load) === loadNo(c.load);
+  // Claims a settlement can check: sent ones, not yet fully paid.
+  const checkable = claims.some((c) => c.stage !== 'paid' && c.stage !== 'unsent' && !c.demo);
   const twins = new Set(claims.filter((c) => claims.some((d) => same(c, d))).map((c) => c.id));
   const oldest = open.length ? Math.max(...open.map((c) => Math.floor((now - c.day) / 864e5))) : 0;
 
@@ -77,9 +87,11 @@ export default function Claims() {
                 ? `${open.length} open claim${open.length > 1 ? 's' : ''}${oldest > 1 ? ` · oldest ${oldest} days` : ''}`
                 : 'Every claim is paid.'
             }
-            // Lit whenever something's owed, a claim needing you or not (Edward, 6 Dec: keep the
-            // glow): the total is money earned; the red row under it says what needs doing.
-            lit={owed > 0}
+            // Always lit (Edward, 6 Dec: keep the glow): owed is money earned, and nothing owed means
+            // every claim was paid, which is lime's meaning too; grey read as nothing there.
+            // The settlement scan in the total's foot (Edward, 6 Dec): from Claims a scan checks
+            // every open claim, Needs you as well as Waiting on pay, so it acts on this total.
+            action={checkable ? { label: 'Scan settlement', icon: (c) => <CameraIcon c={c} size={18} />, onPress: () => router.push('/settlement') } : undefined}
           />
         </>
       )}
@@ -88,9 +100,9 @@ export default function Claims() {
       {mine.length || toFix.length ? (
         <>
           <Gap h={24} />
-          <T v="bodyStrong">Needs you</T>
+          <T v="bodyStrong" accessibilityRole="header" aria-level={2}>Needs you</T>
           <Gap h={8} />
-          {mine.length ? <RailList>{mine.map((c) => <ClaimRow key={c.id} c={c} twin={twins.has(c.id)} />)}</RailList> : null}
+          {mine.length ? <RailList>{mine.map((c) => <ClaimRow key={c.id} c={c} lit={fresh.has(c.id)} twin={twins.has(c.id)} />)}</RailList> : null}
           {toFix.length ? (
             <>
               {mine.length ? <Gap h={12} /> : null}
@@ -110,27 +122,11 @@ export default function Claims() {
       {waiting.length ? (
         <>
           <Gap h={24} />
-          {/* The settlement scan in the section's head, as a small pill like Edit on the times
-              cards (Edward, 6 Dec): it acts on these claims, so it sits with them, and in the
-              head it can't be taken for a claim or for the page's main button. */}
-          <View onLayout={(e) => setWaitingY(e.nativeEvent.layout.y)} style={styles.sectionHead}>
-            <T v="bodyStrong" style={styles.flex}>
-              Waiting on pay
-            </T>
-            <Tappable
-              accessibilityRole="button"
-              accessibilityLabel="Scan your settlement"
-              accessibilityHint={`Marks ${waiting.length > 1 ? 'these claims' : 'this claim'} paid or short`}
-              onPress={() => router.push('/settlement')}
-              hitSlop={8}
-              style={styles.headPill}
-            >
-              <CameraIcon c={color.ink} size={15} />
-              <T v="labelSmall">Scan settlement</T>
-            </Tappable>
+          <View onLayout={(e) => setWaitingY(e.nativeEvent.layout.y)}>
+            <T v="bodyStrong" accessibilityRole="header" aria-level={2}>Waiting on pay</T>
           </View>
           <Gap h={8} />
-          <RailList>{waiting.map((c) => <ClaimRow key={c.id} c={c} lit={c.id === fresh} twin={twins.has(c.id)} />)}</RailList>
+          <RailList>{waiting.map((c) => <ClaimRow key={c.id} c={c} lit={fresh.has(c.id)} twin={twins.has(c.id)} />)}</RailList>
           {/* The settlement check sits with the claims it checks: one scan of the weekly statement
               marks each of these paid or short, instead of opening them one by one. */}
         </>
@@ -138,9 +134,9 @@ export default function Claims() {
       {paid.length ? (
         <>
           <Gap h={24} />
-          <T v="bodyStrong">Paid</T>
+          <T v="bodyStrong" accessibilityRole="header" aria-level={2}>Paid</T>
           <Gap h={8} />
-          <RailList>{paid.map((c) => <ClaimRow key={c.id} c={c} twin={twins.has(c.id)} />)}</RailList>
+          <RailList>{paid.map((c) => <ClaimRow key={c.id} c={c} lit={fresh.has(c.id)} twin={twins.has(c.id)} />)}</RailList>
         </>
       ) : null}
     </Screen>
@@ -158,7 +154,7 @@ function ClaimRow({ c, lit, twin }: { c: Claim; lit?: boolean; twin?: boolean })
   const amount = money(c.stage === 'paid' ? c.owed : c.left);
   const flag = w.tone === 'flag';
   return (
-    <View>
+    <Arrive on={!!lit}>
       <RailRow
       art={<ClaimArt stage={c.stage} />}
       title={c.load.name}
@@ -175,7 +171,27 @@ function ClaimRow({ c, lit, twin }: { c: Claim; lit?: boolean; twin?: boolean })
       onPress={() => router.push(`/claim?id=${encodeURIComponent(c.id)}`)}
       />
       {lit ? <Lit /> : null}
-    </View>
+    </Arrive>
+  );
+}
+
+/**
+ * A claim that just moved here (sent, checked by a scan, marked paid) rises into its group as it
+ * lights, so the move reads as a move, not a row that was suddenly elsewhere (Edward, 6 Dec).
+ * Still under Reduce Motion.
+ */
+function Arrive({ on, children }: { on: boolean; children: ReactNode }) {
+  const reduce = useReduceMotion();
+  const [p] = useState(() => new Animated.Value(on && !reduce ? 0 : 1));
+  useEffect(() => {
+    if (!on || reduce) return;
+    p.setValue(0);
+    const t = Animated.timing(p, { toValue: 1, duration: 360, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' });
+    t.start();
+    return () => t.stop();
+  }, [on, reduce, p]);
+  return (
+    <Animated.View style={{ opacity: p, transform: [{ translateY: p.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }}>{children}</Animated.View>
   );
 }
 
@@ -195,9 +211,6 @@ function Lit() {
 const styles = StyleSheet.create({
   lit: { backgroundColor: color.signal },
   flex: { flex: 1 },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', minHeight: 32 },
-  // The Edit pill's shape (Slab TimesHead): 32 tall, slab2, round.
-  headPill: { height: 32, paddingHorizontal: 12, borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.slab2, flexDirection: 'row', alignItems: 'center', gap: 6 },
   centre: { alignItems: 'center' },
   // Pulled back by the "$"'s own side space (0.085 of the size), as Figure does, to line up.
 });

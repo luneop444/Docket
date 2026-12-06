@@ -10,6 +10,7 @@ import { Figure, Go, GlowCard } from '../components/Slab';
 import { Tappable } from '../components/Tappable';
 import { Button, Gap, T } from '../components/ui';
 import { done as success, heads } from '../logic/haptics';
+import { markFresh } from '../state/freshClaim';
 import {
   checkEvents,
   followUpText,
@@ -96,6 +97,8 @@ export default function Settlement() {
 
 
   const done = () => {
+    // Each claim the settlement checked lights on Claims, in the group it moved to.
+    if (result) markFresh(Object.keys(result.evs));
     lastAnswer = null;
     router.navigate('/paycheck');
   };
@@ -148,7 +151,7 @@ export default function Settlement() {
       {/* Scanning is the main way: the same photo card as Claims, the whole card is the tap. */}
       <Tappable
         accessibilityRole="button"
-        accessibilityLabel="Scan the settlement. Docket finds each load on it by its number."
+        accessibilityLabel="Scan the settlement. Docket finds each load by its number."
         onPress={scan}
         style={styles.photoCard}
       >

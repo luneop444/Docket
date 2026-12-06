@@ -100,7 +100,7 @@ export function LiquidGroup({ children }: { children: ReactNode }) {
           ? tintFor(r, s, p.scale, (b.left - cr.left) / z - sx, (b.top - cr.top) / z - s.top - sy, b.width / z, b.height / z, tune.adapt)
           : tune.tint == null
             ? BAR_TINT_GL
-            : [BAR_TINT_GL[0], BAR_TINT_GL[1], BAR_TINT_GL[2], tune.tint],
+            : [...(tune.tintRgb ?? [BAR_TINT_GL[0], BAR_TINT_GL[1], BAR_TINT_GL[2]]), tune.tint] as [number, number, number, number],
         pillTint: [0, 0, 0, 0],
         isPill: false,
       });
@@ -271,15 +271,20 @@ export function LiquidPill({ w, h, on = true, pass = false, children }: { w: num
   const r = h / 2;
   const look = tune.adapt ? (dark ? tune.adapt.dark : tune.adapt.light) : undefined;
   const tuned: CSSProperties = {
-    ...(tune.tint == null ? null : { background: dark ? `rgba(0,0,0,${tune.tint})` : `rgba(255,255,255,${tune.tint})` }),
+    ...(tune.tint == null
+      ? null
+      : { background: tune.tintRgb ? `rgba(${tune.tintRgb.map((v) => Math.round(v * 255)).join(',')},${tune.tint})` : dark ? `rgba(0,0,0,${tune.tint})` : `rgba(255,255,255,${tune.tint})` }),
     ...(tune.lift == null ? null : { boxShadow: `${glassEdge}, ${tune.lift}` }),
   };
   return (
     <div ref={el} style={{ ...S.pill, width: w, height: h, borderRadius: r, ...(pass ? { pointerEvents: 'none' } : null) }}>
-      <div style={{ ...S.glass, ...tuned, borderRadius: r, opacity: on ? 1 : 0 }}>
+      {/* The stand-in's backdrop blur only while the lens loads, as the tab bar does: under the live
+          lens, iPhone Safari still drew it, and drew it cut off, so part of the Scan settlement
+          pill showed the blurred glow behind it and part didn't (Edward, 6 Dec: a hard edge). */}
+      <div style={{ ...S.glass, ...tuned, ...(group?.live ? NO_BACKDROP : null), borderRadius: r, opacity: on ? 1 : 0 }}>
         {/* A new size gets a new canvas: the old one's WebGL context was let go with its glass. */}
         <canvas key={`${w}x${h}`} ref={cv} aria-hidden style={{ ...S.cv, opacity: group?.live ? 1 : 0 }} />
-        <div style={{ ...S.rim, ...(tune.rimShade == null ? null : { boxShadow: rimWith(tune.rimShade) }), ...(dark ? { boxShadow: RIM_DARK } : null), borderRadius: r }} />
+        <div style={{ ...S.rim, ...(tune.rimShade == null ? null : { boxShadow: rimWith(tune.rimShade) }), ...(dark ? { boxShadow: RIM_DARK } : null), ...(tune.rim ? { boxShadow: tune.rim } : null), borderRadius: r }} />
       </div>
       <div style={S.content}>{look ? <GlassInkCtx.Provider value={{ look: dark ? 'dark' : 'light', ink: look.ink }}>{children}</GlassInkCtx.Provider> : children}</div>
     </div>
@@ -293,6 +298,8 @@ export function LiquidPill({ w, h, on = true, pass = false, children }: { w: num
  * same white: about 10% round the edge, 25% along the top.
  */
 const RIM_DARK = 'inset 0 1px 0 rgba(255,255,255,0.25), inset 0 0 0 1px rgba(255,255,255,0.10)';
+
+const NO_BACKDROP: CSSProperties = { backdropFilter: 'none', WebkitBackdropFilter: 'none' };
 
 const S: Record<string, CSSProperties> = {
   group: { position: 'relative', display: 'flex', flexDirection: 'row', alignItems: 'center', pointerEvents: 'none' },
@@ -485,7 +492,7 @@ function liveFrame(r: Rec, shot: CamShot, scale: number, tune: GlassTune) {
       ? tintFor(r, whole, to, b.left - sr.left, b.top - sr.top, b.width, b.height, tune.adapt)
       : tune.tint == null
         ? BAR_TINT_GL
-        : [BAR_TINT_GL[0], BAR_TINT_GL[1], BAR_TINT_GL[2], tune.tint],
+        : [...(tune.tintRgb ?? [BAR_TINT_GL[0], BAR_TINT_GL[1], BAR_TINT_GL[2]]), tune.tint] as [number, number, number, number],
     pillTint: [0, 0, 0, 0],
     isPill: false,
   });

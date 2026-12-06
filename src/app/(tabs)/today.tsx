@@ -1,4 +1,6 @@
-import { AmountCard, TimesHead } from '../../components/Slab';
+import { AmountCard, RailList, RailRow, TimesHead } from '../../components/Slab';
+import { ClaimArt } from '../../components/Thumbs';
+import { needsYou, stageWords } from '../../logic/claims';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { Fragment, useEffect, useRef } from 'react';
 import { Animated, Platform, StyleSheet, Text, View, type ViewInstance } from 'react-native';
@@ -22,7 +24,7 @@ import { currentClaimId } from '../../state/currentClaim';
 import { useClaims } from '../../state/useClaims';
 import { PaydayCard } from '../../components/PaydayCard';
 import { color, type } from '../../theme/tokens';
-import { Tappable } from '../../components/Tappable';
+import { NOT_A_STOP, Tappable } from '../../components/Tappable';
 import { timesShown } from '../../components/TimesEditor';
 
 /** "Sunday, Nov 15": the title is the day, not the app's name. */
@@ -74,6 +76,45 @@ export default function Today() {
 /* ---------- the current stop ---------- */
 
 /**
+ * Between stops, today's claims that need you, as the Claims tab's rows (Edward, 6 Dec): the
+ * only thing on the page a driver can act on, and claims have a 24 to 48 hour deadline. A
+ * today-so-far card went: none of it led to an action, and its money was on Claims already.
+ */
+function TodaySoFar() {
+  const claims = useClaims();
+  const day = new Date();
+  day.setHours(0, 0, 0, 0);
+  const fix = claims.filter((c) => c.day === day.getTime() && needsYou(c));
+  if (!fix.length) return null;
+  return (
+    <View>
+      {fix.length ? (
+        <>
+          <Gap h={40} />
+          <T v="bodyStrong">Needs you</T>
+          <Gap h={8} />
+          <RailList>
+            {fix.map((c) => (
+              <RailRow
+                key={c.id}
+                art={<ClaimArt stage={c.stage} />}
+                title={c.load.name}
+                figure={money(c.left)}
+                line={stageWords(c).chip}
+                lineTone="flag"
+                // Today's, so the time alone.
+                meta={clock(c.load.arrive)}
+                onPress={() => router.push(`/claim?id=${encodeURIComponent(c.id)}`)}
+              />
+            ))}
+          </RailList>
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+/**
  * Location finds the stops and nothing needs the load: when the clock starts at arrival, the
  * appointment time isn't needed. (Starting at the appointment, the load is what gives Docket it.)
  */
@@ -116,6 +157,7 @@ function NoStop() {
           <T v="h2">Watching for your next stop</T>
           <Gap h={6} />
           <T v="bodySmall" c={color.sub}>When you park, Docket asks if you’re loading.</T>
+          <TodaySoFar />
         </View>
       );
     }
@@ -242,6 +284,7 @@ function AtTheDock() {
   const secondLabel = beforeClock ? `Clock starts at your ${fromAppt ? 'appointment' : 'arrival'}` : 'Detention starts';
   const secondAt = beforeClock ? c.start : c.freeEnd;
   const card = useRef<ViewInstance>(null);
+  const openTimes = () => card.current?.measureInWindow((x: number, y: number, w: number, h: number) => a.openTimes({ x, y, w, h }));
   // While Your times is open, the card hands over to its copy there in the first frame: a
   // cross-fade dimmed the rows for a few frames on the phone (Edward's recording, 3 Dec).
   const handOff = timesShown.interpolate({ inputRange: [0, 0.001], outputRange: [1, 0], extrapolate: 'clamp' });
@@ -310,15 +353,14 @@ function AtTheDock() {
       {/* The card is the way to fix a time (Edward, 3 Dec): tap it and it grows into Your times,
           where each time you can change is a pill. It replaced "Something wrong? Fix it" here. */}
       <Animated.View ref={card} collapsable={false} style={ui.times ? { opacity: handOff } : null}>
-        <Tappable
-          accessibilityRole="button"
-          accessibilityLabel="Your times"
-          accessibilityHint="Opens them to change a time, add a break, or cancel the stop"
-          onPress={() => card.current?.measureInWindow((x: number, y: number, w: number, h: number) => a.openTimes({ x, y, w, h }))}
-          highlight="none"
-          give={0.985}
-        >
-          <Timeline events={events} glow head={<TimesHead />} />
+        {/* The card is a tap target for the finger; to assistive tech its Edit pill is the button,
+            as "I checked in" sits inside it (WCAG 4.1.2: no button inside a button). */}
+        <Tappable accessible={false} focusable={false} {...NOT_A_STOP} onPress={openTimes} highlight="none" give={0.985}>
+          <Timeline
+            events={events}
+            glow
+            head={<TimesHead onEdit={openTimes} />}
+          />
         </Tappable>
       </Animated.View>
       <Gap h={16} />
@@ -474,16 +516,11 @@ function Finished() {
       {/* The card is your times, so editing them is on it: the same "Your times · Edit" head the card
           has at the dock, and the whole card opens Fix a time (Edward, 5 Dec: "Fix a time" as a
           grey pill beside "Skip" read as a pair, though one fixes times and one skips a step). */}
-      <Tappable
-        accessibilityRole="button"
-        accessibilityLabel="Your times"
-        accessibilityHint="Opens them to fix a time"
-        onPress={a.openFix}
-        highlight="none"
-        give={0.985}
-      >
+      {/* The card stays a tap target for the finger, but isn't a button to assistive tech: its Edit
+          pill is (WCAG 4.1.2: no button inside a button; 2.5.3: "Edit" in the name). */}
+      <Tappable accessible={false} focusable={false} {...NOT_A_STOP} onPress={a.openFix} highlight="none" give={0.985}>
         <Card>
-          <TimesHead />
+          <TimesHead onEdit={a.openFix} />
           <Line k="At the dock" v={dur(leave - arrive)} />
           <View style={styles.divider} />
           {/* "Free time 38m" read as the allowance being 38m: say what was used of how much. */}
@@ -541,7 +578,8 @@ function Line({ k, v, strong, last }: { k: string; v: string; strong?: boolean; 
   return (
     <View style={[styles.line, last && styles.lineLast]}>
       <T v="body" c={strong ? color.ink : color.sub} style={styles.flex}>{k}</T>
-      <T v={strong ? 'bodyStrong' : 'body'} c={color.ink}>{v}</T>
+      {/* Rolls when a fixed time changes it, as the amount above does (Edward, 6 Dec). */}
+      <RollText text={v} style={[type[strong ? 'bodyStrong' : 'body'], { color: color.ink }]} />
     </View>
   );
 }
@@ -593,7 +631,7 @@ function Stops() {
 
   return (
     <View>
-      <T v="bodyStrong">Today’s stops</T>
+      <T v="bodyStrong" accessibilityRole="header" aria-level={2}>Today’s stops</T>
       <Gap h={4} />
       {rows.map((r, n) => (
         <Fragment key={`${r.stop.name}-${n}`}>

@@ -148,3 +148,10 @@ const hl = StyleSheet.create({
   ring: { borderWidth: 3, borderColor: color.signal },
   dim: { backgroundColor: 'rgba(28,28,28,0.12)' },
 });
+
+/**
+ * For a card that's a tap target for the finger but not a control of its own (its Edit pill is the
+ * button): out of the web's Tab order too, as accessible={false} doesn't remove react-native-web's
+ * tabindex (WCAG 2.4.3).
+ */
+export const NOT_A_STOP = { tabIndex: -1 } as object;

@@ -69,8 +69,8 @@ export const color = {
   flagInk: pick('#A8261A', '#FF8F85'),
   /** Text on a flag-red fill (the tab badge): white on the deep red, ink on the dark mode's lighter red. */
   onFlag: pick('#FFFFFF', '#1C1C1C'),
-  /** The tab bar's glass tint, and its selected pill. Dark is denser, so the page under it can't fight the labels. */
-  bar: pick('rgba(255,255,255,0.62)', 'rgba(39,39,39,0.8)'),
+  /** The glass's tint: Figma color/glass (Edward, 6 Dec: dark was 39 grey at 80%, so the glass read flat). Dark at 70%, not Figma's 62%: at 62% a white logo under the tab bar left its white labels at 4.2:1, under WCAG's 4.5:1; 70% keeps them at 5.3:1. */
+  bar: pick('rgba(255,255,255,0.62)', 'rgba(44,44,42,0.7)'),
   pill: pick('rgba(215,216,218,0.5)', 'rgba(255,255,255,0.12)'),
   /**
    * The selected tab's icon. Lime only on the dark bar (13:1 there); on the light bar lime is

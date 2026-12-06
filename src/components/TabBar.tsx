@@ -1,12 +1,32 @@
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { router, usePathname } from 'expo-router';
 import { tapActiveTab } from './tabTop';
-import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { useReduceMotion } from './stepMotion';
 import { needsYou } from '../logic/claims';
 import { useClaims } from '../state/useClaims';
 import { color, fontFamily, type } from '../theme/tokens';
 import { TAB_PILL, useTabSpace } from './Chrome';
 import { TabCompaniesIcon, TabPaycheckIcon, TabTodayIcon } from './Icons';
+
+/** The Claims count, popping in from half size and bumping when it changes, as iOS badges do. */
+function NativeBadge({ count }: { count: number }) {
+  const reduce = useReduceMotion();
+  const [scale] = useState(() => new Animated.Value(reduce ? 1 : 0.5));
+  const first = useRef(true);
+  useEffect(() => {
+    if (reduce) return scale.setValue(1);
+    if (!first.current) scale.setValue(1.18);
+    first.current = false;
+    Animated.spring(scale, { toValue: 1, speed: 20, bounciness: 10, useNativeDriver: true }).start();
+  }, [count, reduce, scale]);
+  return (
+    <Animated.View style={[styles.badge, { transform: [{ scale }] }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Text style={styles.badgeText}>{count > 9 ? '9+' : count}</Text>
+    </Animated.View>
+  );
+}
 
 const TABS = [
   { href: '/today', label: 'Today', Icon: TabTodayIcon },
@@ -43,11 +63,7 @@ export function TabBar() {
               {/* As the web bar: black, filled when selected and outlined otherwise. */}
               <View>
                 <Icon on={on} c={on ? color.tabOn : color.ink} />
-                {href === '/paycheck' && todo ? (
-                  <View style={styles.badge} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                    <Text style={styles.badgeText}>{todo > 9 ? '9+' : todo}</Text>
-                  </View>
-                ) : null}
+                {href === '/paycheck' && todo ? <NativeBadge count={todo} /> : null}
               </View>
               <Text style={[type.labelTab, { color: color.ink }]}>{label}</Text>
             </Pressable>
