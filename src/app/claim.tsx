@@ -13,6 +13,7 @@ import { useNow } from '../state/useNow';
 import { color } from '../theme/tokens';
 import { ClaimCue, type CueStage } from '../components/Thumbs';
 import { ClaimSheetCard } from '../components/ClaimSheetCard';
+import { CameraIcon } from '../components/Icons';
 
 /**
  * One claim, start to finish: every step with its date, then the next one. After a claim
@@ -46,6 +47,8 @@ export default function ClaimDetail() {
     else if (next.k === 'asked' || next.k === 'payroll') a.openClaimMessage([c.id], next.k, followUpText([c], s.rules, next.k));
   };
   const markPaid = () => a.markClaimPaid(c.id);
+  // The scan goes in the lit amount card; the steps that need you stay a white pill.
+  const inCard = next.k === 'check' && w.tone !== 'flag';
   const days = Math.max(0, Math.floor((now - c.day) / 864e5));
   const amount = money(c.stage === 'paid' ? c.owed : c.left);
   const status =
@@ -78,11 +81,21 @@ export default function ClaimDetail() {
         labelColor={c.stage === 'paid' ? color.signal : w.tone === 'flag' ? color.flag : undefined}
         amount={amount}
         lit={w.tone !== 'flag'}
+        // Scan settlement in the amount card's foot, where the Claims tab has it (Edward, 6 Dec:
+        // under the cards it was below the fold). The same action in the same place on both pages.
+        action={inCard ? { label: 'Scan settlement', icon: (cc) => <CameraIcon c={cc} size={18} />, onPress: act } : undefined}
       />
 
-      {/* The sheet right under the amount it explains, as on Today (Edward, 6 Dec: it said it
-          added up to the card above with a button and the history between them). */}
-      <Gap h={12} />
+      {/* A step that needs you (send it, ask, write to payroll) is the white pill right under the
+          amount, in view (Edward, 6 Dec: at the foot it was below the fold). */}
+      {next.button && !inCard ? (
+        <>
+          <Gap h={28} />
+          <Button label={next.button} onPress={act} />
+        </>
+      ) : null}
+      {/* The sheet under the amount it explains, as on Today. */}
+      <Gap h={next.button && !inCard ? 28 : 12} />
       <ClaimSheetCard c={c} />
       {/* What's happened: a row per step, laid out as the sheet card. Before the first send
           there's nothing yet, so no card. */}
@@ -102,12 +115,10 @@ export default function ClaimDetail() {
           </Card>
         </>
       ) : null}
-      {/* The buttons under the cards, as on Today and the stop summary: the next step as the white
-          pill, then the two fallbacks as quiet pills side by side. */}
-      {next.button || c.stage !== 'paid' ? <Gap h={28} /> : null}
-      {next.button ? <Button label={next.button} onPress={act} /> : null}
+      {/* The fallbacks under the cards, as quiet pills side by side. */}
+      {c.stage !== 'paid' ? <Gap h={28} /> : null}
       {c.stage !== 'paid' ? (
-        <View style={[styles.pair, next.button ? styles.pairUnder : null]}>
+        <View style={styles.pair}>
           {c.stage !== 'unsent' ? <Button label="Send again" variant="quiet" onPress={sendClaim} style={styles.half} /> : null}
           <Button label="Mark paid" variant="quiet" onPress={markPaid} style={styles.half} />
         </View>
@@ -196,7 +207,6 @@ const styles = StyleSheet.create({
   rowLast: { paddingBottom: 0 },
   pair: { flexDirection: 'row', gap: 12 },
   half: { flex: 1 },
-  pairUnder: { marginTop: 12 },
   // The claim sheet card's head, without its Edit pill.
   head: { height: 32, marginBottom: 8, lineHeight: 32 },
   cueSpace: { width: 22 },
