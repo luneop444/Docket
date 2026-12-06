@@ -266,7 +266,33 @@ export function TimesHead({ label = 'Your times' }: { label?: string }) {
   return (
     <View style={styles.timesHead} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Text style={[type.labelSmall, { color: color.sub }]}>{label}</Text>
-      <View style={styles.editPill}>
+      <GlassEditPill />
+    </View>
+  );
+}
+
+/** Glass on a card: the sheet X's (no lift), since it sits on the card, not floating over it. */
+const ON_CARD = { ...NO_TUNE, lift: '0 0 0 transparent' };
+
+/**
+ * The Edit pill: liquid glass, as the sheets' X is (Edward, 6 Dec: it was a flat grey pill). The
+ * system's glass with no lift, 32 tall; its glass and label stay out of the page picture, or the
+ * glass would bend a copy of itself.
+ */
+export function GlassEditPill() {
+  const [w, setW] = useState(0);
+  return (
+    <View style={styles.editWrap}>
+      {w ? (
+        <View style={styles.actionGlass} pointerEvents="none" {...NO_PICTURE}>
+          <GlassTuneCtx.Provider value={ON_CARD}>
+            <LiquidGroup>
+              <LiquidPill w={w} h={32} pass />
+            </LiquidGroup>
+          </GlassTuneCtx.Provider>
+        </View>
+      ) : null}
+      <View style={styles.editLabel} {...NO_PICTURE} onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
         <Text style={[type.labelSmall, { color: color.ink }]}>Edit</Text>
       </View>
     </View>
@@ -293,7 +319,8 @@ const styles = StyleSheet.create({
   // 24 under the pill, as round the card's other content: at 14 it sat on the glow's rim and
   // read as sliding off the card. Left-aligned with the label and figure: one edge, not two.
   withAction: { paddingBottom: 24 },
-  editPill: { height: 32, paddingHorizontal: 14, borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.slab2, justifyContent: 'center' },
+  editWrap: { height: 32 },
+  editLabel: { height: 32, paddingHorizontal: 14, justifyContent: 'center' },
   go: { alignItems: 'center', justifyContent: 'center' },
   slab: {
     flexDirection: 'row',
