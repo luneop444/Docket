@@ -34,6 +34,10 @@ export interface GlassTune {
   adapt: { light?: GlassLook; dark?: GlassLook } | null;
   /** The frost (blur of what's behind), in points. Null keeps the system's. */
   frost: number | null;
+  /** The tint's colour, 0 to 1 per channel, with `tint` as its strength. Unset keeps the system's. */
+  tintRgb?: [number, number, number];
+  /** The rims, a CSS inset shadow. Unset keeps the system's. */
+  rim?: string;
 }
 export interface GlassLook {
   ink: string;

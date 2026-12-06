@@ -218,13 +218,18 @@ const ACTION_H = 48;
  * Only these two: the pill's 48pt box stays, so the card keeps its height in the picture.
  */
 /**
- * Clear glass, as in Edward's reference: the system's bend, rims and lift, but no grey fill.
- * The tab bar's glass is 80% grey (it has to stay legible over any page), so on this card it
- * read as a grey button, not glass. Here the glass takes only as much black as its label needs
- * for 4.5:1 over what's under it (the lime band is the bright part), as Liquid Glass's clear
- * variant does with its dimming.
+ * The design system's Glass, as Figma has it (effect style "Glass", fill color/glass in Dark):
+ * #2C2C2A at 62%, a 1px white rim at 45% with a 95% line along the top and a 4% shade along the
+ * bottom, and a 0 8 24 lift at 9.5%. The bend and colour split are the system's (refraction 0.6,
+ * depth 24, dispersion 0.2). The app's other dark glass is greyer (39 at 80%) with fainter rims.
  */
-const CLEAR: GlassTune = { ...NO_TUNE, tint: 0.15, adapt: { dark: { ink: color.ink, min: 0.05, max: 0.6 } } };
+const SYSTEM_GLASS: GlassTune = {
+  ...NO_TUNE,
+  tint: 0.62,
+  tintRgb: [44 / 255, 44 / 255, 42 / 255],
+  lift: '0 8px 24px rgba(0,0,0,0.095)',
+  rim: 'inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -1px 0 rgba(0,0,0,0.04), inset 0 0 0 1px rgba(255,255,255,0.45)',
+};
 const NO_PICTURE = { dataSet: { noglass: '1' } } as object;
 
 function CardAction({ label, icon, onPress }: { label: string; icon: (c: string) => ReactNode; onPress: () => void }) {
@@ -234,7 +239,7 @@ function CardAction({ label, icon, onPress }: { label: string; icon: (c: string)
       <Tappable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.actionHit}>
         {w ? (
           <View style={styles.actionGlass} pointerEvents="none" {...NO_PICTURE}>
-            <GlassTuneCtx.Provider value={CLEAR}>
+            <GlassTuneCtx.Provider value={SYSTEM_GLASS}>
               <LiquidGroup>
                 <LiquidPill w={w} h={ACTION_H} />
               </LiquidGroup>
