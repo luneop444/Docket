@@ -107,19 +107,15 @@ export default function ClaimDetail() {
       </Card>
 
       {/* The sheet itself, on this page (Edward, 6 Dec): it was a second page behind a "See the
-          claim sheet" button, for the same claim, with the amount and Send repeated. Its head's
-          pill resends it (dispatch can lose it); not before the first send, when the page's main
-          button sends it, nor once it's paid. */}
+          claim sheet" button, for the same claim, with the amount and Send repeated. */}
       <Gap h={12} />
-      <ClaimSheetCard c={c} onResend={c.stage !== 'unsent' && c.stage !== 'paid' ? sendClaim : undefined} />
-      {/* Under the cards, as the stop summary ends: it was a loose text button between the two
-          cards, breaking the 12 between them. */}
-      {c.stage !== 'paid' ? (
-        <>
-          <Gap h={20} />
-          <Button label="Mark paid" variant="text" onPress={markPaid} />
-        </>
-      ) : null}
+      <ClaimSheetCard c={c} />
+      {/* Under the cards, as the stop summary ends. Send again: dispatch can lose it, or you fixed
+          a time after sending. Not before the first send (the main button sends it) nor once paid.
+          It was the sheet card's pill (Edward, 6 Dec: not in the card). */}
+      {c.stage !== 'paid' ? <Gap h={20} /> : null}
+      {c.stage !== 'unsent' && c.stage !== 'paid' ? <Button label="Send again" variant="text" onPress={sendClaim} /> : null}
+      {c.stage !== 'paid' ? <Button label="Mark paid" variant="text" onPress={markPaid} /> : null}
       {next.k === 'payroll' || c.stage === 'payroll' ? (
         <>
           <Gap h={16} />
