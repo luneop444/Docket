@@ -76,6 +76,13 @@ function useEnter(duration: number) {
 }
 
 /**
+ * Glass sitting in a sheet: no lift (Edward, 5 Dec: "too much drop shadow?"). The lift (8pt down,
+ * 24pt blur, 40% black) is for glass floating over content that scrolls under it; on the X of an
+ * iOS 26 sheet, measured on his reference, the sheet is the same tone right up to the glass.
+ */
+const IN_SHEET: GlassTune = { ...NO_TUNE, lift: '0 0 0 transparent' };
+
+/**
  * Every sheet's top, as iOS draws it (Edward, 5 Dec, from the Claude app's own sheet): the grabber,
  * then a row with a round close button on the left and the title centred. Both work: X closes, and
  * the top drags the sheet down, closing it past a third of its height or on a flick, springing back
