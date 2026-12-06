@@ -330,8 +330,9 @@ export function Scanner({
             <Text style={styles.skip}>{skip.label}</Text>
           </Pressable>
         ) : null}
-        {/* One sentence a line, so neither ends on a line of its own. */}
-        <Text style={styles.privacy}>{'Read on your phone, not kept.\nYour company never sees it.'}</Text>
+        {/* One line, the one drivers care about (Edward, 5 Dec). Where it's read is the app's
+            business, not something to explain over the camera; two lines wrapped into three. */}
+        <Text style={styles.privacy} numberOfLines={1}>Your company never sees this photo.</Text>
         <View style={styles.controls}>
           {/* After the iPhone's own camera (iOS 26): the shutter is a white disc on a liquid
               glass circle, the last shot sits in a circle to its left, and the other action is
@@ -714,7 +715,7 @@ const styles = StyleSheet.create({
   skipHit: { alignSelf: 'center', paddingVertical: 6, marginBottom: 8 },
   // A text button, as everywhere in the app: no underline (a web link's mark), the app's button type.
   skip: { ...typo.labelButton, color: WHITE, textShadowColor: 'rgba(0,0,0,0.55)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },
-  privacy: { ...typo.bodyTiny, color: WHITE, textAlign: 'center', paddingHorizontal: L.edge * 2, textShadowColor: 'rgba(0,0,0,0.55)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },
+  privacy: { ...typo.bodyTiny, color: WHITE, textAlign: 'center', alignSelf: 'stretch', paddingHorizontal: L.edge, textShadowColor: 'rgba(0,0,0,0.55)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },
   controls: { width: '100%', flexDirection: 'row', alignItems: 'center', paddingHorizontal: L.edge },
   side: { flex: 1, alignItems: 'flex-start' },
   sideRight: { alignItems: 'flex-end' },
