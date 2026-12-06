@@ -276,12 +276,13 @@ export function GlowCard({ children, tone = 'lit', style }: { children: ReactNod
 
 const styles = StyleSheet.create({
   timesHead: { height: 32, marginBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  actionWrap: { marginTop: 20, alignItems: 'center' },
+  actionWrap: { marginTop: 20, alignItems: 'flex-start' },
   actionHit: { height: ACTION_H, borderRadius: ACTION_H / 2 },
   actionGlass: { position: 'absolute', top: 0, left: 0 },
   actionRow: { height: ACTION_H, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  // Low enough to sit in the glow's band, so the glass has lime to bend.
-  withAction: { paddingBottom: 14 },
+  // 24 under the pill, as round the card's other content: at 14 it sat on the glow's rim and
+  // read as sliding off the card. Left-aligned with the label and figure: one edge, not two.
+  withAction: { paddingBottom: 24 },
   editPill: { height: 32, paddingHorizontal: 14, borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.slab2, justifyContent: 'center' },
   go: { alignItems: 'center', justifyContent: 'center' },
   slab: {
