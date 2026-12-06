@@ -2,13 +2,11 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { PageHead, Screen } from '../../components/Chrome';
-import { RailList, RailRow } from '../../components/Slab';
-import { RollText } from '../../components/RollText';
+import { AmountCard, RailList, RailRow } from '../../components/Slab';
 import { ClaimArt } from '../../components/Thumbs';
-import { ActionCard, Button, Card, Gap, press, T } from '../../components/ui';
+import { ActionCard, Button, Card, Gap, T } from '../../components/ui';
 import { CameraIcon } from '../../components/Icons';
 import { isOpen, needsYou, stageWords, type Claim } from '../../logic/claims';
-import { rulesShort } from '../../logic/detention';
 import { dur, money } from '../../logic/format';
 import { tooLong } from '../../logic/history';
 import { loadNo } from '../../logic/sampleData';
@@ -17,8 +15,7 @@ import { useClaims } from '../../state/useClaims';
 import { useFresh } from '../../state/freshClaim';
 import { useReduceMotion } from '../../components/stepMotion';
 import { useNow } from '../../state/useNow';
-import { color, type } from '../../theme/tokens';
-import { Tappable } from '../../components/Tappable';
+import { color } from '../../theme/tokens';
 
 /**
  * Claims: every load you're owed detention for, and where each one stands, from the claim
@@ -65,26 +62,19 @@ export default function Claims() {
         </>
       ) : (
         <>
-          {/* Figma v8: the figure leads, left-aligned, cents dimmer; one quiet line under it. */}
-          {/* Rolls to its new value like Today's figure when a settlement check or a paid claim
-              changes it. A roll can't shrink to fit like a Text, so past 8 characters
-              ($5,651.25) the size steps down to keep it on one line. */}
-          <RollText
-            text={money(owed)}
-            label={`${money(owed)} still owed to you`}
-            style={[type.displayTimer, styles.figure, money(owed).length > 8 ? { fontSize: Math.floor((72 * 8) / money(owed).length), lineHeight: Math.floor((80 * 8) / money(owed).length) } : null]}
+          {/* The amount card, as on Today, the stop summary and the claim (Edward, 5 Dec): it was a
+              bare figure in its own size and tracking, with the rules and an underlined web link
+              under it. The rules are one tap away on the profile button. */}
+          <AmountCard
+            label="Still owed to you"
+            amount={money(owed)}
+            basis={
+              open.length
+                ? `${open.length} open claim${open.length > 1 ? 's' : ''}${oldest > 1 ? ` · oldest ${oldest} days` : ''}`
+                : 'Every claim is paid.'
+            }
+            lit={owed > 0}
           />
-          <T v="bodySmall" c={color.sub}>
-            {open.length
-              ? `Still owed to you · ${open.length} open claim${open.length > 1 ? 's' : ''}${oldest > 1 ? ` · oldest ${oldest} days` : ''}`
-              : 'Every claim is paid.'}
-          </T>
-          <View style={styles.rulesLine}>
-            <T v="bodyTiny">{rulesShort(s.rules)}</T>
-            <Tappable highlight="fade" accessibilityRole="button" accessibilityLabel="Change rules" onPress={() => router.push('/rules')} hitSlop={10} give={1} style={press.hit}>
-              <T v="bodyTiny" c={color.ink} style={styles.link}>Change</T>
-            </Tappable>
-          </View>
         </>
       )}
       {/* Grouped by what you do next, not by open or paid (Edward, 1 Dec): what needs you, what's
@@ -92,7 +82,7 @@ export default function Claims() {
       {mine.length || toFix.length ? (
         <>
           <Gap h={24} />
-          <T v="labelSmall">Needs you</T>
+          <T v="bodyStrong">Needs you</T>
           <Gap h={8} />
           {mine.length ? <RailList>{mine.map((c) => <ClaimRow key={c.id} c={c} />)}</RailList> : null}
           {toFix.length ? (
@@ -115,7 +105,7 @@ export default function Claims() {
         <>
           <Gap h={24} />
           <View onLayout={(e) => setWaitingY(e.nativeEvent.layout.y)}>
-            <T v="labelSmall">Waiting on pay</T>
+            <T v="bodyStrong">Waiting on pay</T>
           </View>
           <Gap h={8} />
           <RailList>{waiting.map((c) => <ClaimRow key={c.id} c={c} lit={c.id === fresh} />)}</RailList>
@@ -133,7 +123,7 @@ export default function Claims() {
       {paid.length ? (
         <>
           <Gap h={24} />
-          <T v="labelSmall">Paid</T>
+          <T v="bodyStrong">Paid</T>
           <Gap h={8} />
           <RailList>{paid.map((c) => <ClaimRow key={c.id} c={c} />)}</RailList>
         </>
@@ -196,7 +186,4 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   centre: { alignItems: 'center' },
   // Pulled back by the "$"'s own side space (0.085 of the size), as Figure does, to line up.
-  figure: { color: color.ink, fontVariant: ['tabular-nums'], fontSize: 72, lineHeight: 80, marginLeft: -6 },
-  rulesLine: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 },
-  link: { textDecorationLine: 'underline' },
 });
