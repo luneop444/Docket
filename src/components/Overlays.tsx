@@ -135,15 +135,24 @@ export function SheetShell({
           <View {...pan.panHandlers} style={styles.sheetTop}>
             <View style={styles.grab} />
             <View style={styles.sheetHead}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Close"
-                onPress={close}
-                hitSlop={8}
-                style={({ pressed }) => [styles.closeBtn, pressed && styles.closePressed]}
-              >
-                <CloseIcon c={color.ink} size={16} />
-              </Pressable>
+              {/* Liquid glass, like the X on iOS 26 sheets (Edward's reference, 5 Dec): the
+                  system's glass, the same as the Back pill, over the sheet. It was a flat grey disc. */}
+              <View style={styles.closeBtn}>
+                <View style={StyleSheet.absoluteFill} pointerEvents="none">
+                  <LiquidGroup>
+                    <LiquidPill w={44} h={44} pass />
+                  </LiquidGroup>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Close"
+                  onPress={close}
+                  hitSlop={8}
+                  style={({ pressed }) => [styles.closeHit, pressed && styles.closePressed]}
+                >
+                  <CloseIcon c={color.ink} size={16} />
+                </Pressable>
+              </View>
               <T v="bodyStrong" style={styles.sheetTitle} numberOfLines={1} accessibilityRole="header">
                 {title}
               </T>
@@ -899,8 +908,8 @@ const styles = StyleSheet.create({
   grab: { width: 36, height: 5, borderRadius: 3, borderCurve: 'continuous', backgroundColor: color.line, alignSelf: 'center', marginBottom: 10 },
   sheetTop: { marginTop: -4, paddingTop: 4, marginBottom: 12 },
   sheetHead: { height: 44, flexDirection: 'row', alignItems: 'center' },
-  // Round, flat (sheets are flat): the raised grey of the app's quiet buttons.
-  closeBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: color.slab2, alignItems: 'center', justifyContent: 'center' },
+  closeBtn: { width: 44, height: 44 },
+  closeHit: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   closePressed: { opacity: 0.6 },
   closeSpace: { width: 44 },
   sheetTitle: { flex: 1, textAlign: 'center', marginHorizontal: 8 },
