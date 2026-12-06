@@ -4,7 +4,7 @@ import { Animated, StyleSheet, View, type ScrollViewInstance } from 'react-nativ
 import { PageHead, Screen } from '../../components/Chrome';
 import { AmountCard, RailList, RailRow } from '../../components/Slab';
 import { ClaimArt } from '../../components/Thumbs';
-import { Button, Card, Gap, T } from '../../components/ui';
+import { Card, Gap, T } from '../../components/ui';
 import { CameraIcon } from '../../components/Icons';
 import { isOpen, needsYou, stageWords, type Claim } from '../../logic/claims';
 import { clock, dur, money } from '../../logic/format';
@@ -81,17 +81,10 @@ export default function Claims() {
             // Lit whenever something's owed, a claim needing you or not (Edward, 6 Dec: keep the
             // glow): the total is money earned; the red row under it says what needs doing.
             lit={owed > 0}
+            // The settlement scan in the total's head (Edward, 6 Dec): from Claims a scan checks
+            // every open claim, Needs you as well as Waiting on pay, so it acts on this total.
+            action={checkable ? { label: 'Scan settlement', icon: (c) => <CameraIcon c={c} size={15} />, onPress: () => router.push('/settlement') } : undefined}
           />
-          {/* The settlement scan under the total it updates (Edward, 6 Dec): from here a scan
-              checks every open claim, Needs you as well as Waiting on pay, so it acts on the page,
-              not on one section. Next to the object it acts on, as NN/g's proximity guideline puts
-              it; a page-wide action at the page's head, as SAP's content-actions pattern does. */}
-          {checkable ? (
-            <>
-              <Gap h={12} />
-              <Button label="Scan settlement" variant="quiet" icon={(c) => <CameraIcon c={c} size={18} />} onPress={() => router.push('/settlement')} />
-            </>
-          ) : null}
         </>
       )}
       {/* Grouped by what you do next, not by open or paid (Edward, 1 Dec): what needs you, what's

@@ -181,17 +181,32 @@ export function AmountCard({
   amount,
   basis,
   lit = true,
+  action,
 }: {
   label: string;
   labelColor?: string;
   amount: string;
   basis?: string;
   lit?: boolean;
+  /**
+   * One action on the amount, in the card's head as Edit is in the times card's (Claims' Scan
+   * settlement, Edward, 6 Dec): a grey pill under the card read as an afterthought.
+   */
+  action?: { label: string; icon: (c: string) => ReactNode; onPress: () => void };
 }) {
   return (
-    <GlowCard tone={lit ? 'lit' : 'plain'} style={lit ? styles.litAmount : styles.plainAmount}>
+    <GlowCard tone={lit ? 'lit' : 'plain'} style={[lit ? styles.litAmount : styles.plainAmount, action && styles.withAction]}>
+      {action ? (
+        <View style={styles.timesHead}>
+          <Text style={[type.bodySmall, { color: labelColor ?? color.sub }]}>{label}</Text>
+          <Tappable accessibilityRole="button" accessibilityLabel={action.label} onPress={action.onPress} hitSlop={8} style={styles.actionPill}>
+            {action.icon(color.ink)}
+            <Text style={[type.labelSmall, { color: color.ink }]}>{action.label}</Text>
+          </Tappable>
+        </View>
+      ) : null}
       <View accessible accessibilityLabel={`${label}, ${amount}${basis ? `. ${basis}` : ''}`}>
-        <Text style={[type.bodySmall, { color: labelColor ?? color.sub }]}>{label}</Text>
+        {action ? null : <Text style={[type.bodySmall, { color: labelColor ?? color.sub }]}>{label}</Text>}
         <Figure text={amount} style={[type.displayTimer, styles.amount]} />
         {basis ? (
           <Text style={[type.bodySmall, styles.basis, { color: color.sub }]}>{basis}</Text>
@@ -227,6 +242,9 @@ export function GlowCard({ children, tone = 'lit', style }: { children: ReactNod
 
 const styles = StyleSheet.create({
   timesHead: { height: 32, marginBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  actionPill: { height: 32, paddingHorizontal: 12, borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.slab2, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  // With a head row the pill sits 20 in from the top, as Edit does; the label is centred on it.
+  withAction: { paddingTop: 20 },
   editPill: { height: 32, paddingHorizontal: 14, borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.slab2, justifyContent: 'center' },
   go: { alignItems: 'center', justifyContent: 'center' },
   slab: {
