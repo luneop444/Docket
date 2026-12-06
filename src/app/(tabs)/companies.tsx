@@ -51,7 +51,9 @@ function PolicyRow({ p }: { p: Policy }) {
     <RailRow
       art={<CompanyMark name={p.company} />}
       plate
-      title={p.company}
+      // The short name, as the onboarding tiles use it: the full one wrapped to two lines
+      // ('J.B. Hunt / Transport'), so its row stood taller than the rest (Edward, 6 Dec).
+      title={LOGOS[p.company]?.list ?? LOGOS[p.company]?.short ?? p.company}
       figure={rate}
       line={rest || p.segment}
       lineTone={none || !rest ? undefined : 'ink'}

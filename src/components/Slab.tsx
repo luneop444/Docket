@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
+import { Children, createContext, isValidElement, useContext, type ReactNode } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { color, paidGlow, type } from '../theme/tokens';
 import { EdgeLight } from './EdgeLight';
 import { ChevronRight } from './Icons';
 import { Tappable } from './Tappable';
+import { MARK_W } from './CompanyMark';
 
 /**
  * Figma "v8 · Docket dark" pieces (Luna, 30 Nov): only rows that open something get a slab and
@@ -78,10 +79,22 @@ export const slabGap: ViewStyle = { gap: 10 };
  */
 const RAIL = 76;
 
+/**
+ * Rows after the first draw a hairline over themselves, starting where the text starts, as iOS
+ * lists with a picture on each row do (Messages, Contacts) and as the app's own text lists do
+ * (ListCard) (Edward, 6 Dec, from Claude's settings list).
+ */
+const RailPos = createContext(0);
+
 export function RailList({ children }: { children: ReactNode }) {
+  const items = Children.toArray(children).filter(isValidElement);
   return (
     <View style={styles.rail}>
-      {children}
+      {items.map((child, i) => (
+        <RailPos.Provider key={child.key ?? i} value={i}>
+          {child}
+        </RailPos.Provider>
+      ))}
     </View>
   );
 }
@@ -121,8 +134,10 @@ export function RailRow({
   // "tap Sysco" works for Voice Control and VoiceOver reads what's on screen; anything more goes
   // in the hint. It read the figure before the line, out of the row's order.
   const label = accessibilityLabel ?? [title, line, meta, figure].filter(Boolean).join(', ');
+  const i = useContext(RailPos);
   return (
     <Tappable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={accessibilityHint} onPress={onPress} give={1} style={styles.railRow}>
+      {i > 0 ? <View style={[styles.railLine, { left: plate ? 20 + MARK_W + 10 : RAIL + 10 }]} pointerEvents="none" /> : null}
       <View style={plate ? styles.thumbPlate : styles.thumb}>{pic}</View>
       <View style={styles.body}>
         {/* Names and dates can take a second line; cut short, "J.B. Hunt …" or "Load 482…" loses
@@ -241,6 +256,7 @@ const styles = StyleSheet.create({
   // the "Your company" card's above them, Edward, 3 Dec).
   railRow: { flexDirection: 'row', alignItems: 'center', minHeight: 84, paddingRight: 20, paddingVertical: 8, gap: 10 },
   thumbPlate: { paddingLeft: 20 },
+  railLine: { position: 'absolute', top: 0, right: 20, height: 1, backgroundColor: color.line },
   thumb: { width: RAIL, alignItems: 'center', justifyContent: 'center' },
   money: { fontVariant: ['tabular-nums'], fontSize: 17, flexShrink: 0, textAlign: 'right' },
 });
