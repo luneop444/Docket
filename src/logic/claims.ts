@@ -179,15 +179,21 @@ function loadLines(c: Claim, rules: Rules) {
   ];
 }
 
-/** The claim sheet sent from the dock. */
+/**
+ * The claim sheet sent from the dock. The amount leads, as a fleet manager skimming wants it
+ * first. The BOL line says what's true: the photo isn't kept (bol.tsx), the driver has the
+ * paper. It said "Signed BOL photo: on file, can send", which the app couldn't do (Edward, 5 Dec).
+ */
 export function claimSheetText(c: Claim, rules: Rules, bol: boolean): string {
+  const no = loadNo(c.load);
   return [
-    'Detention claim',
+    `Detention claim: ${money(c.owed)}`,
+    `${no ? `Load ${no}, ` : ''}${c.load.name}, ${c.load.day}`,
+    `Arrived ${clock(c.load.arrive)}, left ${clock(c.load.leave)} (times from my phone's location at the facility).`,
+    `${dur(c.c.paidMin)} past free time${c.c.minus ? `, after a ${dur(c.c.minus)} break` : ''}. Policy: ${rulesLine(rules)}.`,
+    ...(bol ? ['I have the BOL if you need it.'] : []),
     '',
-    ...loadLines(c, rules),
-    bol ? 'Signed BOL photo: on file, can send.' : 'No BOL photo.',
-    '',
-    'Please add this detention to my settlement. Thanks.',
+    'Please add it to my settlement. Thanks.',
   ].join('\n');
 }
 

@@ -11,7 +11,6 @@ import {
   Animated,
   Easing,
   KeyboardAvoidingView,
-  Linking,
   PanResponder,
   Platform,
   Pressable,
@@ -175,12 +174,9 @@ function MessageSheet({ text, ids, step }: { text: string; ids: string[]; step: 
   // (with the rubber band) rather than a box scrolling inside a box.
   const [boxH, setBoxH] = useState(0);
 
-  async function send(how: 'sms' | 'share' | 'copy') {
+  async function send(how: 'share' | 'copy') {
     try {
-      if (how === 'sms') {
-        // Opens the phone's own Messages app with the claim filled in.
-        await Linking.openURL('sms:?&body=' + encodeURIComponent(text));
-      } else if (how === 'share' && (Platform.OS !== 'web' || typeof navigator.share === 'function')) {
+      if (how === 'share' && (Platform.OS !== 'web' || typeof navigator.share === 'function')) {
         const r = await Share.share({ message: text });
         if (r.action === Share.dismissedAction) return;
       } else {
@@ -195,9 +191,8 @@ function MessageSheet({ text, ids, step }: { text: string; ids: string[]; step: 
 
   return (
     <SheetShell onClose={a.closeSheet} title={SEND_TITLE[step]} scroll>
-      <T v="bodySmall">
-        Edit anything before you send. It opens your own messaging app, so it goes out from you, not from Docket.
-      </T>
+      {/* One line (Edward, 5 Dec): that it goes out from you shows itself when your app opens. */}
+      <T v="bodySmall">Edit anything before you send.</T>
       <Gap h={12} />
       <TextInput
         multiline
@@ -210,12 +205,11 @@ function MessageSheet({ text, ids, step }: { text: string; ids: string[]; step: 
         accessibilityLabel="Message"
       />
       <Gap h={12} />
-      <Button label="Send as text" onPress={() => send('sms')} />
-      <Gap h={8} />
-      <Row style={{ gap: 6 }}>
-        <Button label="Share…" variant="quiet" small style={styles.flex} onPress={() => send('share')} />
-        <Button label="Copy" variant="quiet" small style={styles.flex} onPress={() => send('copy')} />
-      </Row>
+      {/* Send… opens the share sheet: Messages, Mail and the company's app are all in it, so
+          "Send as text" was one of its choices pulled out as the main one (Edward, 5 Dec). Copy
+          stays for driver messaging apps that aren't share targets. */}
+      <Button label="Send…" onPress={() => send('share')} />
+      <Button label="Copy" variant="text" onPress={() => send('copy')} />
     </SheetShell>
   );
 }

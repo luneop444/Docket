@@ -90,6 +90,6 @@ describe('formatting', () => {
     expect(money(1234567)).toBe('$1,234,567.00');
   });
   it('describes the rules (no "2hh" typo from v1)', () => {
-    expect(rulesLine(northbound)).toBe('2h 00m free from appointment time, then $30.00 an hour');
+    expect(rulesLine(northbound)).toBe('2h free from appointment time, then $30/hr');
   });
 });
