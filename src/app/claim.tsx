@@ -87,34 +87,39 @@ export default function ClaimDetail() {
         </>
       ) : null}
 
-      <Gap h={next.button ? 28 : 12} />
-      <Card>
-        {c.events.map((e, i) => (
-          <View key={i}>
-            {i > 0 ? <View style={styles.divider} /> : null}
-            <Row cue={eventCue(e, c)} title={eventTitle(e, c)} when={eventWhen(e)} />
-          </View>
-        ))}
-        {next.title ? (
-          <>
-            {c.events.length ? <View style={styles.divider} /> : null}
-            <Row title={`Next: ${next.title}`} why={next.why} />
-          </>
-        ) : null}
-      </Card>
+      {/* What's happened, as the claim sheet card is laid out under it: a head, then a row per
+          step with a line between (Edward, 6 Dec: "this part is so bad"). The "Next:" row went:
+          the button above is the next step now (Scan settlement once sent), so the card only
+          says what's been done. Before the first send there's nothing yet, so no card. */}
+      {c.events.length ? (
+        <>
+          <Gap h={next.button ? 28 : 12} />
+          <Card>
+            <T v="labelSmall" c={color.sub} style={styles.head}>
+              History
+            </T>
+            {c.events.map((e, i) => (
+              <View key={i}>
+                {i > 0 ? <View style={styles.divider} /> : null}
+                <Row cue={eventCue(e, c)} title={eventTitle(e, c)} when={eventWhen(e)} last={i === c.events.length - 1} />
+              </View>
+            ))}
+          </Card>
+        </>
+      ) : null}
 
       {/* The sheet itself, on this page (Edward, 6 Dec): it was a second page behind a "See the
           claim sheet" button, for the same claim, with the amount and Send repeated. */}
-      <Gap h={12} />
+      <Gap h={c.events.length ? 12 : next.button ? 28 : 12} />
       <ClaimSheetCard c={c} />
-      {/* Under the cards, as the stop summary ends: one pill and one text button (Edward, 6 Dec:
-          three stacked text links, two centred and one left, was "so bad"). Send again: dispatch
-          can lose it, or you fixed a time after sending; not before the first send (the main
-          button sends it) nor once paid. Removing the stop is in Edit (Fix a time). */}
+      {/* The fallbacks, under the cards as text (Edward, 6 Dec): the page's pill is the next step.
+          Mark paid closes it at the full amount without the settlement's check. Send again:
+          dispatch can lose it, or you fixed a time after sending; not before the first send nor
+          once paid. Removing the stop is in Edit (Fix a time). */}
       {c.stage !== 'paid' ? (
         <>
-          <Gap h={28} />
-          {c.stage !== 'unsent' ? <Button label="Send again" variant="quiet" onPress={sendClaim} /> : null}
+          <Gap h={20} />
+          {c.stage !== 'unsent' ? <Button label="Send again" variant="text" onPress={sendClaim} /> : null}
           <Button label="Mark paid" variant="text" onPress={markPaid} />
         </>
       ) : null}
@@ -136,17 +141,17 @@ function nextStep(c: Claim): { k?: 'sent' | 'check' | 'asked' | 'payroll'; title
     case 'unsent':
       return { k: 'sent', title: 'send the claim sheet to dispatch', why: 'Many companies set a 24 to 48 hour deadline.', button: 'Send claim sheet' };
     case 'waiting':
-      return { k: 'check', title: 'check it on your next settlement', why: 'Docket asks on Today when it’s due.', button: undefined };
+      return { k: 'check', title: 'check it on your next settlement', why: 'Docket asks on Today when it’s due.', button: 'Scan settlement' };
     case 'short':
       return c.paid > 0
         ? { k: 'asked', title: 'ask your fleet manager', why: 'It was paid less than you claimed.', button: 'Ask your fleet manager' }
         : { k: 'asked', title: 'ask your fleet manager, or wait a week', why: 'Detention is often a settlement late. It’s checked again next time.', button: 'Ask your fleet manager' };
     case 'asked':
-      return { k: 'check', title: 'see if the next settlement pays it', why: 'Docket checks it again on Today.', button: undefined };
+      return { k: 'check', title: 'see if the next settlement pays it', why: 'Docket checks it again on Today.', button: 'Scan settlement' };
     case 'askedShort':
       return { k: 'payroll', title: 'put it to payroll in writing', why: 'Same claim sheet, with each settlement it was missing from.', button: 'Write to payroll' };
     case 'payroll':
-      return { k: 'check', title: 'keep checking settlements', why: 'Your written record is saved with its date.', button: undefined };
+      return { k: 'check', title: 'keep checking settlements', why: 'Your written record is saved with its date.', button: 'Scan settlement' };
     case 'paid':
       return {};
   }
@@ -182,9 +187,9 @@ function eventCue(e: ClaimEvent, c: Claim): CueStage {
 }
 
 /** One step: its badge, what happened, and when (the next step: what and why, no badge). */
-function Row({ cue, title, when, why }: { cue?: CueStage; title: string; when?: string; why?: string }) {
+function Row({ cue, title, when, why, last }: { cue?: CueStage; title: string; when?: string; why?: string; last?: boolean }) {
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, last && styles.rowLast]}>
       {cue ? <ClaimCue stage={cue} ring={color.raise} /> : <View style={styles.cueSpace} />}
       <View style={styles.flex}>
         <T v="body" c={cue ? color.ink : color.sub}>{title}</T>
@@ -199,5 +204,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   divider: { height: 1, backgroundColor: color.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
+  rowLast: { paddingBottom: 0 },
+  // The claim sheet card's head, without its Edit pill.
+  head: { height: 32, marginBottom: 8, lineHeight: 32 },
   cueSpace: { width: 22 },
 });
