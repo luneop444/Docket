@@ -88,13 +88,6 @@ const IN_SHEET: GlassTune = { ...NO_TUNE, lift: '0 0 0 transparent' };
  * the top drags the sheet down, closing it past a third of its height or on a flick, springing back
  * otherwise. Tapping the scrim still closes it too.
  */
-/**
- * Glass sitting in a sheet: no lift (Edward, 5 Dec: "too much drop shadow?"). The lift (8pt down,
- * 24pt blur, 40% black) is for glass floating over content that scrolls under it; on the X of an
- * iOS 26 sheet, measured on his reference, the sheet is the same tone right up to the glass.
- */
-const IN_SHEET: GlassTune = { ...NO_TUNE, lift: '0 0 0 transparent' };
-
 export function SheetShell({
   onClose,
   title,
