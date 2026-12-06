@@ -5,7 +5,7 @@ import { BAR_TINT_GL, chromaTimes, frostSlice, GLASS_RIM, GLASS_STANDIN, glassK,
 import { forget, isStale, pictureNow, pictureOf, sliceAt, type PagePicture, type Slice } from './pagePicture';
 import { MOVE_EVENT } from './contentMove';
 import { BackdropCtx, GlassInkCtx, type GlassLook, type GlassTune, GlassTuneCtx, REPICTURE_EVENT, sceneShift } from './backdrop';
-import { protoColor } from '../theme/tokens';
+import { glassEdge, protoColor } from '../theme/tokens';
 
 /**
  * The nav bar's liquid glass (TabBar.web.tsx) for small floating pills: the onboarding back
@@ -274,7 +274,7 @@ export function LiquidPill({ w, h, on = true, pass = false, children }: { w: num
     ...(tune.tint == null
       ? null
       : { background: tune.tintRgb ? `rgba(${tune.tintRgb.map((v) => Math.round(v * 255)).join(',')},${tune.tint})` : dark ? `rgba(0,0,0,${tune.tint})` : `rgba(255,255,255,${tune.tint})` }),
-    ...(tune.lift == null ? null : { boxShadow: `0 0 0 0.5px rgba(0,0,0,0.10), ${tune.lift}` }),
+    ...(tune.lift == null ? null : { boxShadow: `${glassEdge}, ${tune.lift}` }),
   };
   return (
     <div ref={el} style={{ ...S.pill, width: w, height: h, borderRadius: r, ...(pass ? { pointerEvents: 'none' } : null) }}>
