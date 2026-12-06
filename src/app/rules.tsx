@@ -39,6 +39,23 @@ export default function YourRules() {
           <ChevronRight />
         </Row>
       </Card>
+      {/* Your stops: the record of every stop, to copy or export (Edward, 6 Dec). It was at the
+          foot of Claims, but it holds stops with no claim too; it's your data, so it sits with
+          your account, as data and export do in iOS settings. */}
+      {s.history.length ? (
+        <>
+          <Gap h={12} />
+          <Card onPress={() => router.push('/history')}>
+            <Row style={styles.account}>
+              <View style={styles.grow}>
+                <T v="bodyStrong">Your stops</T>
+                <T v="bodySmall">{`${s.history.length} stop${s.history.length > 1 ? 's' : ''} · copy or export`}</T>
+              </View>
+              <ChevronRight />
+            </Row>
+          </Card>
+        </>
+      ) : null}
       <RuleEditor />
       <Gap h={24} />
       <T v="bodyStrong">How your loads come in</T>

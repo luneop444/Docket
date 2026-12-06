@@ -4,10 +4,11 @@ import { Animated, StyleSheet, View, type ScrollViewInstance } from 'react-nativ
 import { PageHead, Screen } from '../../components/Chrome';
 import { AmountCard, RailList, RailRow } from '../../components/Slab';
 import { ClaimArt } from '../../components/Thumbs';
-import { ActionCard, Button, Card, Gap, T } from '../../components/ui';
+import { Card, Gap, T } from '../../components/ui';
+import { Tappable } from '../../components/Tappable';
 import { CameraIcon } from '../../components/Icons';
 import { isOpen, needsYou, stageWords, type Claim } from '../../logic/claims';
-import { dur, money } from '../../logic/format';
+import { clock, dur, money } from '../../logic/format';
 import { tooLong } from '../../logic/history';
 import { loadNo } from '../../logic/sampleData';
 import { useStore } from '../../state/AppStore';
@@ -46,6 +47,9 @@ export default function Claims() {
   // Even one with claim history: its total would be an impossible figure (a 104h stop read as
   // $5,651.25 owed, Edward, 1 Dec). Its steps stay saved and come back once it's fixed.
   const toFix = s.history.filter((h) => tooLong(h));
+  // Claims sharing a place, a day and a load number with another: only the time tells them apart.
+  const same = (c: Claim, d: Claim) => d.id !== c.id && d.load.name === c.load.name && d.day === c.day && loadNo(d.load) === loadNo(c.load);
+  const twins = new Set(claims.filter((c) => claims.some((d) => same(c, d))).map((c) => c.id));
   const oldest = open.length ? Math.max(...open.map((c) => Math.floor((now - c.day) / 864e5))) : 0;
 
   return (
@@ -73,6 +77,8 @@ export default function Claims() {
                 ? `${open.length} open claim${open.length > 1 ? 's' : ''}${oldest > 1 ? ` · oldest ${oldest} days` : ''}`
                 : 'Every claim is paid.'
             }
+            // Lit whenever something's owed, a claim needing you or not (Edward, 6 Dec: keep the
+            // glow): the total is money earned; the red row under it says what needs doing.
             lit={owed > 0}
           />
         </>
@@ -84,7 +90,7 @@ export default function Claims() {
           <Gap h={24} />
           <T v="bodyStrong">Needs you</T>
           <Gap h={8} />
-          {mine.length ? <RailList>{mine.map((c) => <ClaimRow key={c.id} c={c} />)}</RailList> : null}
+          {mine.length ? <RailList>{mine.map((c) => <ClaimRow key={c.id} c={c} twin={twins.has(c.id)} />)}</RailList> : null}
           {toFix.length ? (
             <>
               {mine.length ? <Gap h={12} /> : null}
@@ -104,20 +110,29 @@ export default function Claims() {
       {waiting.length ? (
         <>
           <Gap h={24} />
-          <View onLayout={(e) => setWaitingY(e.nativeEvent.layout.y)}>
-            <T v="bodyStrong">Waiting on pay</T>
+          {/* The settlement scan in the section's head, as a small pill like Edit on the times
+              cards (Edward, 6 Dec): it acts on these claims, so it sits with them, and in the
+              head it can't be taken for a claim or for the page's main button. */}
+          <View onLayout={(e) => setWaitingY(e.nativeEvent.layout.y)} style={styles.sectionHead}>
+            <T v="bodyStrong" style={styles.flex}>
+              Waiting on pay
+            </T>
+            <Tappable
+              accessibilityRole="button"
+              accessibilityLabel="Scan your settlement"
+              accessibilityHint={`Marks ${waiting.length > 1 ? 'these claims' : 'this claim'} paid or short`}
+              onPress={() => router.push('/settlement')}
+              hitSlop={8}
+              style={styles.headPill}
+            >
+              <CameraIcon c={color.ink} size={15} />
+              <T v="labelSmall">Scan settlement</T>
+            </Tappable>
           </View>
           <Gap h={8} />
-          <RailList>{waiting.map((c) => <ClaimRow key={c.id} c={c} lit={c.id === fresh} />)}</RailList>
+          <RailList>{waiting.map((c) => <ClaimRow key={c.id} c={c} lit={c.id === fresh} twin={twins.has(c.id)} />)}</RailList>
           {/* The settlement check sits with the claims it checks: one scan of the weekly statement
               marks each of these paid or short, instead of opening them one by one. */}
-          <Gap h={12} />
-          <ActionCard
-            icon={(c) => <CameraIcon c={c} />}
-            label="Scan your settlement"
-            sub={`On payday, Docket marks ${waiting.length > 1 ? `these ${waiting.length} claims` : 'this claim'} paid or short`}
-            onPress={() => router.push('/settlement')}
-          />
         </>
       ) : null}
       {paid.length ? (
@@ -125,13 +140,7 @@ export default function Claims() {
           <Gap h={24} />
           <T v="bodyStrong">Paid</T>
           <Gap h={8} />
-          <RailList>{paid.map((c) => <ClaimRow key={c.id} c={c} />)}</RailList>
-        </>
-      ) : null}
-      {s.history.length ? (
-        <>
-          <Gap h={16} />
-          <Button label="All your stops · copy or export" variant="text" onPress={() => router.push('/history')} />
+          <RailList>{paid.map((c) => <ClaimRow key={c.id} c={c} twin={twins.has(c.id)} />)}</RailList>
         </>
       ) : null}
     </Screen>
@@ -143,7 +152,7 @@ export default function Claims() {
  * you, grey is waiting on them, lime is paid), the place with the amount on its right, where it
  * stands in a few words, and the day. What to do next lives on the claim, not here.
  */
-function ClaimRow({ c, lit }: { c: Claim; lit?: boolean }) {
+function ClaimRow({ c, lit, twin }: { c: Claim; lit?: boolean; twin?: boolean }) {
   const w = stageWords(c);
   const no = loadNo(c.load);
   const amount = money(c.stage === 'paid' ? c.owed : c.left);
@@ -159,7 +168,9 @@ function ClaimRow({ c, lit }: { c: Claim; lit?: boolean }) {
       // "Paid $20.00" alone, in red, read as good news: say it's short.
       line={c.stage === 'short' && c.paid > 0 ? `Short · paid ${money(c.paid)}` : w.chip}
       lineTone={flag ? 'flag' : undefined}
-      meta={no ? `${c.load.day} · Load ${no}` : c.load.day}
+      // When another claim has the same place, day and load, the time is what tells them apart
+      // (Edward, 6 Dec), in the load's place: all three didn't fit on one line.
+      meta={twin ? `${c.load.day} · ${clock(c.load.arrive)}` : no ? `${c.load.day} · Load ${no}` : c.load.day}
       accessibilityHint={w.note || undefined}
       onPress={() => router.push(`/claim?id=${encodeURIComponent(c.id)}`)}
       />
@@ -184,6 +195,9 @@ function Lit() {
 const styles = StyleSheet.create({
   lit: { backgroundColor: color.signal },
   flex: { flex: 1 },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', minHeight: 32 },
+  // The Edit pill's shape (Slab TimesHead): 32 tall, slab2, round.
+  headPill: { height: 32, paddingHorizontal: 12, borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.slab2, flexDirection: 'row', alignItems: 'center', gap: 6 },
   centre: { alignItems: 'center' },
   // Pulled back by the "$"'s own side space (0.085 of the size), as Figure does, to line up.
 });
