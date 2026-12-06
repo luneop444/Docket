@@ -1,9 +1,8 @@
 import { AmountCard } from '../components/Slab';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BackBar, Screen } from '../components/Chrome';
-import { Button, Card, Gap, press, T } from '../components/ui';
+import { Button, Card, Gap, T } from '../components/ui';
 import { followUpText, shortDate, stageWords, type Claim, type ClaimEvent } from '../logic/claims';
 import { dur, money } from '../logic/format';
 import { loadNo } from '../logic/sampleData';
@@ -12,7 +11,6 @@ import { useSendClaim } from '../state/useSendClaim';
 import { useClaims } from '../state/useClaims';
 import { useNow } from '../state/useNow';
 import { color } from '../theme/tokens';
-import { Tappable } from '../components/Tappable';
 import { ClaimCue, type CueStage } from '../components/Thumbs';
 import { ClaimSheetCard } from '../components/ClaimSheetCard';
 
@@ -26,7 +24,6 @@ export default function ClaimDetail() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const c = useClaims().find((x) => x.id === id);
   const { send: sendClaim } = useSendClaim(c);
-  const [removing, setRemoving] = useState(false);
   const now = useNow();
   const back = () => (router.canGoBack() ? router.back() : router.navigate('/paycheck'));
 
@@ -110,47 +107,23 @@ export default function ClaimDetail() {
           claim sheet" button, for the same claim, with the amount and Send repeated. */}
       <Gap h={12} />
       <ClaimSheetCard c={c} />
-      {/* Under the cards, as the stop summary ends. Send again: dispatch can lose it, or you fixed
-          a time after sending. Not before the first send (the main button sends it) nor once paid.
-          It was the sheet card's pill (Edward, 6 Dec: not in the card). */}
-      {c.stage !== 'paid' ? <Gap h={20} /> : null}
-      {c.stage !== 'unsent' && c.stage !== 'paid' ? <Button label="Send again" variant="text" onPress={sendClaim} /> : null}
-      {c.stage !== 'paid' ? <Button label="Mark paid" variant="text" onPress={markPaid} /> : null}
+      {/* Under the cards, as the stop summary ends: one pill and one text button (Edward, 6 Dec:
+          three stacked text links, two centred and one left, was "so bad"). Send again: dispatch
+          can lose it, or you fixed a time after sending; not before the first send (the main
+          button sends it) nor once paid. Removing the stop is in Edit (Fix a time). */}
+      {c.stage !== 'paid' ? (
+        <>
+          <Gap h={28} />
+          {c.stage !== 'unsent' ? <Button label="Send again" variant="quiet" onPress={sendClaim} /> : null}
+          <Button label="Mark paid" variant="text" onPress={markPaid} />
+        </>
+      ) : null}
       {next.k === 'payroll' || c.stage === 'payroll' ? (
         <>
           <Gap h={16} />
           <T v="bodyTiny">
             For company drivers, detention is set by company policy, not by law. A dated, written record with the claim sheet is the strongest thing you have.
           </T>
-        </>
-      ) : null}
-      {!c.demo ? (
-        <>
-          <Gap h={24} />
-          {removing ? (
-            <View style={styles.confirm}>
-              <T v="bodyTiny" style={styles.flex}>Remove {c.load.name} from your stops?</T>
-              <Tappable highlight="fade" accessibilityRole="button" onPress={() => setRemoving(false)} hitSlop={10} give={1} style={press.hit}>
-                <T v="labelSmall">Keep</T>
-              </Tappable>
-              <Tappable highlight="fade"
-                accessibilityRole="button"
-                onPress={() => {
-                  a.removeLogged(c.id);
-                  back();
-                }}
-                hitSlop={10}
-                give={1}
-                style={press.hit}
-              >
-                <T v="labelSmall" c={color.flag}>Remove</T>
-              </Tappable>
-            </View>
-          ) : (
-            <Tappable highlight="fade" accessibilityRole="button" onPress={() => setRemoving(true)} hitSlop={8} give={1} style={[press.hit, styles.remove]}>
-              <T v="bodyTiny">Not a real stop? Remove it</T>
-            </Tappable>
-          )}
         </>
       ) : null}
     </Screen>
@@ -224,8 +197,6 @@ function Row({ cue, title, when, why }: { cue?: CueStage; title: string; when?: 
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  confirm: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  remove: { alignSelf: 'flex-start' },
   divider: { height: 1, backgroundColor: color.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
   cueSpace: { width: 22 },
