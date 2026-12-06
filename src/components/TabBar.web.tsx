@@ -8,7 +8,7 @@ import { color, fontFamily, glassLift, isDark, type } from '../theme/tokens';
 import { TAB_PILL, useTabSpace } from './Chrome';
 import { BAR_TINT_GL, GLASS_CHROMA, frostSlice, GLASS_RIM, isFrosted, GLASS_STANDIN, glassK, glassReach, lensMap, mapData, scrollerUnder } from './glassLook';
 import { CHANGE_EVENT, MOVE_EVENT } from './contentMove';
-import { forget, isStale, pictureFailure, pictureLeftOut, pictureNow, pictureOf, sliceAt, type PagePicture, type Slice } from './pagePicture';
+import { forget, isStale, pictureFailure, pictureLeftOut, pictureNow, pictureOf, pictureWait, sliceAt, type PagePicture, type Slice } from './pagePicture';
 import { BEND, SPEC } from './glassPicture';
 import { TabCompaniesIcon, TabPaycheckIcon, TabTodayIcon } from './Icons';
 import { tabsPicture } from './tabsPicture';
@@ -605,6 +605,7 @@ export function TabBar() {
       {debug ? (
         <div style={S.debug}>
           {`Glass: ${note} · bend ${BEND}x`}
+          <DebugWhere bar={barRef} />
           <canvas id="glass-debug-texture" style={{ display: 'block', width: '100%', height: 48, marginTop: 4, background: '#f0f' }} />
         </div>
       ) : null}
@@ -753,3 +754,27 @@ const S: Record<string, CSSProperties> = {
     fontVariantNumeric: 'tabular-nums',
   },
 };
+
+/**
+ * ?glass=debug only: where the page is right now, twice a second, to find why the glass shows
+ * the plain colour on a phone (Edward, 5 Dec: Today, with the page sitting low under the status bar).
+ */
+function DebugWhere({ bar }: { bar: React.RefObject<HTMLElement | null> }) {
+  const [line, setLine] = useState('');
+  useEffect(() => {
+    const id = setInterval(() => {
+      const b = bar.current;
+      const sc = b ? scrollerUnder(b) : null;
+      const c = sc?.firstElementChild as HTMLElement | null;
+      const vv = window.visualViewport;
+      const w = pictureWait();
+      setLine(
+        `scroll ${sc ? Math.round(sc.scrollTop) : '-'} · content top ${c ? Math.round(c.getBoundingClientRect().top) : '-'} · ` +
+          `win ${Math.round(window.scrollY)} · vv ${vv ? `${Math.round(vv.offsetTop)}/${Math.round(vv.height)}` : '-'} · ` +
+          `inner ${window.innerHeight} · quiet ${w.quiet}ms · moving ${w.moving}ms`,
+      );
+    }, 500);
+    return () => clearInterval(id);
+  }, [bar]);
+  return <div>{line}</div>;
+}

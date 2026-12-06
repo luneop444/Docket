@@ -65,6 +65,8 @@ if (typeof window !== 'undefined') {
   document.addEventListener(MOVE_EVENT, () => (lastScroll = performance.now()));
 }
 
+/** For the ?glass=debug readout: ms since the last scroll or move, and ms till pages stop moving. */
+export const pictureWait = () => ({ quiet: Math.round(performance.now() - lastScroll), moving: Math.max(0, Math.round(movingUntil - performance.now())) });
 /** Why the last picture failed, for the ?glass=debug readout ('' when it didn't). */
 let lastFailure = '';
 export const pictureFailure = () => lastFailure;
@@ -293,6 +295,23 @@ async function paintScene(el: HTMLElement, scale: number, rest = false): Promise
     g.globalAlpha = a;
     if (e instanceof HTMLCanvasElement) {
       g.drawImage(e, x, y, r.width, r.height);
+    } else if (e instanceof HTMLVideoElement) {
+      // The live camera (the scanner on the web): its current frame, cropped to cover as the
+      // video is. Left out, the glass over it pictured plain black (Edward, 5 Dec).
+      const vw = e.videoWidth, vh = e.videoHeight;
+      if (!vw || !vh) continue;
+      const k = Math.max(r.width / vw, r.height / vh);
+      const iw = vw * k, ih = vh * k;
+      g.save();
+      g.beginPath();
+      g.rect(x, y, r.width, r.height);
+      g.clip();
+      try {
+        g.drawImage(e, x + (r.width - iw) / 2, y + (r.height - ih) / 2, iw, ih);
+      } catch {
+        // A frame not ready yet: the next picture has it.
+      }
+      g.restore();
     } else if (e instanceof SVGSVGElement) {
       // Sized on a copy (its own width and height may be "100%", which means nothing alone).
       const copy = e.cloneNode(true) as SVGSVGElement;
