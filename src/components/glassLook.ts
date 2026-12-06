@@ -32,7 +32,7 @@ export const GLASS_CHROMA: [number, number, number] = [1 + (0.88 * SPLAY) / BEND
 export const M = 28;
 const rgba = (r: number, g: number, b: number, a: number): [number, number, number, number] => [r / 255, g / 255, b / 255, a];
 /** The tint as the shader takes it: colour and strength. */
-export const BAR_TINT_GL = isDark ? rgba(39, 39, 39, 0.8) : rgba(255, 255, 255, 0.62);
+export const BAR_TINT_GL = isDark ? rgba(44, 44, 42, 0.62) : rgba(255, 255, 255, 0.62);
 /** Stand-in while the lens loads or things move: the same tint, frosted the same, edge and lift. */
 export const GLASS_STANDIN: CSSProperties = {
   background: BAR_TINT,
