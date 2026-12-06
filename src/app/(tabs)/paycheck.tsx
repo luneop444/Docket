@@ -4,8 +4,9 @@ import { Animated, StyleSheet, View, type ScrollViewInstance } from 'react-nativ
 import { PageHead, Screen } from '../../components/Chrome';
 import { AmountCard, RailList, RailRow } from '../../components/Slab';
 import { ClaimArt } from '../../components/Thumbs';
-import { Button, Card, Gap, ListCard, ListRow, Row, T } from '../../components/ui';
-import { CameraIcon, ChevronRight } from '../../components/Icons';
+import { Card, Gap, T } from '../../components/ui';
+import { Tappable } from '../../components/Tappable';
+import { CameraIcon } from '../../components/Icons';
 import { isOpen, needsYou, stageWords, type Claim } from '../../logic/claims';
 import { clock, dur, money } from '../../logic/format';
 import { tooLong } from '../../logic/history';
@@ -109,17 +110,29 @@ export default function Claims() {
       {waiting.length ? (
         <>
           <Gap h={24} />
-          <View onLayout={(e) => setWaitingY(e.nativeEvent.layout.y)}>
-            <T v="bodyStrong">Waiting on pay</T>
+          {/* The settlement scan in the section's head, as a small pill like Edit on the times
+              cards (Edward, 6 Dec): it acts on these claims, so it sits with them, and in the
+              head it can't be taken for a claim or for the page's main button. */}
+          <View onLayout={(e) => setWaitingY(e.nativeEvent.layout.y)} style={styles.sectionHead}>
+            <T v="bodyStrong" style={styles.flex}>
+              Waiting on pay
+            </T>
+            <Tappable
+              accessibilityRole="button"
+              accessibilityLabel="Scan your settlement"
+              accessibilityHint={`Marks ${waiting.length > 1 ? 'these claims' : 'this claim'} paid or short`}
+              onPress={() => router.push('/settlement')}
+              hitSlop={8}
+              style={styles.headPill}
+            >
+              <CameraIcon c={color.ink} size={15} />
+              <T v="labelSmall">Scan settlement</T>
+            </Tappable>
           </View>
           <Gap h={8} />
           <RailList>{waiting.map((c) => <ClaimRow key={c.id} c={c} lit={c.id === fresh} twin={twins.has(c.id)} />)}</RailList>
           {/* The settlement check sits with the claims it checks: one scan of the weekly statement
               marks each of these paid or short, instead of opening them one by one. */}
-          {/* A pill, as every button in the app is (Edward, 6 Dec): built as a card with an icon
-              tile like the claim rows above it, it read as a third claim. */}
-          <Gap h={12} />
-          <Button label="Scan your settlement" variant="quiet" icon={(c) => <CameraIcon c={c} size={18} />} onPress={() => router.push('/settlement')} />
         </>
       ) : null}
       {paid.length ? (
@@ -128,23 +141,6 @@ export default function Claims() {
           <T v="bodyStrong">Paid</T>
           <Gap h={8} />
           <RailList>{paid.map((c) => <ClaimRow key={c.id} c={c} twin={twins.has(c.id)} />)}</RailList>
-        </>
-      ) : null}
-      {s.history.length ? (
-        <>
-          {/* Somewhere to go, so a row that opens a page, as in iOS settings lists and Account
-              (Edward, 6 Dec): text buttons in the app are the second choice under a main one. */}
-          <Gap h={24} />
-          <ListCard>
-            <ListRow onPress={() => router.push('/history')} accessibilityLabel="All your stops">
-              <Row style={styles.navRow}>
-                <T v="body" style={styles.flex}>
-                  All your stops
-                </T>
-                <ChevronRight />
-              </Row>
-            </ListRow>
-          </ListCard>
         </>
       ) : null}
     </Screen>
@@ -199,7 +195,9 @@ function Lit() {
 const styles = StyleSheet.create({
   lit: { backgroundColor: color.signal },
   flex: { flex: 1 },
-  navRow: { flex: 1, alignItems: 'center' },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', minHeight: 32 },
+  // The Edit pill's shape (Slab TimesHead): 32 tall, slab2, round.
+  headPill: { height: 32, paddingHorizontal: 12, borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.slab2, flexDirection: 'row', alignItems: 'center', gap: 6 },
   centre: { alignItems: 'center' },
   // Pulled back by the "$"'s own side space (0.085 of the size), as Figure does, to line up.
 });
