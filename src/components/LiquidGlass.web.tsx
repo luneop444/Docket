@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { createGlass, type Glass } from './glassGL';
 import { SPEC } from './glassPicture';
 import { BAR_TINT_GL, chromaTimes, frostSlice, GLASS_RIM, GLASS_STANDIN, glassK, glassReach, lensMap, mapData, rimWith, scrollerUnder } from './glassLook';
-import { forget, isStale, pictureOf, sliceAt, type PagePicture, type Slice } from './pagePicture';
+import { forget, isStale, pictureNow, pictureOf, sliceAt, type PagePicture, type Slice } from './pagePicture';
 import { MOVE_EVENT } from './contentMove';
 import { BackdropCtx, GlassInkCtx, type GlassLook, GlassTuneCtx, REPICTURE_EVENT, sceneShift } from './backdrop';
 
@@ -36,6 +36,9 @@ interface Group {
 
 const Ctx = createContext<Group | null>(null);
 
+
+/** Repicture asks already acted on, so the glass sharing a scene takes one picture between them. */
+const asked = new WeakSet<Event>();
 
 export function LiquidGroup({ children }: { children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
@@ -127,9 +130,18 @@ export function LiquidGroup({ children }: { children: ReactNode }) {
   // until it's in.
   useEffect(() => {
     if (!backdrop) return;
-    const again = () => {
+    const again = (e: Event) => {
       const c = content.current;
-      if (c) forget(c);
+      if (c) {
+        // One new picture per ask, shared by every glass on the scene: each one forgetting it in
+        // turn made one picture per pill, seven at a time, which an iPhone couldn't keep up with
+        // over the live camera, so the pills stayed on their first, black picture (Edward, 5 Dec).
+        if (asked.has(e)) return void load();
+        // The last one isn't in yet: skip this ask rather than pile up behind it.
+        if (!isStale(c) && !pictureNow(c)) return;
+        asked.add(e);
+        forget(c);
+      }
       load();
     };
     document.addEventListener(REPICTURE_EVENT, again);
