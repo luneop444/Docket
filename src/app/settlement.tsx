@@ -10,6 +10,7 @@ import { Figure, Go, GlowCard } from '../components/Slab';
 import { Tappable } from '../components/Tappable';
 import { Button, Gap, T } from '../components/ui';
 import { done as success, heads } from '../logic/haptics';
+import { markFresh } from '../state/freshClaim';
 import {
   checkEvents,
   followUpText,
@@ -96,6 +97,8 @@ export default function Settlement() {
 
 
   const done = () => {
+    // Each claim the settlement checked lights on Claims, in the group it moved to.
+    if (result) markFresh(Object.keys(result.evs));
     lastAnswer = null;
     router.navigate('/paycheck');
   };

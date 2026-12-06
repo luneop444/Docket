@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { Animated, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { router, useIsFocused } from 'expo-router';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, Easing, Platform, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { PageHead, Screen } from '../../components/Chrome';
 import { AmountCard, RailList, RailRow } from '../../components/Slab';
 import { ClaimArt } from '../../components/Thumbs';
@@ -12,10 +12,12 @@ import { tooLong } from '../../logic/history';
 import { loadNo } from '../../logic/sampleData';
 import { useStore } from '../../state/AppStore';
 import { useClaims } from '../../state/useClaims';
-import { useFresh } from '../../state/freshClaim';
+import { seen, useFresh } from '../../state/freshClaim';
 import { useReduceMotion } from '../../components/stepMotion';
 import { useNow } from '../../state/useNow';
 import { color } from '../../theme/tokens';
+
+const NONE: ReadonlySet<string> = new Set();
 
 /**
  * Claims: every load you're owed detention for, and where each one stands, from the claim
@@ -35,11 +37,18 @@ export default function Claims() {
   const lastSent = (c: Claim) => Math.max(0, ...c.events.filter((e) => e.k === 'sent').map((e) => e.at));
   const waiting = open.filter((c) => !needsYou(c)).sort((x, y) => lastSent(y) - lastSent(x));
   // Just sent for the first time: scroll its group to the top and light the row (Edward, 2 Dec).
-  const fresh = useFresh();
+  const freshIds = useFresh();
+  // Lit only while Claims is on screen: a claim marked paid on its own page lights when you come
+  // back, not unseen behind it.
+  const focused = useIsFocused();
+  const fresh = focused ? freshIds : NONE;
+  useEffect(() => {
+    if (focused && freshIds.size) seen();
+  }, [focused, freshIds]);
   const scroll = useRef<ScrollViewInstance | null>(null);
   const [waitingY, setWaitingY] = useState<number | null>(null);
   useEffect(() => {
-    if (fresh && waitingY != null && waiting.some((c) => c.id === fresh)) scroll.current?.scrollTo({ y: Math.max(0, waitingY - 8), animated: true });
+    if (fresh.size && waitingY != null && waiting.some((c) => fresh.has(c.id))) scroll.current?.scrollTo({ y: Math.max(0, waitingY - 8), animated: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fresh, waitingY]);
   // Stops that ran past a day, held out of claims until the driver fixes when they left.
@@ -93,7 +102,7 @@ export default function Claims() {
           <Gap h={24} />
           <T v="bodyStrong" accessibilityRole="header" aria-level={2}>Needs you</T>
           <Gap h={8} />
-          {mine.length ? <RailList>{mine.map((c) => <ClaimRow key={c.id} c={c} twin={twins.has(c.id)} />)}</RailList> : null}
+          {mine.length ? <RailList>{mine.map((c) => <ClaimRow key={c.id} c={c} lit={fresh.has(c.id)} twin={twins.has(c.id)} />)}</RailList> : null}
           {toFix.length ? (
             <>
               {mine.length ? <Gap h={12} /> : null}
@@ -117,7 +126,7 @@ export default function Claims() {
             <T v="bodyStrong" accessibilityRole="header" aria-level={2}>Waiting on pay</T>
           </View>
           <Gap h={8} />
-          <RailList>{waiting.map((c) => <ClaimRow key={c.id} c={c} lit={c.id === fresh} twin={twins.has(c.id)} />)}</RailList>
+          <RailList>{waiting.map((c) => <ClaimRow key={c.id} c={c} lit={fresh.has(c.id)} twin={twins.has(c.id)} />)}</RailList>
           {/* The settlement check sits with the claims it checks: one scan of the weekly statement
               marks each of these paid or short, instead of opening them one by one. */}
         </>
@@ -127,7 +136,7 @@ export default function Claims() {
           <Gap h={24} />
           <T v="bodyStrong" accessibilityRole="header" aria-level={2}>Paid</T>
           <Gap h={8} />
-          <RailList>{paid.map((c) => <ClaimRow key={c.id} c={c} twin={twins.has(c.id)} />)}</RailList>
+          <RailList>{paid.map((c) => <ClaimRow key={c.id} c={c} lit={fresh.has(c.id)} twin={twins.has(c.id)} />)}</RailList>
         </>
       ) : null}
     </Screen>
@@ -145,7 +154,7 @@ function ClaimRow({ c, lit, twin }: { c: Claim; lit?: boolean; twin?: boolean })
   const amount = money(c.stage === 'paid' ? c.owed : c.left);
   const flag = w.tone === 'flag';
   return (
-    <View>
+    <Arrive on={!!lit}>
       <RailRow
       art={<ClaimArt stage={c.stage} />}
       title={c.load.name}
@@ -162,7 +171,27 @@ function ClaimRow({ c, lit, twin }: { c: Claim; lit?: boolean; twin?: boolean })
       onPress={() => router.push(`/claim?id=${encodeURIComponent(c.id)}`)}
       />
       {lit ? <Lit /> : null}
-    </View>
+    </Arrive>
+  );
+}
+
+/**
+ * A claim that just moved here (sent, checked by a scan, marked paid) rises into its group as it
+ * lights, so the move reads as a move, not a row that was suddenly elsewhere (Edward, 6 Dec).
+ * Still under Reduce Motion.
+ */
+function Arrive({ on, children }: { on: boolean; children: ReactNode }) {
+  const reduce = useReduceMotion();
+  const [p] = useState(() => new Animated.Value(on && !reduce ? 0 : 1));
+  useEffect(() => {
+    if (!on || reduce) return;
+    p.setValue(0);
+    const t = Animated.timing(p, { toValue: 1, duration: 360, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' });
+    t.start();
+    return () => t.stop();
+  }, [on, reduce, p]);
+  return (
+    <Animated.View style={{ opacity: p, transform: [{ translateY: p.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }}>{children}</Animated.View>
   );
 }
 

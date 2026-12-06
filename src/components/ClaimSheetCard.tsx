@@ -6,7 +6,8 @@ import { type Claim } from '../logic/claims';
 import { clock, dur, durShort, rateShort } from '../logic/format';
 import { useStore } from '../state/AppStore';
 import { currentClaimId } from '../state/currentClaim';
-import { color } from '../theme/tokens';
+import { color, type } from '../theme/tokens';
+import { RollText } from './RollText';
 import { NOT_A_STOP, Tappable } from './Tappable';
 
 /**
@@ -52,9 +53,9 @@ export function ClaimSheetCard({ c, onSend, again }: { c: Claim; /** Send claim 
             <T v="body" c={x.strong ? color.ink : color.sub} style={styles.flex}>
               {x.k}
             </T>
-            <T v={x.strong ? 'bodyStrong' : 'body'} c={color.ink}>
-              {x.v}
-            </T>
+            {/* Rolls when a fixed time changes it, as the amount above does (Edward, 6 Dec: edited
+                times swapped silently). */}
+            <RollText text={x.v} style={[type[x.strong ? 'bodyStrong' : 'body'], { color: color.ink }]} />
           </View>
         </View>
       ))}
