@@ -125,8 +125,10 @@ export default function Claims() {
               hitSlop={8}
               style={styles.headPill}
             >
-              <CameraIcon c={color.ink} size={15} />
-              <T v="labelSmall">Scan settlement</T>
+              <CameraIcon c={color.ink} size={18} />
+              <T v="labelControl" style={{ fontSize: 17 }}>
+                Scan settlement
+              </T>
             </Tappable>
           </View>
           <Gap h={8} />
@@ -195,9 +197,11 @@ function Lit() {
 const styles = StyleSheet.create({
   lit: { backgroundColor: color.signal },
   flex: { flex: 1 },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', minHeight: 32 },
-  // The Edit pill's shape (Slab TimesHead): 32 tall, slab2, round.
-  headPill: { height: 32, paddingHorizontal: 12, borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.slab2, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
+  // 44 tall, Apple's minimum for a control, as the app's other standalone pills (Back, the
+  // scanner's File) are: at 32 like Edit it looked small (Edward, 6 Dec). Edit can be 32
+  // because the whole card around it is the tap target; this stands alone.
+  headPill: { height: 44, paddingHorizontal: 16, borderRadius: 22, borderCurve: 'continuous', backgroundColor: color.slab2, flexDirection: 'row', alignItems: 'center', gap: 8 },
   centre: { alignItems: 'center' },
   // Pulled back by the "$"'s own side space (0.085 of the size), as Figure does, to line up.
 });
