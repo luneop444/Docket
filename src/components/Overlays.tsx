@@ -37,7 +37,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { Tappable } from './Tappable';
 import { BandScrollView } from './BandScrollView';
 import { useFramed, useInsets, useIslandStage } from './Chrome';
-import { CheckIcon, CloseIcon, DollarIcon, HourglassIcon, PinIcon } from './Icons';
+import { CheckIcon, CloseIcon, DollarIcon, HourglassIcon, PinIcon, ShareIcon } from './Icons';
 import { SYSTEM_SPRING_RN } from './spring';
 import { AppIcon, LogoMark } from './Logo';
 import { SystemAlert } from './SystemAlert';
@@ -266,7 +266,9 @@ function MessageSheet({ text, ids, step }: { text: string; ids: string[]; step: 
           <Button label="Send another way" variant="text" onPress={() => send('share')} />
         </>
       ) : (
-        <Button label="Send…" onPress={() => send('share')} />
+        // The share icon, not an ellipsis (Edward, 6 Dec): iOS marks a button that opens the share
+        // sheet with square.and.arrow.up; "Send…" is the Mac's menu convention.
+        <Button label="Send" icon={(c) => <ShareIcon c={c} size={18} />} onPress={() => send('share')} />
       )}
     </SheetShell>
   );
