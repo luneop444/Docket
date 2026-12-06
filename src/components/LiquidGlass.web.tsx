@@ -4,7 +4,8 @@ import { SPEC } from './glassPicture';
 import { BAR_TINT_GL, chromaTimes, frostSlice, GLASS_RIM, GLASS_STANDIN, glassK, glassReach, lensMap, mapData, rimWith, scrollerUnder } from './glassLook';
 import { forget, isStale, pictureNow, pictureOf, sliceAt, type PagePicture, type Slice } from './pagePicture';
 import { MOVE_EVENT } from './contentMove';
-import { BackdropCtx, GlassInkCtx, type GlassLook, GlassTuneCtx, REPICTURE_EVENT, sceneShift } from './backdrop';
+import { BackdropCtx, GlassInkCtx, type GlassLook, type GlassTune, GlassTuneCtx, REPICTURE_EVENT, sceneShift } from './backdrop';
+import { protoColor } from '../theme/tokens';
 
 /**
  * The nav bar's liquid glass (TabBar.web.tsx) for small floating pills: the onboarding back
@@ -16,6 +17,8 @@ import { BackdropCtx, GlassInkCtx, type GlassLook, GlassTuneCtx, REPICTURE_EVENT
  */
 
 interface Rec {
+  /** Over the live camera: the small frame of the video under this glass, and when its tint was last measured. */
+  cam?: { cv: HTMLCanvasElement; tintAt: number };
   el: HTMLDivElement;
   cv: HTMLCanvasElement;
   w: number;
@@ -52,6 +55,12 @@ export function LiquidGroup({ children }: { children: ReactNode }) {
 
   const frame = useCallback(() => {
     const p = pic.current, el = content.current;
+    // Over the live camera: straight from the video, every frame (liveFrame below).
+    const vid = scene.current && el?.isConnected ? playingVideo(el) : null;
+    if (vid) {
+      for (const r of recs.current) liveFrame(r, vid, scale, tune);
+      return;
+    }
     if (!p || !el || !el.isConnected) return;
     const cr = el.getBoundingClientRect();
     for (const r of recs.current) {
@@ -147,6 +156,28 @@ export function LiquidGroup({ children }: { children: ReactNode }) {
     document.addEventListener(REPICTURE_EVENT, again);
     return () => document.removeEventListener(REPICTURE_EVENT, again);
   }, [backdrop, load]);
+
+  // Over the live camera, the glass follows it every frame (about 30 a second), from the video
+  // itself: re-picturing the whole scene and frosting it on the CPU took most of a second on an
+  // iPhone, so the pills updated in slow steps (Edward, 5 Dec).
+  useEffect(() => {
+    if (!backdrop) return;
+    let raf = 0;
+    let last = 0;
+    const tick = (t: number) => {
+      raf = requestAnimationFrame(tick);
+      if (t - last < 30) return;
+      last = t;
+      const c = content.current ?? backdrop.current;
+      if (!c || !playingVideo(c)) return;
+      content.current = c;
+      scene.current = true;
+      setLive(true);
+      frame();
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [backdrop, frame]);
 
   // A new picture when the content changes size; the old one stays until it's in.
   useEffect(() => {
@@ -315,4 +346,80 @@ function tintFor(r: Rec, s: Slice, scale: number, x: number, y: number, w: numbe
   }
   const { t, dark } = r.tint;
   return dark ? [0, 0, 0, t] : [BAR_TINT_GL[0], BAR_TINT_GL[1], BAR_TINT_GL[2], t];
+}
+
+/** A camera video playing inside the scene, if there is one (the scanner on the web). */
+function playingVideo(el: HTMLElement): HTMLVideoElement | null {
+  const v = el.querySelector('video');
+  return v && v.videoWidth > 0 && !v.paused ? v : null;
+}
+
+/**
+ * One glass over the live camera, this frame: the video under it (and the edge its rim reads)
+ * drawn small, so the GPU's upscale frosts it, then the scrim the scene has outside the frame.
+ * A sixth of the size is about the frost the scene's picture had.
+ */
+function liveFrame(r: Rec, v: HTMLVideoElement, scale: number, tune: GlassTune) {
+  const b = r.el.getBoundingClientRect();
+  if (!b.width || !b.height) return;
+  const reach = glassReach(r.h);
+  const R = { x: b.left - reach, y: b.top - reach, w: b.width + reach * 2, h: b.height + reach * 2 };
+  const DOWN = 6;
+  const cw = Math.max(4, Math.round(R.w / DOWN)), ch = Math.max(4, Math.round(R.h / DOWN));
+  if (!r.cam) r.cam = { cv: document.createElement('canvas'), tintAt: 0 };
+  const cv = r.cam.cv;
+  if (cv.width !== cw || cv.height !== ch) {
+    cv.width = cw;
+    cv.height = ch;
+  }
+  const g = cv.getContext('2d', { willReadFrequently: true });
+  if (!g) return;
+  // Where the video's image is on screen (object-fit: cover), in this small canvas's units.
+  const vr = v.getBoundingClientRect();
+  const k = Math.max(vr.width / v.videoWidth, vr.height / v.videoHeight);
+  const iw = v.videoWidth * k, ih = v.videoHeight * k;
+  const ox = vr.left + (vr.width - iw) / 2, oy = vr.top + (vr.height - ih) / 2;
+  const to = cw / R.w;
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, cw, ch);
+  try {
+    g.drawImage(v, (ox - R.x) * to, (oy - R.y) * to, iw * to, ih * to);
+  } catch {
+    return;
+  }
+  g.fillStyle = protoColor.scrim;
+  g.fillRect(0, 0, cw, ch);
+  r.g.setPage(cv);
+  r.slice = null;
+  // The tint follows what the camera sees, measured a few times a second, not every frame.
+  const now = performance.now();
+  if (r.tint && now - r.cam.tintAt > 400) {
+    r.tint.at = '';
+    r.cam.tintAt = now;
+  }
+  if (!r.g.ready()) return;
+  const at: [number, number] = [b.left, b.top], size: [number, number] = [b.width, b.height];
+  const fake: Slice = { top: 0, height: R.h, canvas: cv };
+  r.g.draw({
+    pageOrigin: [R.x, R.y],
+    pageSize: [R.w, R.h],
+    barOrigin: at,
+    barSize: size,
+    pillOrigin: at,
+    pillSize: size,
+    outOrigin: at,
+    outSize: size,
+    scale,
+    barK: [glassK(r.h)[0] * tune.bend, glassK(r.h)[1] * tune.bend],
+    lensK: [glassK(r.h)[0] * tune.bend, glassK(r.h)[1] * tune.bend],
+    chroma: chromaTimes(tune.split),
+    spec: SPEC,
+    barTint: tune.adapt
+      ? tintFor(r, fake, to, reach, reach, b.width, b.height, tune.adapt)
+      : tune.tint == null
+        ? BAR_TINT_GL
+        : [BAR_TINT_GL[0], BAR_TINT_GL[1], BAR_TINT_GL[2], tune.tint],
+    pillTint: [0, 0, 0, 0],
+    isPill: false,
+  });
 }

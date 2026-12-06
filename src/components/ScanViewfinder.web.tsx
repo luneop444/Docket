@@ -1,6 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import type { DocFile } from '../state/readDoc';
-import { repicture } from './backdrop';
 
 export interface Shot {
   file: DocFile;
@@ -24,7 +23,6 @@ export const ScanViewfinder = forwardRef<Viewfinder, { onState: (s: CamState) =>
   useEffect(() => {
     let stream: MediaStream | null = null;
     let gone = false;
-    let tick = 0;
     onState('starting');
     const media = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
     if (!media?.getUserMedia) {
@@ -42,15 +40,11 @@ export const ScanViewfinder = forwardRef<Viewfinder, { onState: (s: CamState) =>
         await v.play().catch(() => {});
         live.current = true;
         onState('live');
-        // The glass over the camera pictures the scene: a new picture of the live view a few
-        // times a second, so the pills bend what the camera sees now, as iOS's glass does.
-        tick = window.setInterval(repicture, 350);
       })
       .catch(() => onState('off'));
     return () => {
       gone = true;
       live.current = false;
-      clearInterval(tick);
       stream?.getTracks().forEach((t) => t.stop());
     };
     // Once per scanner.
