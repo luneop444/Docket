@@ -78,9 +78,8 @@ export default function Claims() {
                 ? `${open.length} open claim${open.length > 1 ? 's' : ''}${oldest > 1 ? ` · oldest ${oldest} days` : ''}`
                 : 'Every claim is paid.'
             }
-            // Lit whenever something's owed, a claim needing you or not (Edward, 6 Dec: keep the
-            // glow): the total is money earned; the red row under it says what needs doing.
-            lit={owed > 0}
+            // Always lit (Edward, 6 Dec: keep the glow): owed is money earned, and nothing owed means
+            // every claim was paid, which is lime's meaning too; grey read as nothing there.
             // The settlement scan in the total's foot (Edward, 6 Dec): from Claims a scan checks
             // every open claim, Needs you as well as Waiting on pay, so it acts on this total.
             action={checkable ? { label: 'Scan settlement', icon: (c) => <CameraIcon c={c} size={18} />, onPress: () => router.push('/settlement') } : undefined}
