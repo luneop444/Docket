@@ -18,6 +18,9 @@ import { claimsOf, type ClaimEvent } from '../logic/claims';
 import { toLogged, upsert, type LoggedStop } from '../logic/history';
 import { SIM_MINUTES_PER_SECOND, START_NOW } from '../logic/sampleData';
 import { demoClaimLoad } from './demoClaim';
+import { currentClaimId } from './currentClaim';
+import { markFresh } from './freshClaim';
+import { router } from 'expo-router';
 import {
   parseState,
   freshState,
@@ -273,8 +276,7 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
        * deadline.
        */
       sendLater: () => {
-        // A prototype stop's claim exists only while the stop does (demoClaimLoad): it stays.
-        setS((s) => (s.stop.live ? { ...s, stop: freshStop(), load: s.load?.recurring ? s.load : null } : s));
+        setS(retireStop);
         toast('It’s here when you’re ready to send it.');
       },
       finishStop: () => {
@@ -390,10 +392,20 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
             const c = cs.find((x) => x.id === id);
             claims[id] = [...(claims[id] ?? c?.events ?? []), { k: step, at: Date.now() }];
           }
-          return { ...s, claims };
+          const next = { ...s, claims };
+          // The first send of the stop on Today's claim ends that stop (retireStop).
+          const cur = currentClaimId(s);
+          return step === 'sent' && !again && cur && ids.includes(cur) ? retireStop(next) : next;
         });
         done();
         setUi((u) => ({ ...u, sheet: null }));
+        // The first send lands on Claims with the claim lit, wherever it was sent from. (The
+        // page it was sent from may no longer have the claim to watch: the stop just ended.)
+        if (step === 'sent' && !again && ids[0]) {
+          markFresh(ids[0]);
+          if (router.canDismiss()) router.dismissAll();
+          router.navigate('/paycheck');
+        }
         toast(step === 'sent' ? (again ? 'Sent again' : 'Claim sent') : step === 'asked' ? 'Asked. Docket checks the next settlement for it.' : 'Sent to payroll. Your dated record is saved.');
       },
       /** Take a logged stop out of the claims (a test tap, a stop that wasn't one). */
@@ -441,6 +453,36 @@ type Actions = ReturnType<typeof useActions>;
 interface Store { s: AppState; ui: Ui; a: Actions }
 
 const StoreContext = createContext<Store | null>(null);
+
+/**
+ * The stop on Today is over once its claim is sent or put off (Edward, 6 Dec: "after you send the
+ * claim this page should reset"): Today goes back to watching, and the claim lives in Claims. A
+ * live stop is already in the history. A prototype stop's claim only exists while the stop does
+ * (demoClaimLoad), so it's written into the history first, under the same id, keeping its claim.
+ */
+function retireStop(s: AppState): AppState {
+  const st = s.stop;
+  let history = s.history;
+  const demo = st.live ? null : demoClaimLoad(s);
+  if (demo) {
+    const l = demo.l;
+    const entry: LoggedStop = {
+      id: l.id,
+      place: l.name,
+      load: l.number ?? '',
+      dayStart: demo.day,
+      arrive: l.arrive,
+      appt: l.appt,
+      leave: l.leave,
+      brk: l.brk,
+      bol: st.bol,
+      bolIn: st.bolTimes?.in ?? null,
+      bolOut: st.bolTimes?.out ?? null,
+    };
+    history = upsert(history, entry);
+  }
+  return { ...s, history, stop: freshStop(), load: s.load?.recurring ? s.load : null };
+}
 
 export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [s, setSRaw] = useState<AppState | null>(null);
