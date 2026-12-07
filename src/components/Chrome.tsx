@@ -3,8 +3,8 @@
  * scroll + footer scaffold every screen uses.
  */
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useIsFocused, useNavigation, usePathname } from 'expo-router';
-import { createContext, isValidElement, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { router, useIsFocused, useNavigation, usePathname, useRoute } from 'expo-router';
+import { createContext, isValidElement, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import {
   Animated,
   Easing,
@@ -204,24 +204,117 @@ export const ONBOARDING_STEPS = 3;
  * bar's liquid glass, LiquidGlass.web.tsx). At rest over the empty top they're bare.
  */
 export function OnboardingBar({ step, onBack }: { step?: number; onBack: () => void }) {
-  const { top } = useInsets();
+  // Between two pages that both have this bar, it stays put and only the page slides (Edward,
+  // 6 Dec: the slide is fine, the top shouldn't slide). For that, one copy is drawn above the
+  // stack (OnboardingHead) and the pages' own copies hide. Coming from or going to a page
+  // without the bar, each page's own copy shows and slides with it.
   const under = useContext(HeaderUnder);
+  // This page's own path, from its route: the global pathname still names the old page while a
+  // pushed page first renders.
+  const path = `/${useRoute().name}`;
+  const back = useRef(onBack);
+  useEffect(() => {
+    back.current = onBack;
+  }, [onBack]);
+  useEffect(() => {
+    fileHead(path, { step, under, onBack: () => back.current() });
+  }, [path, step, under]);
+  useEffect(() => () => fileHead(path, null), [path]);
+  const fixed = useHeads().fixed;
+  return <HeadRow h={{ step, under, onBack }} hidden={fixed} />;
+}
+
+type Head = { step?: number; under: boolean; onBack: () => void };
+/** What each mounted page's bar shows, by path; and whether the copy above the stack is up. */
+const heads = new Map<string, Head>();
+let headsState = { version: 0, fixed: false };
+const headSubs = new Set<() => void>();
+function bumpHeads(fixed = headsState.fixed) {
+  headsState = { version: headsState.version + 1, fixed };
+  headSubs.forEach((f) => f());
+}
+function fileHead(path: string, h: Head | null) {
+  if (h) heads.set(path, h);
+  else heads.delete(path);
+  bumpHeads();
+}
+const subscribeHeads = (cb: () => void) => {
+  headSubs.add(cb);
+  return () => {
+    headSubs.delete(cb);
+  };
+};
+const useHeads = () => useSyncExternalStore(subscribeHeads, () => headsState, () => headsState);
+
+/**
+ * The pages that have an OnboardingBar, with their step. Listed so a move between two of them,
+ * and the step it lands on, is known the moment the path changes, before the new page renders.
+ */
+const BAR_STEPS: Record<string, number | undefined> = {
+  '/sign-in': undefined,
+  '/verify': undefined,
+  '/account': 1,
+  '/company': 2,
+  '/edit-rules': 3,
+  '/add-load': undefined,
+  '/check-stops': undefined,
+};
+const hasBar = (path: string) => path in BAR_STEPS;
+
+/** The one copy of the bar above the stack, for moves between two pages that have it. */
+export function OnboardingHead() {
+  const path = usePathname();
+  useHeads();
+  const [moved, setMoved] = useState({ path, from: null as string | null });
+  if (moved.path !== path) setMoved({ path, from: moved.path });
+  const from = moved.from;
+  const fixed = hasBar(path) && from != null && hasBar(from);
+  // Tell the pages' copies to hide or show before this paints, so neither blinks.
+  useLayoutEffect(() => {
+    if (headsState.fixed !== fixed) bumpHeads(fixed);
+  }, [fixed]);
+  if (!fixed) return null;
+  // A pushed page files its bar a beat after the path changes; until then show the page it
+  // came from (still mounted, sliding out), with the new step so the dashes move as it slides.
+  const old = from ? heads.get(from) : undefined;
+  const h = heads.get(path) ?? (old && { ...old, step: BAR_STEPS[path] });
+  if (!h) return null;
   return (
-    <View style={{ height: top + BAR_H }} pointerEvents="box-none">
+    <View style={styles.headLayer} pointerEvents="box-none">
+      <HeadRow h={h} />
+    </View>
+  );
+}
+
+function HeadRow({ h, hidden }: { h: Head; hidden?: boolean }) {
+  const { top } = useInsets();
+  return (
+    <View
+      style={[{ height: top + BAR_H }, hidden && styles.hiddenRow]}
+      pointerEvents={hidden ? 'none' : 'box-none'}
+      aria-hidden={hidden || undefined}
+    >
       <View style={{ height: top }} pointerEvents="none" />
       <View style={styles.glassRow} pointerEvents="box-none">
         <LiquidGroup>
-          <LiquidPill w={44} h={44} on={under}>
-            <Tappable accessibilityRole="button" accessibilityLabel="Back" highlight="fade" onPress={onBack} style={styles.iconBtn}>
+          <LiquidPill w={44} h={44} on={h.under}>
+            <Tappable
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+              highlight="fade"
+              onPress={h.onBack}
+              style={styles.iconBtn}
+              {...(hidden ? { accessible: false, focusable: false } : null)}
+            >
               <ChevronLeft />
             </Tappable>
           </LiquidPill>
         </LiquidGroup>
-        {step ? (
+        {h.step ? (
           <View style={styles.centerAbs} pointerEvents="box-none">
             <LiquidGroup>
-              <LiquidPill w={DASHES_W + 32} h={44} on={under}>
-                <StepDashes step={step} inline />
+              <LiquidPill w={DASHES_W + 32} h={44} on={h.under}>
+                <StepDashes step={h.step} inline />
               </LiquidPill>
             </LiquidGroup>
           </View>
@@ -239,13 +332,19 @@ const DASH_ON = 40;
 const DASHES_W = DASH_ON + DASH * (ONBOARDING_STEPS - 1) + 4 * (ONBOARDING_STEPS - 1);
 
 function StepDashes({ step, inline }: { step: number; inline?: boolean }) {
-  const { from } = useStepMotion(step);
+  // Drawn once above the stack now (OnboardingHead), so it sees the step change itself: the dash
+  // it was on shrinks as the new one grows. useStepMotion still records the step for the pages.
+  useStepMotion(step);
   const reduce = useReduceMotion();
+  const [seen, setSeen] = useState({ step, from: null as number | null });
+  if (seen.step !== step) setSeen({ step, from: seen.step });
+  const from = seen.from;
   const animate = from != null && from !== step;
-  const [t] = useState(() => new Animated.Value(animate && !reduce ? 0 : 1));
+  const [t] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     if (!animate) return;
+    t.setValue(0);
     if (reduce) {
       t.setValue(1);
       return;
@@ -258,7 +357,7 @@ function StepDashes({ step, inline }: { step: number; inline?: boolean }) {
     });
     run.start();
     return () => run.stop();
-  }, [animate, reduce, t]);
+  }, [animate, reduce, t, step]);
 
   return (
     <View
@@ -471,6 +570,8 @@ const styles = StyleSheet.create({
   // A title header inside the scroll: it brings its own 20 side padding.
   inlineHead: { marginHorizontal: -20 },
   topFade: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 4 },
+  headLayer: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 40 },
+  hiddenRow: { opacity: 0 },
   glassRow: { height: BAR_H, flexDirection: 'row', alignItems: 'center', paddingLeft: 14 },
   centerAbs: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
   topbar: {
