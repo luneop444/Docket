@@ -1,5 +1,6 @@
 import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
 import { useReduceMotion } from './stepMotion';
 import { CheckIcon, ClockIcon, DocIcon, DollarIcon, HourglassIcon, PinIcon } from './Icons';
@@ -67,6 +68,8 @@ const FY = Math.sqrt((NODE_R + F) ** 2 - FX ** 2);
 const TX = (FX * NODE_R) / (NODE_R + F);
 const TY = (FY * NODE_R) / (NODE_R + F);
 const r2 = (n: number) => Math.round(n * 100) / 100;
+/** How much of the rail above the lit step turns lime: short, so it leads in rather than colours the rail. */
+const LEAD = 14;
 /** The join under a node, in a 30-wide box whose top is the node's centre: both fillets and the
  * bit between them, closed inside the node (which covers it). */
 const JOIN_PATH = (() => {
@@ -242,10 +245,15 @@ function NodeLayer({ st, icon, above, below }: { st: EventState; icon: EventIcon
   const fill = nodeFill(st);
   return (
     <View style={styles.layer} pointerEvents="none">
-      {/* Each join is the colour of the rail it belongs to: the one above is always behind you
-          (white); the one below is this node's, as is the rail it runs into. A lime join under
-          a white rail read as the lit node stretching up into a spout. */}
-      {above && lit ? <Join fill={RAIL.past} up /> : null}
+      {/* The lit step: the last LEAD of the rail above turns lime just before it (Edward, 7 Dec:
+          the long fade put lime on unpaid time; with none, a white join on the lime node read
+          as a drip). Part of the node, so it pours in and fades out with it. */}
+      {above && st === 'current' ? (
+        <LinearGradient colors={[RAIL.past, color.signal]} style={styles.lead} pointerEvents="none" />
+      ) : null}
+      {/* A join is the colour of the rail where it meets the node: lime into the lit step (the
+          lead), white into a done one; below, the node's, as is the rail it runs into. */}
+      {above && lit ? <Join fill={fill} up /> : null}
       {below && lit ? <Join fill={fill} /> : null}
       <View style={[styles.node, styles.nodeIn, styles[st]]}>
         <Glyph c={glyphInk(st)} size={15} />
@@ -263,7 +271,7 @@ function Node({ n, icon, above, below }: { n: Shown; icon: EventIcon; above: boo
   const pour = n.kind === 'pour';
   const [scale] = useState(() => new Animated.Value(1));
   const [reveal] = useState(() => new Animated.Value(1));
-  const [h] = useState(J * 2 + NODE_R * 2);
+  const [h] = useState(J * 2 + NODE_R * 2 + LEAD);
   useEffect(() => {
     if (n.kind) holdPictures(FILL_MS + 500);
   }, [n.tick, n.kind]);
@@ -279,7 +287,10 @@ function Node({ n, icon, above, below }: { n: Shown; icon: EventIcon; above: boo
     ]).start();
   }, [n.tick, n.kind, pour, reveal, scale]);
   const next = <NodeLayer st={n.st} icon={icon} above={above} below={below} />;
-  const old = n.prev && n.kind ? <NodeLayer st={n.prev} icon={icon} above={above} below={below} /> : null;
+  // Every look sits in the same box (room for the joins and lead), at rest or moving: placed
+  // straight in the node, a look at rest was pushed down by that room (18pt), measured 7 Dec.
+  const old = n.prev && n.kind ? <View style={styles.layerBox}>{<NodeLayer st={n.prev} icon={icon} above={above} below={below} />}</View> : null;
+  const still = <View style={styles.layerBox}>{next}</View>;
   if (web) {
     // Keyed by the change, so each one plays its CSS animation from the start.
     const anim = n.kind ? (pour ? styles.swell : styles.settle) : null;
@@ -287,10 +298,12 @@ function Node({ n, icon, above, below }: { n: Shown; icon: EventIcon; above: boo
       <View key={n.tick} style={[styles.nodeBox, anim]}>
         {old}
         {!n.kind ? (
-          next
+          still
         ) : pour ? (
+          // The window is the look's box; the liquid fills the window exactly (a second box
+          // inside it doubled the offset, and the node landed a step too high).
           <View style={[styles.layerBox, styles.clip, styles.pourWindow]}>
-            <View style={[styles.layerBox, styles.pourLiquid]}>{next}</View>
+            <View style={[StyleSheet.absoluteFill, styles.pourLiquid]}>{next}</View>
           </View>
         ) : (
           <View style={[styles.layerBox, styles.fadeIn]}>{next}</View>
@@ -302,10 +315,10 @@ function Node({ n, icon, above, below }: { n: Shown; icon: EventIcon; above: boo
     <Animated.View style={[styles.nodeBox, { transform: [{ scale }] }]}>
       {old}
       {!n.kind ? (
-        next
+        still
       ) : pour ? (
         <Animated.View style={[styles.layerBox, styles.clip, { transform: [{ translateY: reveal.interpolate({ inputRange: [0, 1], outputRange: [-h, 0] }) }] }]}>
-          <Animated.View style={[styles.layerBox, { transform: [{ translateY: reveal.interpolate({ inputRange: [0, 1], outputRange: [h, 0] }) }] }]}>
+          <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: reveal.interpolate({ inputRange: [0, 1], outputRange: [h, 0] }) }] }]}>
             {next}
           </Animated.View>
         </Animated.View>
@@ -532,8 +545,11 @@ const styles = StyleSheet.create({
   nodeBox: { width: 30, height: 30, zIndex: 1 },
   clip: { overflow: 'hidden' },
   // A look of a node: the 30 circle with room for its joins above and below.
-  layerBox: { position: 'absolute', left: 0, top: -J, width: 30, height: 30 + 2 * J },
-  layer: { position: 'absolute', left: 0, top: J, width: 30, height: 30 },
+  // Room above for the joins and the lit step's lead, below for the joins.
+  layerBox: { position: 'absolute', left: 0, top: -(J + LEAD), width: 30, height: 30 + 2 * J + LEAD },
+  layer: { position: 'absolute', left: 0, top: J + LEAD, width: 30, height: 30 },
+  // Ends inside the top join, so the lime runs straight into it.
+  lead: { position: 'absolute', left: NODE_R - RAIL_W / 2, top: -(J + LEAD) + 1, width: RAIL_W, height: LEAD + 1 },
   nodeIn: { position: 'absolute', left: 0, top: 0 },
   // Web: CSS animations, run by the browser off the main thread. The node's new look pours in
   // from the top (a window sliding down over it), or fades in; the node swells or settles.
