@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
-import { BackBar, Screen } from '../components/Chrome';
+import { BackBar, PageTitle, Screen } from '../components/Chrome';
 import { AmountCard, TimesHead } from '../components/Slab';
 import { NOT_A_STOP, Tappable } from '../components/Tappable';
 import { Button, Card, Gap, T } from '../components/ui';
@@ -113,7 +113,9 @@ export default function StopSummary() {
   return (
     <Screen header={<BackBar label="Today" onPress={() => router.navigate('/today')} />}>
       {/* The place, then the load and times under it, as on Today and the claim. */}
-      <T v="h2">{placeOf(s.load).name}</T>
+      <PageTitle text={placeOf(s.load).name}>
+        <T v="h2">{placeOf(s.load).name}</T>
+      </PageTitle>
       <Gap h={4} />
       <T v="bodySmall" c={color.sub}>
         {placeOf(s.load).load ? `Load ${placeOf(s.load).load} · ` : ''}

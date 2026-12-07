@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
-import { BackBar, Screen } from '../components/Chrome';
+import { BackBar, PageTitle, Screen } from '../components/Chrome';
 import { ChevronRight } from '../components/Icons';
 import { SheetShell } from '../components/Overlays';
 import { Field } from '../components/StopsEditor';
@@ -32,7 +32,9 @@ export default function AccountSettings() {
   return (
     <>
       <Screen header={<BackBar fallback="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/rules'))} />}>
-        <T v="h2">Account</T>
+        <PageTitle text="Account">
+          <T v="h2">Account</T>
+        </PageTitle>
         <Gap h={24} />
         <Field label="First name" value={name} onChangeText={setName} placeholder="First name" name />
         <Gap h={16} />

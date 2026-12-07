@@ -1,7 +1,7 @@
 import { AmountCard } from '../components/Slab';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import { BackBar, Screen } from '../components/Chrome';
+import { BackBar, PageTitle, Screen } from '../components/Chrome';
 import { Button, Card, Gap, T } from '../components/ui';
 import { followUpText, shortDate, stageWords, type Claim, type ClaimEvent } from '../logic/claims';
 import { dur, money } from '../logic/format';
@@ -57,7 +57,9 @@ export default function ClaimDetail() {
 
   return (
     <Screen header={<BackBar fallback="Claims" onPress={back} />}>
-      <T v="h2">{c.load.name}</T>
+      <PageTitle text={c.load.name}>
+        <T v="h2">{c.load.name}</T>
+      </PageTitle>
       <Gap h={4} />
       <T v="bodySmall" c={color.sub}>
         {no ? `Load ${no} · ` : ''}

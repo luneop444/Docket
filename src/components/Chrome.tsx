@@ -3,8 +3,8 @@
  * scroll + footer scaffold every screen uses.
  */
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useIsFocused, useNavigation, usePathname } from 'expo-router';
-import { createContext, isValidElement, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { router, useIsFocused, useNavigation, usePathname, useRoute } from 'expo-router';
+import { createContext, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import {
   Animated,
   Easing,
@@ -26,6 +26,7 @@ import { LiquidGroup, LiquidPill } from './LiquidGlass';
 import { ChevronLeft, PersonIcon } from './Icons';
 import { BAR_MS, useReduceMotion, useStepMotion } from './stepMotion';
 import { Tappable } from './Tappable';
+import { TopBlur } from './TopBlur';
 import { useTabTop } from './tabTop';
 import { T } from './ui';
 import { LogoMark } from './Logo';
@@ -89,7 +90,8 @@ export function TopBar({ trailing, title }: { trailing?: ReactNode; title?: stri
   return (
     <>
       <TopSafe />
-      <View style={styles.topbar}>
+      {/* The row is the title's place in the page (measured from the page's top). */}
+      <PageTitle text={title ?? ''} style={styles.topbar}>
         {/* Same as every other tab's title (PageHead), so the title doesn't change size as you switch tabs. */}
         {title ? (
           <Text accessibilityRole="header" style={[type.bodyStrong, styles.pageTitle]}>
@@ -99,7 +101,7 @@ export function TopBar({ trailing, title }: { trailing?: ReactNode; title?: stri
           <Wordmark />
         )}
         <View style={styles.trailing}>{trailing}</View>
-      </View>
+      </PageTitle>
     </>
   );
 }
@@ -204,24 +206,117 @@ export const ONBOARDING_STEPS = 3;
  * bar's liquid glass, LiquidGlass.web.tsx). At rest over the empty top they're bare.
  */
 export function OnboardingBar({ step, onBack }: { step?: number; onBack: () => void }) {
-  const { top } = useInsets();
+  // Between two pages that both have this bar, it stays put and only the page slides (Edward,
+  // 6 Dec: the slide is fine, the top shouldn't slide). For that, one copy is drawn above the
+  // stack (OnboardingHead) and the pages' own copies hide. Coming from or going to a page
+  // without the bar, each page's own copy shows and slides with it.
   const under = useContext(HeaderUnder);
+  // This page's own path, from its route: the global pathname still names the old page while a
+  // pushed page first renders.
+  const path = `/${useRoute().name}`;
+  const back = useRef(onBack);
+  useEffect(() => {
+    back.current = onBack;
+  }, [onBack]);
+  useEffect(() => {
+    fileHead(path, { step, under, onBack: () => back.current() });
+  }, [path, step, under]);
+  useEffect(() => () => fileHead(path, null), [path]);
+  const fixed = useHeads().fixed;
+  return <HeadRow h={{ step, under, onBack }} hidden={fixed} />;
+}
+
+type Head = { step?: number; under: boolean; onBack: () => void };
+/** What each mounted page's bar shows, by path; and whether the copy above the stack is up. */
+const heads = new Map<string, Head>();
+let headsState = { version: 0, fixed: false };
+const headSubs = new Set<() => void>();
+function bumpHeads(fixed = headsState.fixed) {
+  headsState = { version: headsState.version + 1, fixed };
+  headSubs.forEach((f) => f());
+}
+function fileHead(path: string, h: Head | null) {
+  if (h) heads.set(path, h);
+  else heads.delete(path);
+  bumpHeads();
+}
+const subscribeHeads = (cb: () => void) => {
+  headSubs.add(cb);
+  return () => {
+    headSubs.delete(cb);
+  };
+};
+const useHeads = () => useSyncExternalStore(subscribeHeads, () => headsState, () => headsState);
+
+/**
+ * The pages that have an OnboardingBar, with their step. Listed so a move between two of them,
+ * and the step it lands on, is known the moment the path changes, before the new page renders.
+ */
+const BAR_STEPS: Record<string, number | undefined> = {
+  '/sign-in': undefined,
+  '/verify': undefined,
+  '/account': 1,
+  '/company': 2,
+  '/edit-rules': 3,
+  '/add-load': undefined,
+  '/check-stops': undefined,
+};
+const hasBar = (path: string) => path in BAR_STEPS;
+
+/** The one copy of the bar above the stack, for moves between two pages that have it. */
+export function OnboardingHead() {
+  const path = usePathname();
+  useHeads();
+  const [moved, setMoved] = useState({ path, from: null as string | null });
+  if (moved.path !== path) setMoved({ path, from: moved.path });
+  const from = moved.from;
+  const fixed = hasBar(path) && from != null && hasBar(from);
+  // Tell the pages' copies to hide or show before this paints, so neither blinks.
+  useLayoutEffect(() => {
+    if (headsState.fixed !== fixed) bumpHeads(fixed);
+  }, [fixed]);
+  if (!fixed) return null;
+  // A pushed page files its bar a beat after the path changes; until then show the page it
+  // came from (still mounted, sliding out), with the new step so the dashes move as it slides.
+  const old = from ? heads.get(from) : undefined;
+  const h = heads.get(path) ?? (old && { ...old, step: BAR_STEPS[path] });
+  if (!h) return null;
   return (
-    <View style={{ height: top + BAR_H }} pointerEvents="box-none">
+    <View style={styles.headLayer} pointerEvents="box-none">
+      <HeadRow h={h} />
+    </View>
+  );
+}
+
+function HeadRow({ h, hidden }: { h: Head; hidden?: boolean }) {
+  const { top } = useInsets();
+  return (
+    <View
+      style={[{ height: top + BAR_H }, hidden && styles.hiddenRow]}
+      pointerEvents={hidden ? 'none' : 'box-none'}
+      aria-hidden={hidden || undefined}
+    >
       <View style={{ height: top }} pointerEvents="none" />
       <View style={styles.glassRow} pointerEvents="box-none">
         <LiquidGroup>
-          <LiquidPill w={44} h={44} on={under}>
-            <Tappable accessibilityRole="button" accessibilityLabel="Back" highlight="fade" onPress={onBack} style={styles.iconBtn}>
+          <LiquidPill w={44} h={44} on={h.under}>
+            <Tappable
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+              highlight="fade"
+              onPress={h.onBack}
+              style={styles.iconBtn}
+              {...(hidden ? { accessible: false, focusable: false } : null)}
+            >
               <ChevronLeft />
             </Tappable>
           </LiquidPill>
         </LiquidGroup>
-        {step ? (
+        {h.step ? (
           <View style={styles.centerAbs} pointerEvents="box-none">
             <LiquidGroup>
-              <LiquidPill w={DASHES_W + 32} h={44} on={under}>
-                <StepDashes step={step} inline />
+              <LiquidPill w={DASHES_W + 32} h={44} on={h.under}>
+                <StepDashes step={h.step} inline />
               </LiquidPill>
             </LiquidGroup>
           </View>
@@ -239,13 +334,19 @@ const DASH_ON = 40;
 const DASHES_W = DASH_ON + DASH * (ONBOARDING_STEPS - 1) + 4 * (ONBOARDING_STEPS - 1);
 
 function StepDashes({ step, inline }: { step: number; inline?: boolean }) {
-  const { from } = useStepMotion(step);
+  // Drawn once above the stack now (OnboardingHead), so it sees the step change itself: the dash
+  // it was on shrinks as the new one grows. useStepMotion still records the step for the pages.
+  useStepMotion(step);
   const reduce = useReduceMotion();
+  const [seen, setSeen] = useState({ step, from: null as number | null });
+  if (seen.step !== step) setSeen({ step, from: seen.step });
+  const from = seen.from;
   const animate = from != null && from !== step;
-  const [t] = useState(() => new Animated.Value(animate && !reduce ? 0 : 1));
+  const [t] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     if (!animate) return;
+    t.setValue(0);
     if (reduce) {
       t.setValue(1);
       return;
@@ -258,7 +359,7 @@ function StepDashes({ step, inline }: { step: number; inline?: boolean }) {
     });
     run.start();
     return () => run.stop();
-  }, [animate, reduce, t]);
+  }, [animate, reduce, t, step]);
 
   return (
     <View
@@ -303,13 +404,13 @@ export function PageHead({ title, right }: { title: string; right?: string }) {
   return (
     <>
       <TopSafe />
-      <View style={styles.pagehead}>
+      <PageTitle text={title} style={styles.pagehead}>
         {/* The screen's name is its heading, so a screen reader can find it (WCAG 2.4.6, 1.3.1). */}
         <Text accessibilityRole="header" style={[type.bodyStrong, styles.pageTitle]}>
           {title}
         </Text>
         {right ? <T v="bodyTiny">{right}</T> : null}
-      </View>
+      </PageTitle>
     </>
   );
 }
@@ -323,6 +424,26 @@ export function PageHead({ title, right }: { title: string; right?: string }) {
 // this is a plain frame.
 function Push({ children }: { step?: number; children: ReactNode }) {
   return <View style={styles.flex}>{children}</View>;
+}
+
+/**
+ * Where the page's title sits in its content, so the Screen can keep the title in view once it
+ * scrolls under the top (Edward, 6 Dec, iOS Settings: the large title scrolls away and the same
+ * name stays, small and centred, at the top).
+ */
+const TitleCtx = createContext<((text: string, y: number, h: number) => void) | null>(null);
+
+/**
+ * The page's title: wrap the heading in it, as the first thing in the page's content, with the
+ * name to keep at the top once it has scrolled away.
+ */
+export function PageTitle({ text, children, style }: { text: string; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const report = useContext(TitleCtx);
+  return (
+    <View style={style} onLayout={text ? (e) => report?.(text, e.nativeEvent.layout.y, e.nativeEvent.layout.height) : undefined}>
+      {children}
+    </View>
+  );
 }
 
 /** Header + scrolling content + optional pinned footer. */
@@ -375,7 +496,24 @@ export function Screen({
   const needsScroll = !viewH || !contentH || contentH - padBottom > viewH + 0.5;
   // Something is under the floating header once the first item scrolls up past its pills.
   const [under, setUnder] = useState(false);
+  // The page's title, small and centred at the top, once its own starts to go: under the back
+  // button's row on a pushed page (from then on the row hides what passes under it, as iOS's bar
+  // does), or a third of the way off the top on a tab, whose title sits in that row itself.
+  const [title, setTitle] = useState<{ text: string; y: number; h: number } | null>(null);
+  const [scrolledTitle, setScrolledTitle] = useState(false);
+  const report = useCallback((text: string, y: number, h: number) => {
+    setTitle((t) => (t && t.text === text && t.y === y && t.h === h ? t : { text, y, h }));
+  }, []);
+  const titleY = useRef(0);
+  const [titleIn] = useState(() => new Animated.Value(0));
+  const reduce = useReduceMotion();
+  const showTitle = !!title && needsScroll && scrolledTitle;
+  useEffect(() => {
+    Animated.timing(titleIn, { toValue: showTitle ? 1 : 0, duration: reduce ? 0 : 160, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+  }, [showTitle, reduce, titleIn]);
   const onScroll = (y: number) => {
+    titleY.current = y;
+    if (title) setScrolledTitle(over ? y > title.y - (top + BAR_H) + 2 : y > title.y + title.h / 3 - top);
     if (over) setUnder(y > UNDER_AT);
     onScrollY?.(y);
   };
@@ -402,11 +540,13 @@ export function Screen({
           scrollEnabled={needsScroll}
           onLayout={(e) => setViewH(e.nativeEvent.layout.height)}
           onContentSizeChange={(_, h) => setContentH(h)}
-          onScroll={onScrollY || over ? (e) => onScroll(e.nativeEvent.contentOffset.y) : undefined}
-          scrollEventThrottle={onScrollY || over ? 16 : undefined}
+          onScroll={(e) => onScroll(e.nativeEvent.contentOffset.y)}
+          scrollEventThrottle={16}
         >
-          {inline ? <View style={styles.inlineHead}>{header}</View> : null}
-          {children}
+          <TitleCtx.Provider value={report}>
+            {inline ? <View style={styles.inlineHead}>{header}</View> : null}
+            {children}
+          </TitleCtx.Provider>
         </BandScrollView>
         {overlay}
         {footer ? (
@@ -425,6 +565,10 @@ export function Screen({
           </View>
         ) : null}
       </Push>
+      {/* With the title kept at the top, what scrolls under its row is blurred, fully at the top
+          and easing off below the row; the dark fade stays where it was, ending at the title's
+          middle, as iOS's does (Edward, 6 Dec). Drawn under that fade. */}
+      {title ? <TopBlur height={top + BAR_H + 32} statusBottom={top} titleMiddle={top + BAR_H / 2} shown={titleIn} /> : null}
       {/* Content passing under the status bar fades out instead of running into it: hidden through
           the whole status strip (time, island, battery), then a soft fade below it. The solid part
           used to end at 0.6 of top + 14, above the island's bottom, so content showed beside the
@@ -435,12 +579,21 @@ export function Screen({
         locations={[0, top / (top + TOP_FADE), 1]}
         style={[styles.topFade, { height: top + TOP_FADE }]}
       />
+      {title ? (
+        <Animated.View pointerEvents="none" aria-hidden style={[styles.keptTitle, { top, height: BAR_H, opacity: titleIn }]}>
+          <Text numberOfLines={1} style={[type.bodyStrong, { color: color.ink }]}>
+            {title.text}
+          </Text>
+        </Animated.View>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   headFront: { zIndex: 30 },
+  // Centred on the screen, clear of the back pill on the left (as wide as on the right).
+  keptTitle: { position: 'absolute', left: 0, right: 0, zIndex: 29, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 104 },
   flex: { flex: 1 },
   screen: { flex: 1, backgroundColor: color.canvas, overflow: 'hidden' },
   scroll: { paddingHorizontal: 20, paddingBottom: PAD_BOTTOM },
@@ -471,6 +624,8 @@ const styles = StyleSheet.create({
   // A title header inside the scroll: it brings its own 20 side padding.
   inlineHead: { marginHorizontal: -20 },
   topFade: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 4 },
+  headLayer: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 40 },
+  hiddenRow: { opacity: 0 },
   glassRow: { height: BAR_H, flexDirection: 'row', alignItems: 'center', paddingLeft: 14 },
   centerAbs: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
   topbar: {
