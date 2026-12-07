@@ -41,7 +41,7 @@ const RAIL: Record<'past' | 'upcoming', string> = {
 };
 
 /** The node icons, as SF Symbols (mappin, clock, checkmark, hourglass, dollarsign, doc.text). */
-const GLYPH: Record<EventIcon, (p: { c: string; size: number }) => ReactElement | null> = {
+const GLYPH: Record<EventIcon, (p: { c: string; size: number; box?: number }) => ReactElement | null> = {
   pin: PinIcon,
   clock: ClockIcon,
   check: CheckIcon,
@@ -263,7 +263,9 @@ function NodeLayer({ st, icon, above, below }: { st: EventState; icon: EventIcon
       {above && lit ? <Join fill={fill} up /> : null}
       {below && lit ? <Join fill={fill} /> : null}
       <View style={[styles.node, styles.nodeIn, styles[st]]}>
-        <Glyph c={glyphInk(st)} size={15} />
+        {/* 15, in a 16 box that starts on a whole pixel (Icons, Glyph): "these icons are
+            misplaced" (Edward, 7 Dec) was each one snapped half a pixel off its circle. */}
+        <Glyph c={glyphInk(st)} size={15} box={16} />
       </View>
     </View>
   );
