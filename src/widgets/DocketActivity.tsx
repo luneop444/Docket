@@ -126,11 +126,13 @@ function DocketActivity(p: DocketActivityProps) {
   const labelText = (
     <Text modifiers={[font({ size: 13, weight: 'medium' }), foregroundStyle(dim), lineLimit(1)]}>{p.label}</Text>
   );
+  // The fact, one line at the label's size (Edward, 7 Dec: as its own label over a 17pt number
+  // it was a second hierarchy beside the big one): "Then $20/hr", the value in white.
   const metaText = (
-    <VStack alignment="trailing" spacing={2}>
+    <HStack spacing={4}>
       <Text modifiers={[font({ size: 13, weight: 'medium' }), foregroundStyle(dim)]}>{p.metaLabel}</Text>
-      <Text modifiers={[font({ size: 17, weight: 'semibold' }), monospacedDigit(), foregroundStyle(white)]}>{p.meta}</Text>
-    </VStack>
+      <Text modifiers={[font({ size: 13, weight: 'semibold' }), monospacedDigit(), foregroundStyle(white)]}>{p.meta}</Text>
+    </HStack>
   );
 
   // The timeline. Each step is a column with its dot centered; the line between two dots is the
@@ -213,15 +215,17 @@ function DocketActivity(p: DocketActivityProps) {
   return {
     banner: (
       <VStack alignment="leading" spacing={12} modifiers={[padding({ all: 14 }), activityBackgroundTint('#1C1C1C')]}>
-        <HStack alignment="bottom" spacing={10}>
-          {logo(30)}
-          <VStack alignment="leading" spacing={2}>
+        <VStack alignment="leading" spacing={2}>
+          <HStack spacing={12}>
             {labelText}
+            <Spacer />
+            {metaText}
+          </HStack>
+          <HStack spacing={10}>
+            {logo(30)}
             {value(30)}
-          </VStack>
-          <Spacer />
-          {metaText}
-        </HStack>
+          </HStack>
+        </VStack>
         {bottom}
       </VStack>
     ),
@@ -235,15 +239,16 @@ function DocketActivity(p: DocketActivityProps) {
       </Text>
     ),
     minimal: free ? drain('circular', [frame({ width: 18, height: 18 })]) : logo(20),
-    // Beside the camera: the label and number on the left, the one fact on the right.
-    expandedLeading: (
-      <VStack alignment="leading" spacing={2} modifiers={[padding({ leading: 8, top: 4 })]}>
-        {labelText}
+    // Beside the camera, one row of small text: the label left, the fact right. The big number
+    // under it, then the timeline (or the BOL button).
+    expandedLeading: <VStack alignment="leading" modifiers={[padding({ leading: 8, top: 4 })]}>{labelText}</VStack>,
+    expandedTrailing: <VStack alignment="trailing" modifiers={[padding({ trailing: 8, top: 4 })]}>{metaText}</VStack>,
+    expandedBottom: (
+      <VStack alignment="leading" spacing={8} modifiers={[padding({ horizontal: 6, bottom: 4 })]}>
         {value(28)}
+        {main}
       </VStack>
     ),
-    expandedTrailing: <VStack alignment="trailing" modifiers={[padding({ trailing: 8, top: 4 })]}>{metaText}</VStack>,
-    expandedBottom: <VStack modifiers={[padding({ horizontal: 6, top: 6, bottom: 4 })]}>{main}</VStack>,
   };
 }
 
