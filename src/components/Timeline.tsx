@@ -60,7 +60,14 @@ const GLYPH: Record<EventIcon, (p: { c: string; size: number }) => ReactElement 
  * centre is RAIL_W/2 + F out from the rail's middle and NODE_R + F from the node's centre.
  */
 const NODE_R = 15;
-const RAIL_W = 3;
+/**
+ * Even, so its edges fall on whole pixels at 1x, 2x and 3x (13 and 17 in the 30 node). At 3 they
+ * fell on half pixels: the rail (a box, which the browser snaps to pixels) and the joins and lead
+ * (SVG, drawn where they are) landed a fraction apart, so the flares came out lopsided with
+ * slivers at the seams (Edward, 7 Dec: "all these pixels are broken"). 4 is close to the mock he
+ * picked, whose blurred rail drew about 3.6 wide.
+ */
+export const RAIL_W = 4;
 const F = 5;
 const FX = RAIL_W / 2 + F;
 const FY = Math.sqrt((NODE_R + F) ** 2 - FX ** 2);
