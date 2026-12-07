@@ -279,11 +279,11 @@ export function Scanner({
 
 
       {/* Top: close, what's being scanned, a file instead. */}
-      {/* The title sits on the screen's centre line whatever is either side of it. */}
-      <View style={[styles.titleRow, { top, height: L.bar }]} pointerEvents="box-none">
-        <GlassPill h={44} minW={80} pad={L.gapL}>
-          <GlassInk fallback={color.ink}>{(c) => <Text style={[styles.title, { color: c }]} numberOfLines={1}>{title}</Text>}</GlassInk>
-        </GlassPill>
+      {/* The title sits on the screen's centre line whatever is either side of it. Words, not a
+          pill: pills are buttons, and this isn't one (Edward, 7 Dec). It reads on the scrim that
+          darkens everything outside the frame. */}
+      <View style={[styles.titleRow, { top, height: L.bar }]} pointerEvents="none">
+        <Text accessibilityRole="header" style={[styles.title, styles.onPhoto]} numberOfLines={1}>{title}</Text>
       </View>
       <View style={[styles.top, { top, height: L.bar }]} pointerEvents="box-none">
         <GlassPill h={44} minW={44}>
@@ -310,16 +310,11 @@ export function Scanner({
       </View>
       {stage !== 'capture' ? null : <>
       <View style={[styles.chipRow, { top: chipTop }]} pointerEvents="none">
-        {locked ? (
-          <View style={[styles.chip, styles.chipLocked]}>
-            <CheckIcon c={color.onSignal} size={12} />
-            <Text style={[styles.chipText, styles.chipTextLocked]}>{chip}</Text>
-          </View>
-        ) : (
-          <GlassPill h={L.chip} minW={60} pad={L.gap}>
-            <GlassInk fallback={color.ink}>{(c) => <Text style={[styles.chipText, { color: c }]}>{chip}</Text>}</GlassInk>
-          </GlassPill>
-        )}
+        {/* The hint is words too, not a pill (nothing to tap). Found, it turns lime with a tick. */}
+        <View style={styles.chip} accessibilityLiveRegion="polite">
+          {locked ? <CheckIcon c={color.signal} size={13} /> : null}
+          <Text style={[styles.chipText, styles.onPhoto, locked && styles.chipTextLocked]}>{chip}</Text>
+        </View>
       </View>
 
       {/* Bottom: pages so far, the shutter, done. */}
@@ -724,11 +719,12 @@ const styles = StyleSheet.create({
   fileText: { ...typo.labelControl, fontSize: 17, color: WHITE },
   pressed: { opacity: 0.6 },
   chipRow: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: L.chip, borderRadius: L.chip / 2, paddingHorizontal: L.gap },
-  chipLocked: { backgroundColor: color.signal },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: L.chip },
+  // Words over the photo: a soft shadow keeps them clear of anything light behind them.
+  onPhoto: { textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6 },
   // The hint: the controls' size and weight (medium 15), under the title.
   chipText: { ...typo.labelControl, color: WHITE },
-  chipTextLocked: { color: color.onSignal },
+  chipTextLocked: { color: color.signal },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', gap: L.gapL },
   // White with a soft shadow, like the camera's own labels: it reads over a light seat or a dark one.
   skipRow: { alignSelf: 'center', marginBottom: 12 },
