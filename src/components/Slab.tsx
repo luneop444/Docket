@@ -524,12 +524,13 @@ export function GlassMenu<K extends string>({ options, value, onChange, name }: 
 }
 /*
  * The menu as iOS draws one (Edward's screenshots of menus in the Claude and ChatGPT apps, 6 Dec,
- * measured at 3x): 250 wide, corners of 26 drawn continuous (reaching about 40 in), rows 46
+ * measured at 3x): 250 wide, corners of 33 drawn continuous (the curve runs about 50 in from the
+ * corner: fitted to the references' rim, row by row; 26 ran out at 40 and read tight), rows 46
  * apart with 10 above the first and below the last, the leading glyph centred 42 in and the words
  * starting 68 in, and a 1px light rim (70 to 80 of 255 over black).
  */
 const MENU_W = 250;
-const MENU_R = 26;
+const MENU_R = 33;
 const MENU_ROW = 46;
 const MENU_PAD = 10;
 const MENU_RIM_COLOR = 'rgba(255,255,255,0.26)';
