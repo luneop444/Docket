@@ -52,7 +52,8 @@ const sheetOf = (W: number, H: number, top: number) => {
 const CX = SHEET_INSET + 20;
 // The foot: its buttons (46) and 16 of air above them. (Its note, "Your location's times stay
 // on record", went: Done's toast says it. Edward, 3 Dec.)
-const FOOT_H = 46 + 16;
+/** The foot: Done (56), 4, Not a stop (44), with 16 above it clear of the list. */
+const FOOT_H = 56 + 4 + 44 + 16;
 /** The title row starts 20 in from the sheet's top, as its sides are; Done sits at its top. */
 const HEAD_IN = 20;
 
@@ -405,13 +406,12 @@ export function TimesEditor({ from }: { from: Rect }) {
           <GlassEditPill />
         </Animated.View>
 
-        {/* Full screen: the title, Done, and what your change does. */}
+        {/* Full screen: the title, and what your change does. Done is at the foot. */}
         <Animated.View style={[styles.fullHead, { top: headTop, opacity: fullHead }]} pointerEvents={box ? 'box-none' : 'none'}>
           <View style={styles.titleRow}>
             <Text style={[type.h2, { color: color.ink }]} accessibilityRole="header">
               Your times
             </Text>
-            <Button label="Done" small style={styles.done} onPress={() => close(true)} />
           </View>
           <Gap h={6} />
           <Text style={[type.bodySmall, { color: color.sub }]} accessibilityLiveRegion="polite">
@@ -431,13 +431,16 @@ export function TimesEditor({ from }: { from: Rect }) {
         </Animated.View>
 
         <Animated.View style={[styles.foot, { paddingBottom: footPad, opacity: late }]} pointerEvents={box ? 'box-none' : 'none'}>
-          {/* A stop that isn't one: rare and it undoes the stop, so it's the quiet red text at the
-              foot, away from Done (Calendar's Delete Event). The break moved into the timeline. */}
+          {/* Done at the foot, a full-width pill, as Docket's other main actions are ("Save
+              rules", "Add your BOL"), with the rare way out under it as text ("Skip the BOL" sits
+              the same way): Edward, 7 Dec. It was a small pill at the top right, the one place in
+              the app a main action sat there, over a half-empty screen. */}
+          <Button label="Done" onPress={() => close(true)} />
+          <Gap h={4} />
           <View style={styles.pair}>
             <Button
               label={sure ? 'Tap again to cancel' : 'Not a stop'}
               variant="text"
-              small
               labelColor={color.flagInk}
               onPress={() => {
                 if (!sure) {
@@ -709,7 +712,6 @@ const styles = StyleSheet.create({
   restHead: { position: 'absolute', height: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   fullHead: { position: 'absolute', left: CX, right: CX },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 46 },
-  done: { width: 'auto', paddingHorizontal: 24, alignSelf: 'flex-start' },
   delta: { color: color.signal, fontFamily: type.labelSmall.fontFamily },
   body: { position: 'absolute', left: CX, right: CX, bottom: 0 },
   // 6 of room above the first row: its pill sits 3 above the row and the list clipped its top.
