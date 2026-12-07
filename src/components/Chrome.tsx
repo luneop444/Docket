@@ -469,7 +469,7 @@ export function Screen({
       {/* With the title kept at the top, what scrolls under its row is blurred, fully at the top
           and easing off below the row; the dark fade stays where it was, ending at the title's
           middle, as iOS's does (Edward, 6 Dec). Drawn under that fade. */}
-      {title ? <TopBlur height={top + BAR_H + 20} clearFrom={top + BAR_H * 0.8} shown={titleIn} /> : null}
+      {title ? <TopBlur height={top + BAR_H + 32} statusBottom={top} titleMiddle={top + BAR_H / 2} shown={titleIn} /> : null}
       {/* Content passing under the status bar fades out instead of running into it: hidden through
           the whole status strip (time, island, battery), then a soft fade below it. The solid part
           used to end at 0.6 of top + 14, above the island's bottom, so content showed beside the
