@@ -299,6 +299,12 @@ async function take(el: HTMLElement, key: string, skip: Element | null, scene: P
         // EdgeLight) is painted here as the browser paints it, and put in its place.
         onclone: (doc: Document) => {
           for (const e of Array.from(doc.querySelectorAll<HTMLElement>('[data-pictureglow]'))) paintGlow(e, scale);
+          // Safari also marks the picture insecure from an SVG drawn as a background: the
+          // squircle outline on a focused field (Squircles.web, sign-in, 7 Dec). Past the first
+          // try those outlines are left out of the picture; the screen still shows them.
+          if (i > 0) {
+            for (const e of Array.from(doc.querySelectorAll<HTMLElement>('[style*="data:image/svg"]'))) e.style.backgroundImage = 'none';
+          }
         },
       }).catch(() => null);
       if (!shot || readable(shot)) {
