@@ -23,6 +23,7 @@ export function LiquidPane({
   rim = true,
   tint,
   frost = PANE_FROST,
+  clip,
 }: {
   radius?: number;
   build?: boolean;
@@ -31,12 +32,17 @@ export function LiquidPane({
   /** A denser tint than the pane's own, for glass text must read on over anything (a menu). */
   tint?: string;
   frost?: number;
+  /**
+   * A CSS clip-path for the frost itself. On a parent it would switch the blur off (a clip makes
+   * the parent the edge of what the blur can see), so a shaped pane clips the frost here.
+   */
+  clip?: string;
 }) {
   return (
     <div style={S.fill} aria-hidden>
       <div
         data-frost="1"
-        style={{ ...S.fill, ...S.frost, ...(tint ? { background: tint } : null), backdropFilter: `blur(${frost}px) saturate(1.8)`, WebkitBackdropFilter: `blur(${frost}px) saturate(1.8)`, borderRadius: radius }}
+        style={{ ...S.fill, ...S.frost, ...(tint ? { background: tint } : null), backdropFilter: `blur(${frost}px) saturate(1.8)`, WebkitBackdropFilter: `blur(${frost}px) saturate(1.8)`, borderRadius: radius, ...(clip ? { clipPath: clip, WebkitClipPath: clip } : null) }}
       />
       {/* The rim, and light along the top edge as glass catches it. */}
       {rim ? <div data-frost="1" style={{ ...S.fill, borderRadius: radius, boxShadow: `${GLASS_RIM}, inset 0 1px 0 rgba(255,255,255,0.32), inset 0 0 0 0.5px rgba(255,255,255,0.18)` }} /> : null}
