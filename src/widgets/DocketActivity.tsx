@@ -111,10 +111,10 @@ function DocketActivity(p: DocketActivityProps) {
       <ProgressView value={p.progress} modifiers={[progressViewStyle(style), tint(white), ...mods]} />
     );
 
-  // During live detention the big amount only changes when the app sends it, so the fact on the
-  // right becomes the live detention timer instead of a waited time that could go stale.
+  // During live detention the big amount only changes when the app sends it, so the timeline's
+  // Detention time is the live timer (counting up from when pay started). It used to be the fact
+  // on the right, which put two detention durations on the card (Edward, 7 Dec); that's the rate.
   const liveDetention = timed && !free;
-  const metaLabel = liveDetention ? 'Detention' : p.metaLabel;
   const value = (size: number) =>
     free && timed ? (
       timer(size, white)
@@ -128,12 +128,8 @@ function DocketActivity(p: DocketActivityProps) {
   );
   const metaText = (
     <VStack alignment="trailing" spacing={2}>
-      <Text modifiers={[font({ size: 13, weight: 'medium' }), foregroundStyle(dim)]}>{metaLabel}</Text>
-      {liveDetention ? (
-        timer(17, white)
-      ) : (
-        <Text modifiers={[font({ size: 17, weight: 'semibold' }), monospacedDigit(), foregroundStyle(white)]}>{p.meta}</Text>
-      )}
+      <Text modifiers={[font({ size: 13, weight: 'medium' }), foregroundStyle(dim)]}>{p.metaLabel}</Text>
+      <Text modifiers={[font({ size: 17, weight: 'semibold' }), monospacedDigit(), foregroundStyle(white)]}>{p.meta}</Text>
     </VStack>
   );
 
@@ -179,9 +175,13 @@ function DocketActivity(p: DocketActivityProps) {
           {halfLine(i, false)}
         </HStack>
         <Text modifiers={[font({ size: 13, weight: 'medium' }), foregroundStyle(on ? white : dim), lineLimit(1)]}>{labels[i]}</Text>
-        <Text modifiers={[font({ size: 13 }), monospacedDigit(), foregroundStyle(st === 'now' ? lime : dim), lineLimit(1)]}>
-          {times[i] || (st === 'skipped' ? 'Not tapped' : ' ')}
-        </Text>
+        {i === 3 && liveDetention ? (
+          timer(13, lime)
+        ) : (
+          <Text modifiers={[font({ size: 13 }), monospacedDigit(), foregroundStyle(st === 'now' ? lime : dim), lineLimit(1)]}>
+            {times[i] || (st === 'skipped' ? 'Not tapped' : ' ')}
+          </Text>
+        )}
       </VStack>
     );
   };
@@ -212,7 +212,7 @@ function DocketActivity(p: DocketActivityProps) {
 
   return {
     banner: (
-      <VStack alignment="leading" spacing={12} modifiers={[padding({ all: 16 }), activityBackgroundTint('#1C1C1C')]}>
+      <VStack alignment="leading" spacing={12} modifiers={[padding({ all: 14 }), activityBackgroundTint('#1C1C1C')]}>
         <HStack alignment="bottom" spacing={10}>
           {logo(30)}
           <VStack alignment="leading" spacing={2}>
