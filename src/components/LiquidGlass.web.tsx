@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { createGlass, type Glass } from './glassGL';
 import { SPEC } from './glassPicture';
 import { BAR_TINT_GL, chromaTimes, frostSlice, GLASS_RIM, GLASS_STANDIN, glassK, glassReach, lensMap, mapData, rimWith, scrollerUnder } from './glassLook';
-import { forget, isStale, pictureNow, pictureOf, sliceAt, type PagePicture, type Slice } from './pagePicture';
+import { forget, isStale, onChangedInPlace, pictureNow, pictureOf, sliceAt, type PagePicture, type Slice } from './pagePicture';
 import { MOVE_EVENT } from './contentMove';
 import { BackdropCtx, GlassInkCtx, type GlassLook, type GlassTune, GlassTuneCtx, REPICTURE_EVENT, sceneShift } from './backdrop';
 import { glassEdge, protoColor } from '../theme/tokens';
@@ -203,6 +203,13 @@ export function LiquidGroup({ children }: { children: ReactNode }) {
     });
     ro.observe(c);
     return () => ro.disconnect();
+  }, [live, load]);
+
+  // And when it changes in place (same size, different content), once it's still again.
+  useEffect(() => {
+    const c = content.current;
+    if (!c || scene.current) return;
+    return onChangedInPlace(c, () => load());
   }, [live, load]);
 
   // Every scroll and resize: draw where things are now. Nothing is pictured here.
