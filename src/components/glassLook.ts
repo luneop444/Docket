@@ -148,15 +148,19 @@ export function mapData(src: string | Promise<string>, w: number, h: number, box
  * fading to flat, the same falloff as Aave's (their strongest 243 included). Blue darkens
  * the outer 3px a touch, as theirs does.
  */
-export function lensMap(w: number, h: number, bezel = BEZEL): Promise<string> {
+/**
+ * `radius`: a rounded box's corner (a menu), not a capsule's half height; the bend at its rim is as
+ * deep as a capsule's of twice that radius, so a tall panel bends like the pills, not by its height.
+ */
+export function lensMap(w: number, h: number, bezel = BEZEL, radius?: number): Promise<string> {
   const W = Math.max(1, Math.round(w)), H = Math.max(1, Math.round(h));
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
   const ctx = c.getContext('2d')!;
   const img = ctx.createImageData(W, H);
-  const R = Math.min(W, H) / 2;
-  const B = Math.max(3, bezel * H);
+  const R = Math.min(radius ?? Math.min(W, H) / 2, Math.min(W, H) / 2);
+  const B = Math.max(3, bezel * Math.min(H, R * 2));
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const px = x + 0.5, py = y + 0.5;

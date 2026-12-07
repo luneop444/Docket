@@ -23,6 +23,8 @@ interface Rec {
   cv: HTMLCanvasElement;
   w: number;
   h: number;
+  /** A rounded box's corner, when it isn't a capsule (a menu). */
+  radius?: number;
   g: Glass;
   /** The slice this glass has loaded, so a new one is only uploaded when it moves to another. */
   slice: Slice | null;
@@ -38,6 +40,9 @@ interface Group {
 }
 
 const Ctx = createContext<Group | null>(null);
+
+/** The height glass bends as: its own for a capsule; for a rounded box, a capsule's of twice its corner. */
+const bendH = (r: { h: number; radius?: number }) => (r.radius != null ? Math.min(r.h, r.radius * 2) : r.h);
 
 
 /** Repicture asks already acted on, so the glass sharing a scene takes one picture between them. */
@@ -66,7 +71,7 @@ export function LiquidGroup({ children }: { children: ReactNode }) {
     const cr = el.getBoundingClientRect();
     for (const r of recs.current) {
       const b = r.el.getBoundingClientRect();
-      const reach = glassReach(r.h);
+      const reach = glassReach(bendH(r));
       const s = sliceAt(p, b.top - cr.top - reach, b.height + reach * 2);
       if (s !== r.slice) {
         r.g.setPage(frostSlice(s, p.scale, tune.frost ?? undefined));
@@ -92,8 +97,8 @@ export function LiquidGroup({ children }: { children: ReactNode }) {
         outOrigin: at,
         outSize: size,
         scale,
-        barK: [glassK(r.h)[0] * tune.bend, glassK(r.h)[1] * tune.bend],
-        lensK: [glassK(r.h)[0] * tune.bend, glassK(r.h)[1] * tune.bend],
+        barK: [glassK(bendH(r))[0] * tune.bend, glassK(bendH(r))[1] * tune.bend],
+        lensK: [glassK(bendH(r))[0] * tune.bend, glassK(bendH(r))[1] * tune.bend],
         chroma: chromaTimes(tune.split),
         spec: SPEC,
         barTint: tune.adapt
@@ -232,7 +237,7 @@ export function LiquidGroup({ children }: { children: ReactNode }) {
       if (!g) return () => {};
       const rec: Rec = { ...r, g, slice: null };
       recs.current.add(rec);
-      void mapData(lensMap(r.w, r.h, tune.bezel ?? undefined), r.w, r.h, { x: 0, y: 0, w: r.w, h: r.h }, scale).then((m) => {
+      void mapData(lensMap(r.w, r.h, tune.bezel ?? undefined, r.radius), r.w, r.h, { x: 0, y: 0, w: r.w, h: r.h }, scale).then((m) => {
         g.setMaps(m, m);
         requestAnimationFrame(() => frame());
       });
@@ -256,7 +261,23 @@ export function LiquidGroup({ children }: { children: ReactNode }) {
  * One capsule of the nav bar's glass, w × h, with its content on top. `on` false: no glass at
  * all, only the content (nothing is under it to set it apart from); it fades in when on.
  */
-export function LiquidPill({ w, h, on = true, pass = false, children }: { w: number; h: number; on?: boolean; /** Taps go through it (a toast). */ pass?: boolean; children?: ReactNode }) {
+export function LiquidPill({
+  w,
+  h,
+  on = true,
+  pass = false,
+  radius,
+  children,
+}: {
+  w: number;
+  h: number;
+  on?: boolean;
+  /** Taps go through it (a toast). */
+  pass?: boolean;
+  /** A rounded box's corner instead of a capsule's round ends (a menu). */
+  radius?: number;
+  children?: ReactNode;
+}) {
   const group = useContext(Ctx);
   const el = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
@@ -266,9 +287,9 @@ export function LiquidPill({ w, h, on = true, pass = false, children }: { w: num
   const [dark, setDark] = useState(!!tune.adapt?.dark);
   useEffect(() => {
     if (!add || !el.current || !cv.current) return;
-    return add({ el: el.current, cv: cv.current, w, h, look: setDark });
-  }, [add, w, h]);
-  const r = h / 2;
+    return add({ el: el.current, cv: cv.current, w, h, radius, look: setDark });
+  }, [add, w, h, radius]);
+  const r = radius ?? h / 2;
   const look = tune.adapt ? (dark ? tune.adapt.dark : tune.adapt.light) : undefined;
   const tuned: CSSProperties = {
     ...(tune.tint == null
@@ -446,7 +467,7 @@ function liveFrame(r: Rec, shot: CamShot, scale: number, tune: GlassTune) {
   const to = shot.cv.width / sr.width;
   // Only the part under this glass (and the edge its rim reads) is uploaded: the whole frame at
   // a pixel a point, six times a frame, would be most of what the phone uploads.
-  const reach = glassReach(r.h);
+  const reach = glassReach(bendH(r));
   const R = { x: b.left - reach, y: b.top - reach, w: b.width + reach * 2, h: b.height + reach * 2 };
   if (!r.cam) r.cam = { n: -1, tintAt: 0, cv: document.createElement('canvas') };
   if (r.cam.n !== shot.n) {
@@ -484,8 +505,8 @@ function liveFrame(r: Rec, shot: CamShot, scale: number, tune: GlassTune) {
     outOrigin: at,
     outSize: size,
     scale,
-    barK: [glassK(r.h)[0] * tune.bend, glassK(r.h)[1] * tune.bend],
-    lensK: [glassK(r.h)[0] * tune.bend, glassK(r.h)[1] * tune.bend],
+    barK: [glassK(bendH(r))[0] * tune.bend, glassK(bendH(r))[1] * tune.bend],
+    lensK: [glassK(bendH(r))[0] * tune.bend, glassK(bendH(r))[1] * tune.bend],
     chroma: chromaTimes(tune.split),
     spec: SPEC,
     barTint: tune.adapt
