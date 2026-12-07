@@ -1,11 +1,11 @@
 import { Children, createContext, isValidElement, useContext, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Animated, Easing, Modal, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import { color, paidGlow, radius, type } from '../theme/tokens';
+import { color, paidGlow, type } from '../theme/tokens';
 import { EdgeLight } from './EdgeLight';
 import { RollText } from './RollText';
 import { Swap } from './Swap';
 import { CheckIcon, ChevronDown, ChevronRight, PencilIcon } from './Icons';
-import { LiquidPane, PANE_RIM } from './LiquidPane';
+import { LiquidPane } from './LiquidPane';
 import { tick } from '../logic/haptics';
 import { useReduceMotion } from './stepMotion';
 import { GlassTuneCtx, NO_TUNE } from './backdrop';
@@ -429,7 +429,7 @@ export function GlassMenu<K extends string>({ options, value, onChange, name }: 
           {/* The growing glass, pinned to the top right. No fade on it: a fading ancestor switches
               the frost's blur off. */}
           <Animated.View style={[styles.menuGlass, { width: w, height: h, borderRadius: r }]}>
-            <LiquidPane rim={false} />
+            <LiquidPane rim={false} tint={MENU_TINT} frost={MENU_FROST} />
             {/* The pill's own label, where it was, gone as the menu opens. */}
             <Animated.View style={[styles.menuPillLabel, { height: from.h, opacity: label }]} pointerEvents="none">
               <Text style={[type.labelSmall, { color: color.ink }]}>{current}</Text>
@@ -452,8 +452,8 @@ export function GlassMenu<K extends string>({ options, value, onChange, name }: 
                   highlight="none"
                   style={({ pressed }) => [styles.menuRow, pressed && styles.menuRowOn]}
                 >
-                  <View style={styles.menuCheck}>{o.k === value ? <CheckIcon c={color.ink} size={13} /> : null}</View>
-                  <Text numberOfLines={1} style={[type.body, { color: color.ink, flex: 1 }]}>
+                  <View style={styles.menuCheck}>{o.k === value ? <CheckIcon c={color.ink} size={15} /> : null}</View>
+                  <Text numberOfLines={1} style={[type.body, styles.menuText]}>
                     {o.label}
                   </Text>
                 </Tappable>
@@ -467,10 +467,19 @@ export function GlassMenu<K extends string>({ options, value, onChange, name }: 
     </>
   );
 }
-const MENU_W = 220;
-const MENU_R = radius.card;
-const MENU_ROW = 44;
-const MENU_PAD = 6;
+/*
+ * The menu as iOS draws one (Edward's screenshot of the Claude app's menu, 6 Dec, measured at 3x):
+ * 249 wide, corners of 27, rows 46 apart with 10 above the first and below the last, the leading
+ * glyph centred 42 in and the words starting 68 in; a dense dark frost (the page under it reads
+ * as faint shapes, about #18 to #21 over black) and a thin light rim, brighter along the top.
+ */
+const MENU_W = 249;
+const MENU_R = 27;
+const MENU_ROW = 46;
+const MENU_PAD = 10;
+const MENU_TINT = 'rgba(22,22,24,0.86)';
+const MENU_FROST = 40;
+const MENU_RIM = 'inset 0 1px 0 rgba(255,255,255,0.2), inset 0 0 0 1px rgba(255,255,255,0.13), inset 0 0 14px rgba(255,255,255,0.05)';
 
 export function GlowCard({ children, tone = 'lit', style }: { children: ReactNode; tone?: 'lit' | 'plain' | 'paid'; style?: StyleProp<ViewStyle> }) {
   return (
@@ -497,13 +506,16 @@ const styles = StyleSheet.create({
   withAction: { paddingBottom: 24 },
   editWrap: { height: 32 },
   menu: { position: 'absolute' },
-  menuGlass: { position: 'absolute', top: 0, right: 0, overflow: 'hidden', borderCurve: 'continuous', boxShadow: '0 12px 32px rgba(0,0,0,0.45)' },
+  menuGlass: { position: 'absolute', top: 0, right: 0, overflow: 'hidden', borderCurve: 'continuous', boxShadow: '0 10px 30px rgba(0,0,0,0.35)' },
   menuPillLabel: { position: 'absolute', top: 0, right: 0, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 5 },
   menuRows: { position: 'absolute', top: 0, right: 0, paddingVertical: MENU_PAD },
-  menuRim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, boxShadow: PANE_RIM },
-  menuRow: { height: MENU_ROW, flexDirection: 'row', alignItems: 'center', paddingRight: 16 },
+  menuRim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, boxShadow: MENU_RIM },
+  menuRow: { height: MENU_ROW, flexDirection: 'row', alignItems: 'center', paddingRight: 20 },
+  // iOS menu text: 17, regular.
+  menuText: { fontSize: 17, color: color.ink, flex: 1 },
   menuRowOn: { backgroundColor: 'rgba(255,255,255,0.12)' },
-  menuCheck: { width: 40, alignItems: 'center' },
+  // The glyph's column: centred 42 in, the words from 68.
+  menuCheck: { width: 68, paddingLeft: 22, paddingRight: 6, alignItems: 'center' },
   gone: { opacity: 0 },
   // SF Symbols' pencil before the label, as iOS pairs an icon with a button's word.
   editLabel: { height: 32, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 5 },
