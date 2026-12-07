@@ -1,11 +1,10 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Platform, View } from 'react-native';
 import { OnboardingBar, Screen } from '../components/Chrome';
 import { PhoneArt } from '../components/Thumbs';
 import { Button, ChoiceTile, Gap, T } from '../components/ui';
 import { loadFromRateCon, type RateConReading } from '../logic/documents';
-import { setsStopsOnce } from '../logic/state';
 import { useStore } from '../state/AppStore';
 import { DocReadError, DocReadingOff, pickFile, pickScreenshot, postDoc, type DocFile } from '../state/readDoc';
 import { color } from '../theme/tokens';
@@ -18,8 +17,9 @@ type Source = 'share' | 'manual';
  * (Dan, 24 Nov). Dedicated-route drivers see the same screen once, to set up their weekly stops.
  */
 export default function AddLoad() {
-  const { s, a } = useStore();
-  const weekly = setsStopsOnce(s.loadStyle);
+  const { a } = useStore();
+  // Opened from Your rules to change the saved weekly route.
+  const weekly = useLocalSearchParams<{ weekly?: string }>().weekly === '1';
   const [source, setSource] = useState<Source>('share');
   const [reading, setReading] = useState(false);
   const typeIt = () => router.push({ pathname: '/check-stops', params: { source: 'manual' } });

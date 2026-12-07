@@ -57,7 +57,6 @@ export function placeOf(load: ActiveLoad | null): Place {
 }
 
 /** Dedicated-route drivers set their stops once instead of adding a load each day (Figma A3 note). */
-export const setsStopsOnce = (style: LoadStyle | null): boolean => style === 'same';
 export type CompanySort = 'wait' | 'paid';
 export type AnonAnswer = 'Paid' | 'Partly' | 'Not paid';
 
