@@ -12,7 +12,8 @@ import { useInsets } from './Chrome';
 import { settled, SYSTEM_SPRING_RN, stepSpring, type SpringState } from './spring';
 import { useReduceMotion } from './stepMotion';
 import { Tappable } from './Tappable';
-import { TimelineEventRow } from './Timeline';
+import { TimelineEventRow, type EventState } from './Timeline';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Button, Gap } from './ui';
 import { GlassEditPill } from './Slab';
 
@@ -176,14 +177,26 @@ export function TimesEditor({ from }: { from: Rect }) {
   );
 
   const rows: ReactNode[] = [];
+  // The liquid rail (Timeline.tsx): each row needs to know whether the rail above it is behind
+  // you and what the next step is. The break, once there is one, sits before the last event.
+  const brkAt = draft.brk > 0 ? events.length - 2 : -1;
+  const aboveOf = (i: number) => i > 0 && (i - 1 === brkAt ? false : events[i - 1].segment === 'past');
+  const nextOf = (i: number): EventState | undefined => (i === brkAt ? 'done' : events[i + 1]?.state);
   events.forEach((e, i) => {
     const key = e.title;
     if (e.icon === 'pin') {
       const moved = draft.arrive !== st.arrive;
       rows.push(
         <View key={key}>
-          <TimelineEventRow {...e} detail={moved ? said(origArrive) : e.detail} trailing={slide(pill('arrive', at(draft.arrive), 'Arrived'))} />
-          <WheelUnder shown={open === 'arrive'} segment={e.segment}>
+          <TimelineEventRow
+            {...e}
+            detail={moved ? said(origArrive) : e.detail}
+            trailing={slide(pill('arrive', at(draft.arrive), 'Arrived'))}
+            above={aboveOf(i)}
+            // With its wheel open, the rail under the wheel is the one that runs into the next step.
+            next={open === 'arrive' ? undefined : nextOf(i)}
+          />
+          <WheelUnder shown={open === 'arrive'} segment={e.segment} from={e.state} into={nextOf(i)}>
             <TimeWheel
               value={draft.arrive}
               now={now}
@@ -198,8 +211,13 @@ export function TimesEditor({ from }: { from: Rect }) {
     } else if (e.icon === 'check' && draft.checkin != null) {
       rows.push(
         <View key={key}>
-          <TimelineEventRow {...e} trailing={slide(pill('checkin', at(draft.checkin), 'Checked in'))} />
-          <WheelUnder shown={open === 'checkin'} segment={e.segment}>
+          <TimelineEventRow
+            {...e}
+            trailing={slide(pill('checkin', at(draft.checkin), 'Checked in'))}
+            above={aboveOf(i)}
+            next={open === 'checkin' ? undefined : nextOf(i)}
+          />
+          <WheelUnder shown={open === 'checkin'} segment={e.segment} from={e.state} into={nextOf(i)}>
             <TimeWheel
               value={draft.checkin}
               now={now}
@@ -214,10 +232,10 @@ export function TimesEditor({ from }: { from: Rect }) {
     } else if (e.icon === 'hourglass') {
       const moved = Math.round(c.freeEnd) !== Math.round(was.freeEnd);
       // The card's own wording, so nothing swaps as it grows; the time turns lime when it moves.
-      rows.push(<TimelineEventRow key={key} {...e} trailing={plainTime(e, moved)} />);
+      rows.push(<TimelineEventRow key={key} {...e} trailing={plainTime(e, moved)} above={aboveOf(i)} next={nextOf(i)} />);
     } else {
       // Not checked in yet: no "I checked in" button in here, that stays on Today.
-      rows.push(<TimelineEventRow key={key} {...e} action={undefined} trailing={plainTime(e)} />);
+      rows.push(<TimelineEventRow key={key} {...e} action={undefined} trailing={plainTime(e)} above={aboveOf(i)} next={nextOf(i)} />);
     }
     // An off-duty break, once there is one, sits after the last thing that happened.
     if (draft.brk > 0 && i === events.length - 2) {
@@ -230,6 +248,8 @@ export function TimesEditor({ from }: { from: Rect }) {
             segment="upcoming"
             icon="clock"
             trailing={slide(pill('brk', dur(draft.brk), 'Off-duty break'))}
+            above={events[i].segment === 'past'}
+            next={events[i + 1]?.state}
           />
           <WheelUnder shown={open === 'brk'} segment="upcoming">
             <BreakWheel value={draft.brk} onChange={(m) => setDraft({ ...draft, brk: m })} onSet={() => setOpen(null)} />
@@ -464,7 +484,22 @@ const UNDER_H = DRUM_H;
  * unfolds: the room under the row opens (the rows below glide down), and the wheel comes down
  * out of the pill and fades in; closing runs back, a little quicker (Edward, 3 Dec).
  */
-export function WheelUnder({ shown, segment, rail = true, children }: { shown: boolean; segment: 'past' | 'upcoming' | 'none'; rail?: boolean; children: ReactNode }) {
+export function WheelUnder({
+  shown,
+  segment,
+  rail = true,
+  from,
+  into,
+  children,
+}: {
+  shown: boolean;
+  segment: 'past' | 'upcoming' | 'none';
+  rail?: boolean;
+  /** The row's state and the next step's: the rail here turns lime when it runs into the lit step. */
+  from?: EventState;
+  into?: EventState;
+  children: ReactNode;
+}) {
   const reduce = useReduceMotion();
   const [mounted, setMounted] = useState(shown);
   // Mounted as soon as it's asked for (set during render, not in an effect), and kept until it
@@ -558,7 +593,20 @@ export function WheelUnder({ shown, segment, rail = true, children }: { shown: b
     >
       <View style={styles.under}>
         {/* The timeline's rail carries on beside it; a list with no rail (Fix a time) has none. */}
-        {rail ? <View style={styles.underRail}>{segment === 'none' ? null : <View style={[styles.underLine, { backgroundColor: segment === 'past' ? color.ink : color.line }]} />}</View> : null}
+        {rail ? (
+          <View style={styles.underRail}>
+            {segment === 'none' ? null : segment === 'past' && into === 'current' ? (
+              // As Timeline's rail: still the row's colour for the first third, lime by three quarters.
+              <LinearGradient
+                colors={[from === 'current' ? color.signal : color.ink, from === 'current' ? color.signal : color.ink, color.signal]}
+                locations={[0, 0.35, 0.75]}
+                style={styles.underLine}
+              />
+            ) : (
+              <View style={[styles.underLine, { backgroundColor: segment === 'past' ? color.ink : color.line }]} />
+            )}
+          </View>
+        ) : null}
         <Animated.View
           ref={inner}
           style={[
