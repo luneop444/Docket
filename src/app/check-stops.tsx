@@ -9,7 +9,6 @@ import { Button, Card, Gap, Hr, Row, T } from '../components/ui';
 import type { LoadDraft } from '../logic/documents';
 import { clock } from '../logic/format';
 import { WATCH_LEAD_MIN, type LoadStop } from '../logic/sampleData';
-import { setsStopsOnce } from '../logic/state';
 import { useStore } from '../state/AppStore';
 import { color } from '../theme/tokens';
 
@@ -32,11 +31,9 @@ export default function CheckStops() {
   // Nothing read (typed in, or opened without a rate con): the driver types it in. No sample load.
   const manual = source === 'manual' || !draft;
   const base = draft ?? { number: '', stops: [] as LoadStop[], noTime: [] as number[] };
-  // Not asked in setup any more: until the driver says, each load offers "Same stops every week".
-  const mix = s.loadStyle === 'mix' || !s.loadStyle;
-  // Mixed drivers choose per load whether these are their weekly stops.
-  const [saveWeekly, setSaveWeekly] = useState(() => mix && !!s.load?.recurring);
-  const weekly = setsStopsOnce(s.loadStyle) || (mix && saveWeekly);
+  // Each load asks whether these are your weekly stops (no standing setting for it: Edward, 7 Dec).
+  const [saveWeekly, setSaveWeekly] = useState(() => !!s.load?.recurring);
+  const weekly = saveWeekly;
   const company = s.company ? s.company.split(' ')[0] : 'Your company';
   // Changing weekly stops starts from the saved ones; a new load from the rate con, or blank when typed in.
   const editingSaved = !!(s.load?.recurring && s.load.stops);
@@ -74,7 +71,7 @@ export default function CheckStops() {
   }
 
   const startLabel = weekly ? 'Use every run' : 'Start watching';
-  const weeklySwitch = mix ? (
+  const weeklySwitch = (
     <>
       <Gap h={12} />
       <Card>
@@ -87,7 +84,7 @@ export default function CheckStops() {
         </Row>
       </Card>
     </>
-  ) : null;
+  );
 
   if (inline) {
     return (

@@ -26,7 +26,6 @@ import {
   freshState,
   loadAppt,
   placeOf,
-  setsStopsOnce,
   STORAGE_KEY,
   type AppState,
   type LocationMode,
@@ -138,14 +137,6 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
       confirmRules: () => setS((s) => ({ ...s, rulesConfirmed: true, onboarded: true })),
       setPay: (pay: AppState['pay']) => setS((s) => ({ ...s, pay })),
       setRulesCheck: (rulesCheck: AppState['rulesCheck']) => setS((s) => ({ ...s, rulesCheck })),
-      /** Also switches an existing load between one-off and every-run. */
-      setLoadStyle: (loadStyle: AppState['loadStyle']) =>
-        setS((s) => ({
-          ...s,
-          loadStyle,
-          // "A mix of both" keeps whatever the current load already is.
-          load: s.load && loadStyle !== 'mix' ? { ...s.load, recurring: setsStopsOnce(loadStyle) } : s.load,
-        })),
       setRule: <K extends keyof Rules>(k: K, v: Rules[K]) => setS((s) => ({ ...s, rules: { ...s.rules, [k]: v } })),
       setLocation: (location: LocationMode) => setS((s) => ({ ...s, location })),
       /** Show (web) or close the drawn system location alert. */
