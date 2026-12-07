@@ -4,7 +4,7 @@ import Svg, { Circle, ClipPath, Defs, G, Path } from 'react-native-svg';
 import { squircleExtent, squirclePath } from '../logic/squircle';
 import { color, colorDark, protoColor, radius, type as typo } from '../theme/tokens';
 import { useInsets } from './Chrome';
-import { CameraIcon, CheckIcon, CloseIcon, DocIcon } from './Icons';
+import { CameraIcon, CheckIcon, CloseIcon, DocIcon, KeyboardIcon } from './Icons';
 import { ScanViewfinder, type CamState, type Shot, type Viewfinder } from './ScanViewfinder';
 import { BackdropCtx, GlassInkCtx, GlassTuneCtx, NO_TUNE, repicture, RiseCtx, sceneShift } from './backdrop';
 import { MOVE_EVENT } from './contentMove';
@@ -324,10 +324,23 @@ export function Scanner({
 
       {/* Bottom: pages so far, the shutter, done. */}
       <View style={[styles.bottom, { paddingBottom: footerBottom }]} pointerEvents="box-none" onLayout={(e) => setBottomH(Math.round(e.nativeEvent.layout.height))}>
+        {/* A button, so a pill: the same liquid glass as File and the close button over the photo
+            (Edward, 7 Dec: bare shadowed words didn't read as one). The keyboard says it's typing. */}
         {skip ? (
-          <Pressable accessibilityRole="button" onPress={skip.onPress} hitSlop={10} style={({ pressed }) => [styles.skipHit, pressed && styles.pressed]}>
-            <Text style={styles.skip}>{skip.label}</Text>
-          </Pressable>
+          <View style={styles.skipRow}>
+            <GlassPill h={44} minW={44}>
+              <Pressable accessibilityRole="button" onPress={skip.onPress} style={({ pressed }) => [styles.filePill, pressed && styles.pressed]}>
+                <GlassInk fallback={color.ink}>
+                  {(c) => (
+                    <>
+                      <KeyboardIcon c={c} size={18} />
+                      <Text style={[styles.fileText, { color: c }]}>{skip.label}</Text>
+                    </>
+                  )}
+                </GlassInk>
+              </Pressable>
+            </GlassPill>
+          </View>
         ) : null}
         {/* One line, the one drivers care about (Edward, 5 Dec). Where it's read is the app's
             business, not something to explain over the camera; two lines wrapped into three. */}
@@ -718,9 +731,8 @@ const styles = StyleSheet.create({
   chipTextLocked: { color: color.onSignal },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', gap: L.gapL },
   // White with a soft shadow, like the camera's own labels: it reads over a light seat or a dark one.
-  skipHit: { alignSelf: 'center', paddingVertical: 6, marginBottom: 8 },
+  skipRow: { alignSelf: 'center', marginBottom: 12 },
   // A text button, as everywhere in the app: no underline (a web link's mark), the app's button type.
-  skip: { ...typo.labelButton, color: WHITE, textShadowColor: 'rgba(0,0,0,0.55)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },
   privacy: { ...typo.bodyTiny, color: WHITE, textAlign: 'center', alignSelf: 'stretch', paddingHorizontal: L.edge, textShadowColor: 'rgba(0,0,0,0.55)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },
   controls: { width: '100%', flexDirection: 'row', alignItems: 'center', paddingHorizontal: L.edge },
   side: { flex: 1, alignItems: 'flex-start' },
