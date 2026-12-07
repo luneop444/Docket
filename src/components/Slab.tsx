@@ -1,6 +1,6 @@
 import { Children, createContext, isValidElement, useContext, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Animated, Modal, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import { color, paidGlow, type } from '../theme/tokens';
+import { color, paidGlow, radius, type } from '../theme/tokens';
 import { EdgeLight } from './EdgeLight';
 import { RollText } from './RollText';
 import { Swap } from './Swap';
@@ -418,12 +418,11 @@ export function GlassMenu<K extends string>({ options, value, onChange, name }: 
             { top: at.y, left: at.x - MENU_W, transform: [{ scale: show.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] },
           ]}
         >
-          {/* Frosted glass over a near-solid body: the chart under it mustn't read through the words. */}
-          <View style={styles.menuBody} />
+          {/* The app's frosted glass (as Your times), blurring what's under it. */}
           <LiquidPane radius={MENU_R} />
-          {options.map((o, i) => (
+          {options.map((o) => (
             <View key={o.k}>
-              {i ? <View style={styles.menuRule} /> : null}
+              {/* One group, so no rules between rows: Apple separates groups, not items (HIG, Menus). */}
               <Tappable
                 accessibilityRole="menuitem"
                 accessibilityState={{ checked: o.k === value }}
@@ -449,7 +448,7 @@ export function GlassMenu<K extends string>({ options, value, onChange, name }: 
   );
 }
 const MENU_W = 220;
-const MENU_R = 18;
+const MENU_R = radius.card;
 
 export function GlowCard({ children, tone = 'lit', style }: { children: ReactNode; tone?: 'lit' | 'plain' | 'paid'; style?: StyleProp<ViewStyle> }) {
   return (
@@ -476,10 +475,8 @@ const styles = StyleSheet.create({
   withAction: { paddingBottom: 24 },
   editWrap: { height: 32 },
   menu: { position: 'absolute', width: MENU_W, borderRadius: MENU_R, borderCurve: 'continuous', overflow: 'hidden', paddingVertical: 4, transformOrigin: 'top right', boxShadow: '0 12px 32px rgba(0,0,0,0.45)' },
-  menuBody: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: color.slab2, opacity: 0.9 },
   menuRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingRight: 16 },
   menuCheck: { width: 40, alignItems: 'center' },
-  menuRule: { height: StyleSheet.hairlineWidth, backgroundColor: color.line, marginLeft: 40 },
   // SF Symbols' pencil before the label, as iOS pairs an icon with a button's word.
   editLabel: { height: 32, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 5 },
   go: { alignItems: 'center', justifyContent: 'center' },
