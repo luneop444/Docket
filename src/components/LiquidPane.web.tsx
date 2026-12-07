@@ -18,15 +18,18 @@ import { BAR_TINT_GL, GLASS_RIM } from './glassLook';
 const PANE_FROST = 30;
 const TINT = `rgba(${Math.round(BAR_TINT_GL[0] * 255)},${Math.round(BAR_TINT_GL[1] * 255)},${Math.round(BAR_TINT_GL[2] * 255)},0.6)`;
 
-export function LiquidPane({ radius = 0 }: { radius?: number; build?: boolean }) {
+export function LiquidPane({ radius = 0, rim = true }: { radius?: number; build?: boolean; /** False when the parent draws the rims (a pane that changes shape). */ rim?: boolean }) {
   return (
     <div style={S.fill} aria-hidden>
       <div data-frost="1" style={{ ...S.fill, ...S.frost, borderRadius: radius }} />
       {/* The rim, and light along the top edge as glass catches it. */}
-      <div data-frost="1" style={{ ...S.fill, borderRadius: radius, boxShadow: `${GLASS_RIM}, inset 0 1px 0 rgba(255,255,255,0.32), inset 0 0 0 0.5px rgba(255,255,255,0.18)` }} />
+      {rim ? <div data-frost="1" style={{ ...S.fill, borderRadius: radius, boxShadow: `${GLASS_RIM}, inset 0 1px 0 rgba(255,255,255,0.32), inset 0 0 0 0.5px rgba(255,255,255,0.18)` }} /> : null}
     </div>
   );
 }
+
+/** The pane's rims, for a parent that draws them itself. */
+export const PANE_RIM = `${GLASS_RIM}, inset 0 1px 0 rgba(255,255,255,0.32), inset 0 0 0 0.5px rgba(255,255,255,0.18)`;
 
 const S: Record<string, CSSProperties> = {
   fill: { position: 'absolute', inset: 0, pointerEvents: 'none' },
