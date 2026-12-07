@@ -9,10 +9,10 @@
  * Decorative: the row beside the art carries the words, so the art is hidden from screen readers.
  */
 import type { ReactNode } from 'react';
-import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import type { Stage } from '../logic/claims';
 import { art, color } from '../theme/tokens';
-import { CheckIcon, DocIcon, EyeSlashIcon, HandTapIcon, HourglassIcon, KeyboardIcon, LocationIcon, MailIcon, MinusIcon, PersonIcon, ShareIcon } from './Icons';
+import { CheckIcon, EyeSlashIcon, HandTapIcon, HourglassIcon, KeyboardIcon, LocationIcon, MailIcon, MinusIcon, PersonIcon, ShareIcon } from './Icons';
 
 const HIDDEN =
   Platform.OS === 'web'
@@ -24,11 +24,6 @@ export type CueTone = 'flag' | 'lime' | 'wait' | 'light';
 
 const CUE_BG: Record<CueTone, string> = { flag: color.flag, lime: color.signal, wait: art.wait, light: art.bodyHi };
 const CUE_FG: Record<CueTone, string> = { flag: color.onFlag, lime: color.onSignal, wait: color.onSignal, light: color.onSignal };
-
-/** A small round cue on the art. `ring` is the surface the art sits on, so the badge cuts out of the object. */
-function Cue({ tone, ring, at, children }: { tone: CueTone; ring: string; at: StyleProp<ViewStyle>; children: (c: string) => ReactNode }) {
-  return <View style={[styles.cue, { backgroundColor: CUE_BG[tone], borderColor: ring }, at]}>{children(CUE_FG[tone])}</View>;
-}
 
 type ArtProps = { size?: number; ring?: string };
 
@@ -58,14 +53,36 @@ export function ClaimCue({ stage, ring = color.canvas }: { stage: CueStage; ring
   );
 }
 
-export function ClaimArt({ stage, size = 48, ring = color.slab }: ArtProps & { stage: Stage }) {
+/**
+ * The stage is the tile itself (Edward, 7 Dec: the sheet on every row said nothing; only the badge
+ * changed). The stage's symbol, large, on a tile tinted by what it means: red needs you, lime is
+ * paid, graphite is waiting on someone else. The words beside it still say it.
+ */
+export function ClaimArt({ stage, size = 48 }: ArtProps & { stage: Stage }) {
   const k = CLAIM_CUE[stage];
+  const z = Math.round(size * 0.46);
   return (
-    <Tile size={size} icon={(c, z) => <DocIcon c={c} size={z} />}>
-      <Cue tone={k.tone} ring={ring} at={styles.cueBottom}>{k.icon}</Cue>
-    </Tile>
+    <View {...HIDDEN} style={[styles.tile, { width: size, height: size, borderRadius: Math.round(size * 0.29), backgroundColor: STAGE_TILE[k.tone] }]}>
+      {STAGE_ICON[stage](STAGE_INK[k.tone], z)}
+    </View>
   );
 }
+
+// Solid, as iOS draws a symbol on a tile (Settings, Wallet): a see-through tint over the graphite
+// row mixed to a muddy brown and olive (Edward, 7 Dec: "feels low fi"). Only what needs you is a
+// solid colour; a paid claim is done, so its tick is lime on graphite, and a long paid history
+// doesn't become a column of lime blocks louder than the one claim to send.
+const STAGE_TILE: Record<CueTone, string> = { flag: color.flag, lime: color.slab2, wait: color.slab2, light: color.slab2 };
+const STAGE_INK: Record<CueTone, string> = { flag: color.onFlag, lime: color.signal, wait: color.ink, light: color.ink };
+const STAGE_ICON: Record<Stage, (c: string, z: number) => ReactNode> = {
+  unsent: (c, z) => <ShareIcon c={c} size={z} />,
+  waiting: (c, z) => <HourglassIcon c={c} size={z} />,
+  short: (c, z) => <MinusIcon c={c} size={z} />,
+  asked: (c, z) => <PersonIcon c={c} size={z} />,
+  askedShort: (c, z) => <MinusIcon c={c} size={z} />,
+  payroll: (c, z) => <MailIcon c={c} size={z} />,
+  paid: (c, z) => <CheckIcon c={c} size={z} />,
+};
 
 /* ---------- how Docket notices stops, and who you drive for: one symbol each, no badge ---------- */
 

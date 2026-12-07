@@ -143,7 +143,7 @@ export function RailRow({
   figureTone?: 'flag';
   /** One short line: where it stands, or the fact you'd compare. */
   line?: string;
-  lineTone?: 'flag' | 'ink';
+  lineTone?: 'flag' | 'ink' | 'lime';
   /** One quieter line under it. */
   meta?: string;
   onPress: () => void;
@@ -166,7 +166,7 @@ export function RailRow({
         <Text numberOfLines={2} style={[type.bodyStrong, { color: color.ink }]}>{title}</Text>
         <Text
           numberOfLines={1}
-          style={[type.bodySmall, { color: lineTone === 'flag' ? color.flag : lineTone === 'ink' ? color.ink : color.sub }]}
+          style={[type.bodySmall, { color: lineTone === 'flag' ? color.flag : lineTone === 'lime' ? color.signal : lineTone === 'ink' ? color.ink : color.sub }]}
         >
           {line ?? ''}
         </Text>

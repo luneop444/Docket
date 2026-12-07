@@ -164,7 +164,8 @@ function ClaimRow({ c, lit, twin }: { c: Claim; lit?: boolean; twin?: boolean })
       // (and the sheet's badge) already say it needs you.
       // "Paid $20.00" alone, in red, read as good news: say it's short.
       line={c.stage === 'short' && c.paid > 0 ? `Short · paid ${money(c.paid)}` : w.chip}
-      lineTone={flag ? 'flag' : undefined}
+      // Paid in lime, like its tile: lime is money that came in (Edward, 7 Dec).
+      lineTone={flag ? 'flag' : c.stage === 'paid' ? 'lime' : undefined}
       // When another claim has the same place, day and load, the time is what tells them apart
       // (Edward, 6 Dec), in the load's place: all three didn't fit on one line.
       meta={twin ? `${c.load.day} · ${clock(c.load.arrive)}` : no ? `${c.load.day} · Load ${no}` : c.load.day}
