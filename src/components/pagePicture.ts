@@ -151,6 +151,60 @@ export function pictureNow(el: HTMLElement): PagePicture | null {
   return had && had.key === keyOf(el) ? (had.done ?? null) : null;
 }
 
+/**
+ * Calls `cb` when `el`'s content has changed in place and then stayed still for a moment, having
+ * marked its picture out of date first. The picture is keyed by size, so a change that kept the
+ * size (an amount rolling to a new one, a row changing group, rows and glows animating in) left
+ * the glass bending what used to be there (Edward's iPhone, 6 Dec: grey smudges across the Scan
+ * settlement pill). One watcher per element, shared by all the glass over it. Changes inside
+ * glass and its labels (data-noglass) don't count: they aren't in the picture.
+ */
+export function onChangedInPlace(el: HTMLElement, cb: () => void): () => void {
+  if (typeof MutationObserver === 'undefined') return () => {};
+  let w = watchers.get(el);
+  if (!w) {
+    const entry: Watcher = { cbs: new Set(), timer: 0, lastAt: 0, mo: null as unknown as MutationObserver };
+    const fire = () => {
+      entry.timer = 0;
+      // At most one new picture every few seconds: each one costs the phone a moment of work.
+      const wait = entry.lastAt + MIN_GAP - performance.now();
+      if (wait > 0) return void (entry.timer = window.setTimeout(fire, wait));
+      entry.lastAt = performance.now();
+      forget(el);
+      entry.cbs.forEach((f) => f());
+    };
+    entry.mo = new MutationObserver((list) => {
+      const real = list.some((m) => {
+        const t = (m.target.nodeType === 1 ? m.target : m.target.parentElement) as Element | null;
+        return !t?.closest?.('[data-noglass="1"]');
+      });
+      if (!real) return;
+      // Wait for it to be still: a picture mid-animation is the same mistake.
+      if (entry.timer) clearTimeout(entry.timer);
+      entry.timer = window.setTimeout(fire, QUIET);
+    });
+    entry.mo.observe(el, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['style', 'class'] });
+    watchers.set(el, entry);
+    w = entry;
+  }
+  const mine = w;
+  mine.cbs.add(cb);
+  return () => {
+    mine.cbs.delete(cb);
+    if (!mine.cbs.size) {
+      mine.mo.disconnect();
+      if (mine.timer) clearTimeout(mine.timer);
+      watchers.delete(el);
+    }
+  };
+}
+type Watcher = { cbs: Set<() => void>; timer: number; lastAt: number; mo: MutationObserver };
+const watchers = new Map<HTMLElement, Watcher>();
+/** How long the content must stay still after a change before it's pictured again. */
+const QUIET = 600;
+/** The least time between two pictures taken for in-place changes. */
+const MIN_GAP = 3000;
+
 /** Whether the picture of `el` is out of date (it changed size since). */
 export function isStale(el: HTMLElement): boolean {
   const had = cache.get(el);
