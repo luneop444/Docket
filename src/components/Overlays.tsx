@@ -178,7 +178,7 @@ export function SheetShell({
         <Animated.View
           ref={sheetRef}
           accessibilityViewIsModal
-          {...(native ? null : ({ role: 'dialog', 'aria-modal': true, 'aria-label': title } as object))}
+          {...(native ? null : ({ role: 'dialog', 'aria-modal': true, 'aria-label': title, dataSet: { glassbackdrop: '1' } } as object))}
           onLayout={(e) => setH(e.nativeEvent.layout.height)}
           style={[
             styles.sheet,

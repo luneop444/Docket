@@ -9,7 +9,7 @@ import { color, fontFamily, glassLift, isDark, type } from '../theme/tokens';
 import { TAB_PILL, useTabSpace } from './Chrome';
 import { BAR_TINT_GL, GLASS_CHROMA, frostSlice, GLASS_RIM, isFrosted, GLASS_STANDIN, glassK, glassReach, lensMap, mapData, scrollerUnder } from './glassLook';
 import { CHANGE_EVENT, MOVE_EVENT } from './contentMove';
-import { forget, isStale, pictureFailure, pictureLeftOut, pictureNow, pictureOf, pictureWait, sliceAt, type PagePicture, type Slice } from './pagePicture';
+import { forget, isStale, onChangedInPlace, pictureFailure, pictureLeftOut, pictureNow, pictureOf, pictureWait, sliceAt, type PagePicture, type Slice } from './pagePicture';
 import { BEND, SPEC } from './glassPicture';
 import { TabCompaniesIcon, TabPaycheckIcon, TabTodayIcon } from './Icons';
 import { tabsPicture } from './tabsPicture';
@@ -336,6 +336,8 @@ export function TabBar() {
   const retries = useRef(0);
   const picLater = useRef(false);
   const takePicture = useRef<() => void>(() => {});
+  const watched = useRef<{ el: HTMLElement | null; off?: () => void }>({ el: null });
+  useEffect(() => () => watched.current.off?.(), []);
   const picture = useCallback(() => {
     const bar = barRef.current;
     if (!bar) return;
@@ -356,6 +358,13 @@ export function TabBar() {
     if (holdHeavy() && isStale(content)) {
       picLater.current = true;
       return;
+    }
+    // Pictured again when the screen changes in place (a stop left, a claim moved group): keyed
+    // by size alone, the bar kept the screen as it was (Edward, 7 Dec: the timeline's lime glow
+    // in the bar after leaving a stop). One watcher, for the screen under the bar now.
+    if (watched.current.el !== content) {
+      watched.current.off?.();
+      watched.current = { el: content, off: onChangedInPlace(content, () => takePicture.current()) };
     }
     const at = path;
     // Taken ahead of time: in now, this frame.
