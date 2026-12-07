@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { BackBar, Screen } from '../components/Chrome';
+import { BackBar, PageTitle, Screen } from '../components/Chrome';
 import { RuleEditor, Switch } from '../components/RuleEditor';
 import { StyleSheet, View } from 'react-native';
 import { Button, Card, Gap, Row, Seg, T } from '../components/ui';
@@ -20,7 +20,9 @@ export default function YourRules() {
     <Screen
       header={<BackBar label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/today'))} />}
     >
-      <T v="h2">Your rules</T>
+      <PageTitle text="Your rules">
+        <T v="h2">Your rules</T>
+      </PageTitle>
       <Gap h={8} />
       <T v="bodySmall">{s.company || 'Your company'}. Changes update your claims.</T>
       {/* Account (Edward, 5 Dec): the person icon opens this page, so you come first, as in iOS

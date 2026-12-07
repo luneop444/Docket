@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
-import { BackBar, Screen } from '../components/Chrome';
+import { BackBar, PageTitle, Screen } from '../components/Chrome';
 import { CompanyMark } from '../components/CompanyMark';
 import { GlassMenu } from '../components/Slab';
 import { Tappable } from '../components/Tappable';
@@ -67,13 +67,13 @@ export default function CompanyPolicy() {
     <Screen header={<BackBar fallback="Companies" onPress={back} />}>
       {/* Who: the row you tapped, at the same size, so the page reads as that row opened. The
           answer below is the big type, not the name (Edward, 2 Dec: hard to scan). */}
-      <View style={styles.who}>
+      <PageTitle text={p.company} style={styles.who}>
         <CompanyMark name={p.company} />
         <View style={styles.flex}>
           <T v="bodyStrong">{p.company}</T>
           <T v="bodySmall" numberOfLines={2}>{p.scope ? `${p.segment} · ${p.scope}` : p.segment}</T>
         </View>
-      </View>
+      </PageTitle>
 
       <Gap h={28} />
       {/* The answer, in one figure and one line: against yours when both rates are published,

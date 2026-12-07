@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useContext, useEffect, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { RiseCtx } from '../components/backdrop';
-import { BackBar, Screen, useInsets } from '../components/Chrome';
+import { BackBar, PageTitle, Screen, useInsets } from '../components/Chrome';
 import { Chip } from '../components/Chip';
 import type { Shot } from '../components/ScanViewfinder';
 import { Scanner } from '../components/Scanner';
@@ -166,7 +166,9 @@ export default function SnapBol() {
     <Screen header={<BackBar label="Today" onPress={() => router.navigate('/today')} />}>
       <T v="bodySmall">You left {place} at {clock(leave)}</T>
       <Gap h={8} />
-      <T v="h2">Scan your bill of lading</T>
+      <PageTitle text="Scan your bill of lading">
+        <T v="h2">Scan your bill of lading</T>
+      </PageTitle>
       <Gap h={8} />
       <T v="bodySmall">Docket checks the in and out times the facility wrote against yours.</T>
       <Gap h={16} />
