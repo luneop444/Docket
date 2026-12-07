@@ -12,8 +12,8 @@ export function LiquidGroup({ children }: { children: ReactNode }) {
   return <View style={{ flexDirection: 'row', alignItems: 'center' }} pointerEvents="box-none">{children}</View>;
 }
 
-export function LiquidPill({ w, h, on = true, pass = false, children }: { w: number; h: number; on?: boolean; /** Taps go through it (a toast). */ pass?: boolean; children?: ReactNode }) {
-  const shape = { width: w, height: h, borderRadius: h / 2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' } as const;
+export function LiquidPill({ w, h, on = true, pass = false, radius, children }: { w: number; h: number; on?: boolean; /** Taps go through it (a toast). */ pass?: boolean; /** A rounded box's corner (a menu). */ radius?: number; children?: ReactNode }) {
+  const shape = { width: w, height: h, borderRadius: radius ?? h / 2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' } as const;
   if (on && Platform.OS === 'ios' && isLiquidGlassAvailable()) {
     return (
       <GlassView glassEffectStyle="regular" isInteractive={!pass} style={shape} pointerEvents={pass ? 'none' : 'auto'}>
