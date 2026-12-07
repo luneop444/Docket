@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
 import { BackBar, Screen } from '../components/Chrome';
 import { CompanyMark } from '../components/CompanyMark';
+import { GlassMenu } from '../components/Slab';
 import { Tappable } from '../components/Tappable';
 import { Card, Gap, T } from '../components/ui';
 import { POLICIES, staleYear, type Policy } from '../logic/policies';
@@ -250,10 +251,25 @@ function Over({
   // Long enough for the marked wait, both free times running out, and a crossing nearby.
   const hrs = Math.max(4, Math.ceil(Math.max(wait * 1.5, Math.max(free, myFree) + 120, cross != null && cross < 600 ? cross + 60 : 0) / 60));
   const span = hrs * 60;
-  const top = Math.max(payFor(rate, free, span), payFor(myRate, myFree, span));
-  const x = (m: number) => (m / span) * W;
+  // Both lines, or one alone (Edward, 6 Dec: to see each exactly).
+  // Alone, the scale fits that line, so its gridlines read it closely.
+  const [view, setView] = useState<'both' | 'theirs' | 'mine'>('both');
+  const showTheirs = view !== 'mine';
+  const showMine = view !== 'theirs';
+  // Dollar gridlines on the right (reference: Edward's "My Budget" chart, 6 Dec): a scale to read
+  // the lines against. A round step so there are 2 or 3 lines under the higher line's end; the
+  // lines keep the full height, so the scale never squashes them.
+  const top = Math.max(showTheirs ? payFor(rate, free, span) : 0, showMine ? payFor(myRate, myFree, span) : 0);
+  const step = [2, 5, 10, 20, 25, 50, 100, 200, 250, 500].find((v) => top / v < 4) ?? 1000;
+  const grid = Array.from({ length: Math.floor(top / step) }, (_, i) => (i + 1) * step);
+  const gutter = 8 + 9 * money0(grid[grid.length - 1] ?? top).length;
+  const plot = W - gutter;
+  const x = (m: number) => (m / span) * plot;
   const y = (v: number) => H - 28 - (v / top) * (H - 40);
   const line = (r: number, f: number) => `M0 ${y(0)} L${x(f)} ${y(0)} L${x(span)} ${y(payFor(r, f, span))}`;
+  // Their line fades to the baseline in its own colour; yours stays a bare dashed line, so the
+  // two don't muddy each other where they cross.
+  const area = (r: number, f: number) => `${line(r, f)} L${x(span)} ${y(0)} Z`;
   const theirs = payFor(rate, free, wait);
   const mine = payFor(myRate, myFree, wait);
   // Their line carries the verdict for your usual wait, like the big number: lime when they'd pay
@@ -265,38 +281,78 @@ function Over({
   const waitWords = `${example ? 'an example' : 'your usual'} ${durShort(Math.round(wait))} wait`;
   const later = cross != null ? (rate > myRate ? name : 'yours') : null;
   return (
-    <View accessible accessibilityLabel={`For ${waitWords}: ${name} pays ${money0(theirs)}, ${yours} pays you ${money0(mine)}.`}>
-      <T v="bodyTiny">{example ? `Pay for an example ${durShort(Math.round(wait))} wait` : `Pay for your usual wait, ${durShort(Math.round(wait))}`}</T>
+    <View>
+      <View style={styles.chartHead}>
+        <T v="bodyTiny" style={styles.flex}>{example ? `Pay for an example ${durShort(Math.round(wait))} wait` : `Pay for your usual wait, ${durShort(Math.round(wait))}`}</T>
+        {/* A menu, top right: every view listed when open, nothing more on the card when shut. */}
+        <GlassMenu
+          name="Lines on the chart"
+          value={view}
+          onChange={setView}
+          options={[
+            { k: 'both', label: 'Both' },
+            { k: 'theirs', label: name },
+            { k: 'mine', label: 'Yours' },
+          ]}
+        />
+      </View>
       <Gap h={10} />
-      <View onLayout={(e) => setW(Math.floor(e.nativeEvent.layout.width))} style={{ height: H }}>
+      <View
+        accessible
+        accessibilityLabel={`For ${waitWords}: ${[showTheirs && `${name} pays ${money0(theirs)}`, showMine && `${yours} pays you ${money0(mine)}`].filter(Boolean).join(', ')}.`}
+        onLayout={(e) => setW(Math.floor(e.nativeEvent.layout.width))}
+        style={{ height: H }}
+      >
         {W ? (
           <Svg width={W} height={H}>
-            <Line x1={0} y1={y(0)} x2={W} y2={y(0)} stroke={color.line} strokeWidth={1} />
-            <Line x1={x(wait)} y1={8} x2={x(wait)} y2={y(0)} stroke={color.line} strokeWidth={1} strokeDasharray="3 3" />
+            <Defs>
+              <LinearGradient id="theirFill" x1="0" y1={y(top)} x2="0" y2={y(0)} gradientUnits="userSpaceOnUse">
+                <Stop offset="0" stopColor={theirC} stopOpacity={best ? 0.34 : 0.14} />
+                <Stop offset="1" stopColor={theirC} stopOpacity={0} />
+              </LinearGradient>
+              <LinearGradient id="mineFill" x1="0" y1={y(top)} x2="0" y2={y(0)} gradientUnits="userSpaceOnUse">
+                <Stop offset="0" stopColor={mineC} stopOpacity={0.3} />
+                <Stop offset="1" stopColor={mineC} stopOpacity={0} />
+              </LinearGradient>
+            </Defs>
+            {grid.map((v) => (
+              <Line key={v} x1={0} y1={y(v)} x2={plot} y2={y(v)} stroke={color.line} strokeWidth={1} />
+            ))}
+            <Line x1={0} y1={y(0)} x2={plot} y2={y(0)} stroke={color.line} strokeWidth={1} />
+            {grid.map((v) => (
+              <SvgText key={v} x={W} y={y(v) + 4} fill={color.sub} fontFamily={AXIS.fontFamily} fontSize={AXIS.fontSize} textAnchor="end">
+                {money0(v)}
+              </SvgText>
+            ))}
             {Array.from({ length: hrs + 1 }, (_, h) => (
               <SvgText key={h} x={x(h * 60)} y={H - 6} fill={color.sub} fontFamily={AXIS.fontFamily} fontSize={AXIS.fontSize} textAnchor={h === 0 ? 'start' : h === hrs ? 'end' : 'middle'}>
                 {`${h}h`}
               </SvgText>
             ))}
-            {/* Yours dashed and darker, theirs solid white: told apart by pattern, not only by shade
+            {/* Your line gets its own fill only when it's alone; together they'd muddy where they cross. */}
+            {showTheirs ? <Path d={area(rate, free)} fill="url(#theirFill)" /> : <Path d={area(myRate, myFree)} fill="url(#mineFill)" />}
+            {/* Your usual wait: a dashed rule from the top to the baseline, both amounts ringed on it. */}
+            <Line x1={x(wait)} y1={y(top)} x2={x(wait)} y2={y(0)} stroke={color.sub} strokeWidth={1.5} strokeDasharray="4 4" />
+            {/* Yours dashed and darker, theirs solid: told apart by pattern, not only by shade
                 (Edward, 3 Dec: the two greys were too close). */}
-            <Path d={line(myRate, myFree)} stroke={mineC} strokeWidth={3} strokeDasharray="6 5" fill="none" strokeLinejoin="round" strokeLinecap="round" />
-            <Path d={line(rate, free)} stroke={theirC} strokeWidth={3} fill="none" strokeLinejoin="round" strokeLinecap="round" />
-            <Circle cx={x(wait)} cy={y(mine)} r={4.5} fill={mineC} />
-            <Circle cx={x(wait)} cy={y(theirs)} r={4.5} fill={theirC} />
+            {showMine ? <Path d={line(myRate, myFree)} stroke={mineC} strokeWidth={3} strokeDasharray="6 5" fill="none" strokeLinejoin="round" strokeLinecap="round" /> : null}
+            {showTheirs ? <Path d={line(rate, free)} stroke={theirC} strokeWidth={3} fill="none" strokeLinejoin="round" strokeLinecap="round" /> : null}
+            {showMine ? <Circle cx={x(wait)} cy={y(mine)} r={5.5} fill={color.slab} stroke={mineC} strokeWidth={2.5} /> : null}
+            {showTheirs ? <Circle cx={x(wait)} cy={y(theirs)} r={5.5} fill={color.slab} stroke={theirC} strokeWidth={2.5} /> : null}
           </Svg>
         ) : null}
       </View>
       <Gap h={14} />
       {/* The amounts at your usual wait sit here, as a table, not on the chart: on it they sat on
           the lines and needed an outline (Edward, 3 Dec). */}
-      <View style={styles.legend}>
+      {/* The row for a line that's off fades back, so the key matches the chart; its amount stays readable. */}
+      <View style={[styles.legend, !showTheirs && styles.off]}>
         <View style={[styles.key, { backgroundColor: theirC }]} />
         <T v="bodyTiny" c={color.ink} style={styles.flex}>{`${name} · ${rateText}, ${when}`}</T>
         <T v="labelSmall" c={theirC}>{money0(theirs)}</T>
       </View>
       <Gap h={8} />
-      <View style={styles.legend}>
+      <View style={[styles.legend, !showMine && styles.off]}>
         <View style={styles.keyDash}>
           <View style={[styles.dash, { backgroundColor: mineC }]} />
           <View style={[styles.dash, { backgroundColor: mineC }]} />
@@ -304,7 +360,7 @@ function Over({
         <T v="bodyTiny" style={styles.flex}>{`Yours · ${price(myRate)}/hr, after ${hours(myFree)} free`}</T>
         <T v="labelSmall" c={color.sub}>{money0(mine)}</T>
       </View>
-      {cross != null ? (
+      {cross != null && view === 'both' ? (
         <>
           <Gap h={12} />
           <T v="bodySmall">{`For waits over ${durShort(Math.round(cross))}, ${later} pays more.`}</T>
@@ -357,6 +413,8 @@ const styles = StyleSheet.create({
   who: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   flex: { flex: 1, minWidth: 0 },
   legend: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  off: { opacity: 0.4 },
+  chartHead: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 32 },
   key: { width: 16, height: 3, borderRadius: 2 },
   keyDash: { width: 16, flexDirection: 'row', justifyContent: 'space-between' },
   dash: { width: 7, height: 3, borderRadius: 2 },
