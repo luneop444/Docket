@@ -4,7 +4,7 @@ import { Linking, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
 import { BackBar, Screen } from '../components/Chrome';
 import { CompanyMark } from '../components/CompanyMark';
-import { GlassPill } from '../components/Slab';
+import { GlassSegments } from '../components/Slab';
 import { Tappable } from '../components/Tappable';
 import { Card, Gap, T } from '../components/ui';
 import { POLICIES, staleYear, type Policy } from '../logic/policies';
@@ -251,13 +251,11 @@ function Over({
   // Long enough for the marked wait, both free times running out, and a crossing nearby.
   const hrs = Math.max(4, Math.ceil(Math.max(wait * 1.5, Math.max(free, myFree) + 120, cross != null && cross < 600 ? cross + 60 : 0) / 60));
   const span = hrs * 60;
-  // Both lines, or one alone (Edward, 6 Dec: a pill top right that cycles, to see each exactly).
+  // Both lines, or one alone (Edward, 6 Dec: to see each exactly).
   // Alone, the scale fits that line, so its gridlines read it closely.
   const [view, setView] = useState<'both' | 'theirs' | 'mine'>('both');
   const showTheirs = view !== 'mine';
   const showMine = view !== 'theirs';
-  const next = view === 'both' ? 'theirs' : view === 'theirs' ? 'mine' : 'both';
-  const viewName = (v: typeof view) => (v === 'both' ? 'Both' : v === 'theirs' ? name : 'Yours');
   // Dollar gridlines on the right (reference: Edward's "My Budget" chart, 6 Dec): a scale to read
   // the lines against. A round step so there are 2 or 3 lines under the higher line's end; the
   // lines keep the full height, so the scale never squashes them.
@@ -284,11 +282,20 @@ function Over({
   const later = cross != null ? (rate > myRate ? name : 'yours') : null;
   return (
     <View>
-      <View style={styles.chartHead}>
-        <T v="bodyTiny" style={styles.flex}>{example ? `Pay for an example ${durShort(Math.round(wait))} wait` : `Pay for your usual wait, ${durShort(Math.round(wait))}`}</T>
-        <GlassPill label={viewName(view)} onPress={() => setView(next)} name={`Showing ${view === 'both' ? 'both' : viewName(view)}. Show ${next === 'both' ? 'both' : viewName(next)}`} />
-      </View>
-      <Gap h={10} />
+      <T v="bodyTiny">{example ? `Pay for an example ${durShort(Math.round(wait))} wait` : `Pay for your usual wait, ${durShort(Math.round(wait))}`}</T>
+      <Gap h={12} />
+      {/* Every view in sight, one tap to any (Edward, 6 Dec: a cycling pill hid the options). */}
+      <GlassSegments
+        name="Lines on the chart"
+        value={view}
+        onChange={setView}
+        options={[
+          { k: 'both', label: 'Both' },
+          { k: 'theirs', label: name },
+          { k: 'mine', label: 'Yours' },
+        ]}
+      />
+      <Gap h={14} />
       <View
         accessible
         accessibilityLabel={`For ${waitWords}: ${[showTheirs && `${name} pays ${money0(theirs)}`, showMine && `${yours} pays you ${money0(mine)}`].filter(Boolean).join(', ')}.`}
@@ -406,7 +413,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   legend: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   off: { opacity: 0.4 },
-  chartHead: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 32 },
   key: { width: 16, height: 3, borderRadius: 2 },
   keyDash: { width: 16, flexDirection: 'row', justifyContent: 'space-between' },
   dash: { width: 7, height: 3, borderRadius: 2 },

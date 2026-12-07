@@ -1,5 +1,5 @@
-import { Children, createContext, isValidElement, useContext, useState, type ReactNode } from 'react';
-import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Children, createContext, isValidElement, useContext, useEffect, useState, type ReactNode } from 'react';
+import { Animated, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { color, paidGlow, type } from '../theme/tokens';
 import { EdgeLight } from './EdgeLight';
 import { RollText } from './RollText';
@@ -346,6 +346,53 @@ export function GlassPill({ label, icon, onPress, name }: { label: ReactNode; ic
   );
 }
 
+/**
+ * A segmented control on a card: every option in view, the chosen one under a liquid-glass
+ * thumb that slides to it (Edward, 6 Dec: options you can see beat a pill that cycles).
+ */
+export function GlassSegments<K extends string>({ options, value, onChange, name }: { options: { k: K; label: string }[]; value: K; onChange: (k: K) => void; name: string }) {
+  const [w, setW] = useState(0);
+  const seg = w ? (w - 4) / options.length : 0;
+  const at = options.findIndex((o) => o.k === value);
+  const [x] = useState(() => new Animated.Value(at));
+  useEffect(() => {
+    Animated.spring(x, { toValue: at, useNativeDriver: false, speed: 18, bounciness: 4 }).start();
+  }, [at, x]);
+  return (
+    <View accessibilityRole="tablist" accessibilityLabel={name} style={styles.segTrack} onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
+      {seg ? (
+        <Animated.View style={[styles.segThumb, { transform: [{ translateX: Animated.multiply(x, seg) }] }]} pointerEvents="none" {...NO_PICTURE}>
+          <GlassTuneCtx.Provider value={SEG_THUMB}>
+            <LiquidGroup>
+              <LiquidPill w={Math.round(seg)} h={SEG_H - 4} pass />
+            </LiquidGroup>
+          </GlassTuneCtx.Provider>
+        </Animated.View>
+      ) : null}
+      {options.map((o, i) => (
+        <Tappable
+          key={o.k}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: i === at }}
+          aria-selected={i === at}
+          accessibilityLabel={`${o.label}, ${i + 1} of ${options.length}`}
+          onPress={() => onChange(o.k)}
+          give={0.97}
+          highlight="fade"
+          style={styles.seg}
+        >
+          <Text {...NO_PICTURE} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[type.labelSmall, { color: i === at ? color.ink : color.sub }]}>
+            {o.label}
+          </Text>
+        </Tappable>
+      ))}
+    </View>
+  );
+}
+const SEG_H = 36;
+/** The thumb: the card glass with a white wash, so it lifts clearly out of the darker track. */
+const SEG_THUMB = { ...ON_CARD, tintRgb: [1, 1, 1] as [number, number, number], tint: 0.14 };
+
 export function GlowCard({ children, tone = 'lit', style }: { children: ReactNode; tone?: 'lit' | 'plain' | 'paid'; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[styles.glow, tone === 'lit' && paidGlow?.card, tone === 'paid' && styles.paid, style]}>
@@ -370,6 +417,10 @@ const styles = StyleSheet.create({
   // read as sliding off the card. Left-aligned with the label and figure: one edge, not two.
   withAction: { paddingBottom: 24 },
   editWrap: { height: 32 },
+  // The track sits into the card (a shade darker), the thumb lifts out of it.
+  segTrack: { height: SEG_H, borderRadius: SEG_H / 2, padding: 2, flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.32)' },
+  segThumb: { position: 'absolute', top: 2, left: 2 },
+  seg: { flex: 1, height: SEG_H - 4, borderRadius: (SEG_H - 4) / 2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   // SF Symbols' pencil before the label, as iOS pairs an icon with a button's word.
   editLabel: { height: 32, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 5 },
   go: { alignItems: 'center', justifyContent: 'center' },
