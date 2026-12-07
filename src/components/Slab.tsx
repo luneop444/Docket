@@ -312,6 +312,14 @@ const ON_CARD = { ...NO_TUNE, lift: '0 0 0 transparent' };
  * button holds another (4.1.2).
  */
 export function GlassEditPill({ onPress, name }: { onPress?: () => void; name?: string }) {
+  return <GlassPill label="Edit" icon={<PencilIcon c={color.ink} size={13} />} onPress={onPress} name={name} />;
+}
+
+/**
+ * A small liquid-glass pill on a card, the same as the Edit one: a label, maybe an icon. It
+ * measures itself so the glass fits a label of any length.
+ */
+export function GlassPill({ label, icon, onPress, name }: { label: ReactNode; icon?: ReactNode; onPress?: () => void; name?: string }) {
   const [w, setW] = useState(0);
   const body = (
     <>
@@ -325,8 +333,8 @@ export function GlassEditPill({ onPress, name }: { onPress?: () => void; name?: 
         </View>
       ) : null}
       <View style={styles.editLabel} {...NO_PICTURE} onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
-        <PencilIcon c={color.ink} size={13} />
-        <Text style={[type.labelSmall, { color: color.ink }]}>Edit</Text>
+        {icon}
+        {typeof label === 'string' ? <Text style={[type.labelSmall, { color: color.ink }]}>{label}</Text> : label}
       </View>
     </>
   );
