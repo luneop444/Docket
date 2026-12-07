@@ -26,6 +26,7 @@ import { LiquidGroup, LiquidPill } from './LiquidGlass';
 import { ChevronLeft, PersonIcon } from './Icons';
 import { BAR_MS, useReduceMotion, useStepMotion } from './stepMotion';
 import { Tappable } from './Tappable';
+import { TopBlur } from './TopBlur';
 import { useTabTop } from './tabTop';
 import { T } from './ui';
 import { LogoMark } from './Logo';
@@ -465,6 +466,10 @@ export function Screen({
           </View>
         ) : null}
       </Push>
+      {/* With the title kept at the top, what scrolls under its row is blurred, fully at the top
+          and easing off below the row; the dark fade stays where it was, ending at the title's
+          middle, as iOS's does (Edward, 6 Dec). Drawn under that fade. */}
+      {title ? <TopBlur height={top + BAR_H + 20} clearFrom={top + BAR_H * 0.8} shown={titleIn} /> : null}
       {/* Content passing under the status bar fades out instead of running into it: hidden through
           the whole status strip (time, island, battery), then a soft fade below it. The solid part
           used to end at 0.6 of top + 14, above the island's bottom, so content showed beside the
@@ -475,17 +480,6 @@ export function Screen({
         locations={[0, top / (top + TOP_FADE), 1]}
         style={[styles.topFade, { height: top + TOP_FADE }]}
       />
-      {/* With the title kept at the top, the fade reaches down past its row too, so what scrolls
-          under the title doesn't run through its letters. */}
-      {title ? (
-        <Animated.View pointerEvents="none" style={[styles.topFade, { height: top + BAR_H + TOP_FADE, opacity: titleIn }]}>
-          <LinearGradient
-            colors={[color.canvas, color.canvas, `${color.canvas}00`]}
-            locations={[0, (top + BAR_H * 0.7) / (top + BAR_H + TOP_FADE), 1]}
-            style={styles.flex}
-          />
-        </Animated.View>
-      ) : null}
       {title ? (
         <Animated.View pointerEvents="none" aria-hidden style={[styles.keptTitle, { top, height: BAR_H, opacity: titleIn }]}>
           <Text numberOfLines={1} style={[type.bodyStrong, { color: color.ink }]}>
