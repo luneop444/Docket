@@ -1,10 +1,11 @@
-import { Children, createContext, isValidElement, useContext, useEffect, useState, type ReactNode } from 'react';
-import { Animated, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Children, createContext, isValidElement, useContext, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Animated, Modal, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { color, paidGlow, type } from '../theme/tokens';
 import { EdgeLight } from './EdgeLight';
 import { RollText } from './RollText';
 import { Swap } from './Swap';
-import { ChevronRight, PencilIcon } from './Icons';
+import { CheckIcon, ChevronDown, ChevronRight, PencilIcon } from './Icons';
+import { LiquidPane } from './LiquidPane';
 import { GlassTuneCtx, NO_TUNE } from './backdrop';
 import { LiquidGroup, LiquidPill } from './LiquidGlass';
 import { Tappable } from './Tappable';
@@ -319,7 +320,25 @@ export function GlassEditPill({ onPress, name }: { onPress?: () => void; name?: 
  * A small liquid-glass pill on a card, the same as the Edit one: a label, maybe an icon. It
  * measures itself so the glass fits a label of any length.
  */
-export function GlassPill({ label, icon, onPress, name }: { label: ReactNode; icon?: ReactNode; onPress?: () => void; name?: string }) {
+export function GlassPill({
+  label,
+  icon,
+  trail,
+  onPress,
+  name,
+  popup,
+  expanded,
+}: {
+  label: ReactNode;
+  icon?: ReactNode;
+  /** After the label: a chevron for a pill that opens a menu. */
+  trail?: ReactNode;
+  onPress?: () => void;
+  name?: string;
+  /** It opens a menu: said to screen readers, with whether it's open. */
+  popup?: boolean;
+  expanded?: boolean;
+}) {
   const [w, setW] = useState(0);
   const body = (
     <>
@@ -335,63 +354,102 @@ export function GlassPill({ label, icon, onPress, name }: { label: ReactNode; ic
       <View style={styles.editLabel} {...NO_PICTURE} onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
         {icon}
         {typeof label === 'string' ? <Text style={[type.labelSmall, { color: color.ink }]}>{label}</Text> : label}
+        {trail}
       </View>
     </>
   );
   if (!onPress) return <View style={styles.editWrap}>{body}</View>;
   return (
-    <Tappable accessibilityRole="button" accessibilityLabel={name} onPress={onPress} hitSlop={8} give={0.96} highlight="fade" style={styles.editWrap}>
+    <Tappable
+      accessibilityRole="button"
+      accessibilityLabel={name}
+      {...(popup ? { 'aria-haspopup': 'menu' as const, 'aria-expanded': !!expanded, accessibilityState: { expanded: !!expanded } } : null)}
+      onPress={onPress}
+      hitSlop={8}
+      give={0.96}
+      highlight="fade"
+      style={styles.editWrap}
+    >
       {body}
     </Tappable>
   );
 }
 
 /**
- * A segmented control on a card: every option in view, the chosen one under a liquid-glass
- * thumb that slides to it (Edward, 6 Dec: options you can see beat a pill that cycles).
+ * A glass pill that opens a menu of views (Edward, 6 Dec: a dropdown, like his "Monthly"
+ * reference; a segmented row was too much on the card). The menu is frosted glass under the
+ * pill, the chosen one ticked; a tap outside or Escape closes it.
  */
-export function GlassSegments<K extends string>({ options, value, onChange, name }: { options: { k: K; label: string }[]; value: K; onChange: (k: K) => void; name: string }) {
-  const [w, setW] = useState(0);
-  const seg = w ? (w - 4) / options.length : 0;
-  const at = options.findIndex((o) => o.k === value);
-  const [x] = useState(() => new Animated.Value(at));
-  useEffect(() => {
-    Animated.spring(x, { toValue: at, useNativeDriver: false, speed: 18, bounciness: 4 }).start();
-  }, [at, x]);
+export function GlassMenu<K extends string>({ options, value, onChange, name }: { options: { k: K; label: string }[]; value: K; onChange: (k: K) => void; name: string }) {
+  const [open, setOpen] = useState(false);
+  const [at, setAt] = useState({ x: 0, y: 0 });
+  const anchor = useRef<ComponentRef<typeof View>>(null);
+  const [show] = useState(() => new Animated.Value(0));
+  const current = options.find((o) => o.k === value)?.label ?? '';
+  const openMenu = () => {
+    anchor.current?.measureInWindow((x, y, w, h) => {
+      setAt({ x: x + w, y: y + h + 6 });
+      setOpen(true);
+      show.setValue(0);
+      Animated.spring(show, { toValue: 1, useNativeDriver: false, speed: 22, bounciness: 3 }).start();
+    });
+  };
+  const close = () => setOpen(false);
   return (
-    <View accessibilityRole="tablist" accessibilityLabel={name} style={styles.segTrack} onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
-      {seg ? (
-        <Animated.View style={[styles.segThumb, { transform: [{ translateX: Animated.multiply(x, seg) }] }]} pointerEvents="none" {...NO_PICTURE}>
-          <GlassTuneCtx.Provider value={SEG_THUMB}>
-            <LiquidGroup>
-              <LiquidPill w={Math.round(seg)} h={SEG_H - 4} pass />
-            </LiquidGroup>
-          </GlassTuneCtx.Provider>
-        </Animated.View>
-      ) : null}
-      {options.map((o, i) => (
-        <Tappable
-          key={o.k}
-          accessibilityRole="tab"
-          accessibilityState={{ selected: i === at }}
-          aria-selected={i === at}
-          accessibilityLabel={`${o.label}, ${i + 1} of ${options.length}`}
-          onPress={() => onChange(o.k)}
-          give={0.97}
-          highlight="fade"
-          style={styles.seg}
+    <>
+      <View ref={anchor} collapsable={false}>
+        <GlassPill
+          label={current}
+          trail={<ChevronDown c={color.ink} size={11} />}
+          onPress={openMenu}
+          name={`${name}: ${current}`}
+          popup
+          expanded={open}
+        />
+      </View>
+      <Modal transparent visible={open} onRequestClose={close} animationType="none">
+        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessible={false} />
+        <Animated.View
+          accessibilityRole="menu"
+          accessibilityLabel={name}
+          style={[
+            styles.menu,
+            // Grows from the pill; no fade, since a fading ancestor switches the glass's blur off.
+            { top: at.y, left: at.x - MENU_W, transform: [{ scale: show.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] },
+          ]}
         >
-          <Text {...NO_PICTURE} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[type.labelSmall, { color: i === at ? color.ink : color.sub }]}>
-            {o.label}
-          </Text>
-        </Tappable>
-      ))}
-    </View>
+          {/* Frosted glass over a near-solid body: the chart under it mustn't read through the words. */}
+          <View style={styles.menuBody} />
+          <LiquidPane radius={MENU_R} />
+          {options.map((o, i) => (
+            <View key={o.k}>
+              {i ? <View style={styles.menuRule} /> : null}
+              <Tappable
+                accessibilityRole="menuitem"
+                accessibilityState={{ checked: o.k === value }}
+                aria-checked={o.k === value}
+                accessibilityLabel={o.label}
+                onPress={() => {
+                  onChange(o.k);
+                  close();
+                }}
+                highlight="wash"
+                style={styles.menuRow}
+              >
+                <View style={styles.menuCheck}>{o.k === value ? <CheckIcon c={color.ink} size={13} /> : null}</View>
+                <Text numberOfLines={1} style={[type.body, { color: color.ink, flex: 1 }]}>
+                  {o.label}
+                </Text>
+              </Tappable>
+            </View>
+          ))}
+        </Animated.View>
+      </Modal>
+    </>
   );
 }
-const SEG_H = 36;
-/** The thumb: the card glass with a white wash, so it lifts clearly out of the darker track. */
-const SEG_THUMB = { ...ON_CARD, tintRgb: [1, 1, 1] as [number, number, number], tint: 0.14 };
+const MENU_W = 220;
+const MENU_R = 18;
 
 export function GlowCard({ children, tone = 'lit', style }: { children: ReactNode; tone?: 'lit' | 'plain' | 'paid'; style?: StyleProp<ViewStyle> }) {
   return (
@@ -417,10 +475,11 @@ const styles = StyleSheet.create({
   // read as sliding off the card. Left-aligned with the label and figure: one edge, not two.
   withAction: { paddingBottom: 24 },
   editWrap: { height: 32 },
-  // The track sits into the card (a shade darker), the thumb lifts out of it.
-  segTrack: { height: SEG_H, borderRadius: SEG_H / 2, padding: 2, flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.32)' },
-  segThumb: { position: 'absolute', top: 2, left: 2 },
-  seg: { flex: 1, height: SEG_H - 4, borderRadius: (SEG_H - 4) / 2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  menu: { position: 'absolute', width: MENU_W, borderRadius: MENU_R, borderCurve: 'continuous', overflow: 'hidden', paddingVertical: 4, transformOrigin: 'top right', boxShadow: '0 12px 32px rgba(0,0,0,0.45)' },
+  menuBody: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: color.slab2, opacity: 0.9 },
+  menuRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingRight: 16 },
+  menuCheck: { width: 40, alignItems: 'center' },
+  menuRule: { height: StyleSheet.hairlineWidth, backgroundColor: color.line, marginLeft: 40 },
   // SF Symbols' pencil before the label, as iOS pairs an icon with a button's word.
   editLabel: { height: 32, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 5 },
   go: { alignItems: 'center', justifyContent: 'center' },

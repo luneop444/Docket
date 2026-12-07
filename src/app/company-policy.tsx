@@ -4,7 +4,7 @@ import { Linking, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
 import { BackBar, Screen } from '../components/Chrome';
 import { CompanyMark } from '../components/CompanyMark';
-import { GlassSegments } from '../components/Slab';
+import { GlassMenu } from '../components/Slab';
 import { Tappable } from '../components/Tappable';
 import { Card, Gap, T } from '../components/ui';
 import { POLICIES, staleYear, type Policy } from '../logic/policies';
@@ -282,20 +282,21 @@ function Over({
   const later = cross != null ? (rate > myRate ? name : 'yours') : null;
   return (
     <View>
-      <T v="bodyTiny">{example ? `Pay for an example ${durShort(Math.round(wait))} wait` : `Pay for your usual wait, ${durShort(Math.round(wait))}`}</T>
-      <Gap h={12} />
-      {/* Every view in sight, one tap to any (Edward, 6 Dec: a cycling pill hid the options). */}
-      <GlassSegments
-        name="Lines on the chart"
-        value={view}
-        onChange={setView}
-        options={[
-          { k: 'both', label: 'Both' },
-          { k: 'theirs', label: name },
-          { k: 'mine', label: 'Yours' },
-        ]}
-      />
-      <Gap h={14} />
+      <View style={styles.chartHead}>
+        <T v="bodyTiny" style={styles.flex}>{example ? `Pay for an example ${durShort(Math.round(wait))} wait` : `Pay for your usual wait, ${durShort(Math.round(wait))}`}</T>
+        {/* A menu, top right: every view listed when open, nothing more on the card when shut. */}
+        <GlassMenu
+          name="Lines on the chart"
+          value={view}
+          onChange={setView}
+          options={[
+            { k: 'both', label: 'Both' },
+            { k: 'theirs', label: name },
+            { k: 'mine', label: 'Yours' },
+          ]}
+        />
+      </View>
+      <Gap h={10} />
       <View
         accessible
         accessibilityLabel={`For ${waitWords}: ${[showTheirs && `${name} pays ${money0(theirs)}`, showMine && `${yours} pays you ${money0(mine)}`].filter(Boolean).join(', ')}.`}
@@ -413,6 +414,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   legend: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   off: { opacity: 0.4 },
+  chartHead: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 32 },
   key: { width: 16, height: 3, borderRadius: 2 },
   keyDash: { width: 16, flexDirection: 'row', justifyContent: 'space-between' },
   dash: { width: 7, height: 3, borderRadius: 2 },

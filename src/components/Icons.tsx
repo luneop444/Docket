@@ -75,6 +75,10 @@ export const ChevronLeft = ({ c = color.ink, size = 22 }: P) =>
 export const ChevronRight = ({ c = color.sub, size = 18 }: P) =>
   sf('chevron.right', 'semibold', c, size);
 
+/** chevron.down. Off iPhone, chevron.right's outline turned a quarter turn (no flattened chevron.down yet). */
+export const ChevronDown = ({ c = color.ink, size = 11 }: P) =>
+  sf('chevron.down', 'semibold', c, size);
+
 export const PinIcon = ({ c = color.bg, size = 15 }: P) =>
   sf('mappin', 'semibold', c, size);
 
