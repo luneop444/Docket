@@ -35,7 +35,7 @@ import {
 import { createLiveActivity } from 'expo-widgets';
 
 export interface DocketActivityProps {
-  /** Short text for the compact island when there is no timer, e.g. "$10.50", "Snap BOL". */
+  /** Short text for the compact island when there is no timer, e.g. "$10.50", "BOL". */
   compact: string;
   compactLime: boolean;
   /** Small label over the big number, e.g. "Free time left". */
