@@ -12,7 +12,7 @@ import { useInsets } from './Chrome';
 import { settled, SYSTEM_SPRING_RN, stepSpring, type SpringState } from './spring';
 import { useReduceMotion } from './stepMotion';
 import { Tappable } from './Tappable';
-import { TimelineEventRow } from './Timeline';
+import { RAIL_W, TimelineEventRow } from './Timeline';
 import { PlusIcon } from './Icons';
 import { Button, Gap } from './ui';
 import { GlassEditPill } from './Slab';
@@ -720,7 +720,7 @@ const styles = StyleSheet.create({
   // as every row's text sits from its node.
   addRow: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 44, marginTop: -8, marginBottom: 12 },
   addRail: { width: 30, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
-  addLine: { position: 'absolute', top: -12, bottom: -12, width: 3 },
+  addLine: { position: 'absolute', top: -12, bottom: -12, width: RAIL_W },
   addNode: {
     width: 22,
     height: 22,
@@ -746,7 +746,7 @@ const styles = StyleSheet.create({
   underContentStart: { opacity: 0 },
   under: { flexDirection: 'row', gap: 12, height: UNDER_H },
   underRail: { width: 30, alignItems: 'center' },
-  underLine: { flex: 1, width: 3 },
+  underLine: { flex: 1, width: RAIL_W },
   wheel: { height: DRUM_H },
   wheels: { flexDirection: 'row', height: '100%' },
 });
