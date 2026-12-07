@@ -722,15 +722,19 @@ function ActivityBody({ c, dark, lead, action }: { c: IslandCopy; dark: boolean;
   const act = action ?? (c.action ? { label: c.action, onPress: undefined } : null);
   return (
     <View style={styles.abody}>
-      <View style={styles.abodyTop}>
-        {lead}
-        <View style={styles.abodyMain}>
-          <Text numberOfLines={1} style={[styles.aLabel, { color: sub }]}>{c.label}</Text>
-          <Text style={[type.numberM, styles.aValue, { color: lime ? LIME : ink }]}>{c.value}</Text>
+      {/* One row of small text, then the one big number (Edward, 7 Dec: the fact on the right was
+          its own label-over-number at a smaller size, two hierarchies side by side). The row is
+          what sits beside the camera in the island. */}
+      <View>
+        <View style={styles.abodyRow}>
+          <Text numberOfLines={1} style={[styles.aLabel, styles.abodyMain, { color: sub }]}>{c.label}</Text>
+          <Text numberOfLines={1} style={[styles.aLabel, { color: sub }]}>
+            {c.metaLabel} <Text style={[styles.aMeta, { color: ink }]}>{c.meta}</Text>
+          </Text>
         </View>
-        <View style={styles.abodyMeta}>
-          <Text style={[styles.aLabel, { color: sub }]}>{c.metaLabel}</Text>
-          <Text style={[styles.aMeta, { color: ink }]}>{c.meta}</Text>
+        <View style={styles.abodyValue}>
+          {lead}
+          <Text style={[type.numberM, styles.aValue, { color: lime ? LIME : ink }]}>{c.value}</Text>
         </View>
       </View>
       {act ? (
@@ -1084,12 +1088,13 @@ const styles = StyleSheet.create({
   expText: { flex: 1, minWidth: 0, marginLeft: 12 },
   islandSub: { fontFamily: fontFamily.regular, fontSize: 13, color: protoColor.islandSub },
   abody: { flex: 1, gap: 10 },
-  abodyTop: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
-  abodyMain: { flex: 1, minWidth: 0, gap: 2 },
-  abodyMeta: { alignItems: 'flex-end', gap: 2, paddingBottom: 3 },
+  abodyRow: { flexDirection: 'row', alignItems: 'baseline', gap: 12 },
+  abodyMain: { flex: 1, minWidth: 0 },
+  abodyValue: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 2 },
   aLabel: { fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 16 },
   aValue: { fontVariant: ['tabular-nums'] },
-  aMeta: { fontFamily: fontFamily.semibold, fontSize: 17, lineHeight: 22, fontVariant: ['tabular-nums'] },
+  // The fact's value: the row's size, in ink and semibold, so it reads first in the row.
+  aMeta: { fontFamily: fontFamily.semibold, fontVariant: ['tabular-nums'] },
   tl: { flexDirection: 'row', marginHorizontal: -6 },
   tlCol: { flex: 1, alignItems: 'center', gap: 3 },
   tlRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' },
