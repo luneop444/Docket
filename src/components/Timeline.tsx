@@ -1,6 +1,5 @@
 import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
 import { useReduceMotion } from './stepMotion';
 import { CheckIcon, ClockIcon, DocIcon, DollarIcon, HourglassIcon, PinIcon } from './Icons';
@@ -28,8 +27,6 @@ export interface TimelineEvent {
   moved?: boolean;
   /** The rail above this row is behind you: it flows into this node (the liquid join on top). */
   above?: boolean;
-  /** The next event's state: a rail flowing into the lit step turns lime on its way there. */
-  next?: EventState;
 }
 
 /**
@@ -54,9 +51,9 @@ const GLYPH: Record<EventIcon, (p: { c: string; size: number }) => ReactElement 
 
 /**
  * The liquid rail (Edward, 7 Dec, after Tessel's cells): a rail behind you flows into each node
- * through a small concave fillet, the way a drop sits on a thread, and a rail running into the
- * lit step turns lime on its way there. Straight, at the rail's own width; the grey rail ahead
- * stays plain. Drawn shapes rather than a blur filter, so the web and the phone match.
+ * through a small concave fillet, the way a drop sits on a thread. Straight, at the rail's own
+ * width; the grey rail ahead stays plain. No lime on a rail (Edward, 7 Dec): lime means paid,
+ * and the lit node already says where you are. Drawn shapes rather than a blur filter, so the web and the phone match.
  *
  * The fillet: a circle of radius F touching the rail's edge and the node from outside. Its
  * centre is RAIL_W/2 + F out from the rail's middle and NODE_R + F from the node's centre.
@@ -98,10 +95,9 @@ function Join({ fill, up }: { fill: string; up?: boolean }) {
  * jumps, and every part of it runs off the JS thread (CSS animations on the web, the native driver
  * on the phone), since Today's re-render stalls that thread for 100-200ms right when a step changes:
  *  - the step you finished crossfades to its new colour and settles (a slight dip and back);
- *  - the liquid runs down the next rail (FLOW_MS), white first, lime near the lit step;
+ *  - the liquid runs down the next rail (FLOW_MS);
  *  - as it arrives it pours into the next node from the top (FILL_MS), which swells a little;
  *  - a button that goes away ("I checked in") folds up instead of the rows jumping;
- *  - a rail's lime tint fades rather than snapping;
  *  - a row that turns up ("Get BOL signed") opens into place.
  */
 export const FLOW_MS = 420;
@@ -134,12 +130,11 @@ const webSlide = (y: string, on: boolean) => ({
 });
 
 /**
- * The rail under a node. Behind you, the liquid runs down it when it turns so: white, or white
- * into lime when the lit step is next. A window slides down over the liquid (two transforms), so
- * it fills from the top without a height being laid out each frame (a height froze mid-way in a
- * 140ms stall, measured 7 Dec). The lime tint fades in and out instead of snapping.
+ * The rail under a node. Behind you, the liquid runs down it when it turns so. A window slides
+ * down over the liquid (two transforms), so it fills from the top without a height being laid
+ * out each frame (a height froze mid-way in a 140ms stall, measured 7 Dec).
  */
-function Rail({ segment, from, to }: { segment: 'past' | 'upcoming'; from: string; to: string }) {
+function Rail({ segment, from }: { segment: 'past' | 'upcoming'; from: string }) {
   const reduce = useReduceMotion();
   const past = segment === 'past';
   const was = useRef(segment);
@@ -151,13 +146,8 @@ function Rail({ segment, from, to }: { segment: 'past' | 'upcoming'; from: strin
     setSeen(segment);
     setFlowing(segment === 'past' && !reduce);
   }
-  // The tint: the last lime it ran into, kept so it can fade out.
-  const tinted = to !== from;
-  const [tint, setTint] = useState(to);
-  if (tinted && tint !== to) setTint(to);
   const [h, setH] = useState(0);
   const [fill] = useState(() => new Animated.Value(past ? 1 : 0));
-  const [tintOn] = useState(() => new Animated.Value(tinted ? 1 : 0));
   // The whole step (the flow, the fill, the settle) runs without the glass re-picturing the page.
   useEffect(() => {
     if (flowing) holdPictures(FLOW_MS + FILL_MS + 500);
@@ -172,26 +162,7 @@ function Rail({ segment, from, to }: { segment: 'past' | 'upcoming'; from: strin
       Animated.timing(fill, { toValue: 1, duration: FLOW_MS, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start(),
     );
   }, [segment, reduce, fill]);
-  useEffect(() => {
-    if (web) return;
-    if (reduce) return tintOn.setValue(tinted ? 1 : 0);
-    Animated.timing(tintOn, { toValue: tinted ? 1 : 0, duration: FADE_MS, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start();
-  }, [tinted, reduce, tintOn]);
-  const liquid = (
-    <>
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: from }]} />
-      {/* The mock's stops: still white for the first third, lime by three quarters. */}
-      {web ? (
-        <View style={[StyleSheet.absoluteFill, { opacity: tinted ? 1 : 0 }, webTransition('opacity', reduce ? 0 : FADE_MS)]}>
-          <LinearGradient colors={[from, from, tint]} locations={[0, 0.35, 0.75]} style={StyleSheet.absoluteFill} />
-        </View>
-      ) : (
-        <Animated.View style={[StyleSheet.absoluteFill, { opacity: tintOn }]}>
-          <LinearGradient colors={[from, from, tint]} locations={[0, 0.35, 0.75]} style={StyleSheet.absoluteFill} />
-        </Animated.View>
-      )}
-    </>
-  );
+  const liquid = <View style={[StyleSheet.absoluteFill, { backgroundColor: from }]} />;
   return (
     <View style={[styles.segment, { backgroundColor: RAIL.upcoming }]} onLayout={web ? undefined : (e) => setH(e.nativeEvent.layout.height)}>
       {web ? (
@@ -271,7 +242,10 @@ function NodeLayer({ st, icon, above, below }: { st: EventState; icon: EventIcon
   const fill = nodeFill(st);
   return (
     <View style={styles.layer} pointerEvents="none">
-      {above && lit ? <Join fill={fill} up /> : null}
+      {/* Each join is the colour of the rail it belongs to: the one above is always behind you
+          (white); the one below is this node's, as is the rail it runs into. A lime join under
+          a white rail read as the lit node stretching up into a spout. */}
+      {above && lit ? <Join fill={RAIL.past} up /> : null}
       {below && lit ? <Join fill={fill} /> : null}
       <View style={[styles.node, styles.nodeIn, styles[st]]}>
         <Glyph c={glyphInk(st)} size={15} />
@@ -426,7 +400,7 @@ const web = Platform.OS === 'web';
 const STATE_WORD: Record<EventState, string> = { done: 'done', current: 'current step', upcoming: 'not yet' };
 
 /** Figma "Timeline / Event" (State × Segment): a 30 node with its icon, title, detail, time. */
-export function TimelineEventRow({ title, detail, time, state: actual, segment, icon, action, trailing, moved, above, next }: TimelineEvent) {
+export function TimelineEventRow({ title, detail, time, state: actual, segment, icon, action, trailing, moved, above }: TimelineEvent) {
   const n = useNodeState(actual, above);
   const state = n.st;
   const upcoming = state === 'upcoming';
@@ -439,7 +413,7 @@ export function TimelineEventRow({ title, detail, time, state: actual, segment, 
             and the rail below (behind you), in the node's own colour. */}
         <Node n={n} icon={icon} above={!!above} below={segment === 'past'} />
         {segment === 'none' ? null : (
-          <Rail segment={segment} from={lit ? fill : RAIL.past} to={next === 'current' ? color.signal : lit ? fill : RAIL.past} />
+          <Rail segment={segment} from={lit ? fill : RAIL.past} />
         )}
       </View>
       <View style={styles.text}>
@@ -524,10 +498,10 @@ export function Timeline({
               Only those are wrapped: a fold measures its content, and around every row it re-rendered
               the row on each frame of another row's fold. */}
           {first.has(e.title) ? (
-            <TimelineEventRow {...e} above={i > 0 && events[i - 1].segment === 'past'} next={events[i + 1]?.state} />
+            <TimelineEventRow {...e} above={i > 0 && events[i - 1].segment === 'past'} />
           ) : (
             <Fold open appear>
-              <TimelineEventRow {...e} above={i > 0 && events[i - 1].segment === 'past'} next={events[i + 1]?.state} />
+              <TimelineEventRow {...e} above={i > 0 && events[i - 1].segment === 'past'} />
             </Fold>
           )}
         </View>
