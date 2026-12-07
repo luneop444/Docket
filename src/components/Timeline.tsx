@@ -7,6 +7,7 @@ import { CheckIcon, ClockIcon, DocIcon, DollarIcon, HourglassIcon, PinIcon } fro
 import { color, fontFamily, flat, paidGlow, type } from '../theme/tokens';
 import { Tappable } from './Tappable';
 import { EdgeLight } from './EdgeLight';
+import { holdPictures } from './motionHold';
 
 export type EventState = 'done' | 'current' | 'upcoming';
 /** The rail below the event: behind you, still ahead, or nothing (last event). */
@@ -92,8 +93,25 @@ function Join({ fill, up }: { fill: string; up?: boolean }) {
   );
 }
 
-/** How long the liquid takes to run down a rail when a step is done; the next node lights as it arrives. */
+/**
+ * The motion when a step is done (Edward, 7 Dec: "choppy, clunky"). Everything moves, nothing
+ * jumps, and every part of it runs off the JS thread (CSS animations on the web, the native driver
+ * on the phone), since Today's re-render stalls that thread for 100-200ms right when a step changes:
+ *  - the step you finished crossfades to its new colour and settles (a slight dip and back);
+ *  - the liquid runs down the next rail (FLOW_MS), white first, lime near the lit step;
+ *  - as it arrives it pours into the next node from the top (FILL_MS), which swells a little;
+ *  - a button that goes away ("I checked in") folds up instead of the rows jumping;
+ *  - a rail's lime tint fades rather than snapping;
+ *  - a row that turns up ("Get BOL signed") opens into place.
+ */
 export const FLOW_MS = 420;
+const FILL_MS = 260;
+const FADE_MS = 220;
+const FOLD_MS = 300;
+/** When the next node starts to fill: as the liquid reaches the bottom of the rail. */
+const ARRIVE_MS = Math.round(FLOW_MS * 0.8);
+const EASE_IN_OUT = 'cubic-bezier(0.65, 0, 0.35, 1)';
+const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 /**
  * Run once the change has been drawn. A step changing re-renders the screen, which keeps the
@@ -107,22 +125,19 @@ function afterPaint(cb: () => void): () => void {
   return () => cancelAnimationFrame(id);
 }
 
-/** A CSS transform transition (web): the browser runs it off the main thread. */
+/** A CSS transition on the web (the browser runs transforms and opacity off the main thread). */
+const webTransition = (prop: string, ms: number, ease = EASE_IN_OUT) =>
+  ({ transitionProperty: prop, transitionDuration: `${ms}ms`, transitionTimingFunction: ease }) as object;
 const webSlide = (y: string, on: boolean) => ({
   transform: [{ translateY: y } as never],
-  ...({
-    transitionProperty: 'transform',
-    transitionDuration: on ? `${FLOW_MS}ms` : '0ms',
-    transitionTimingFunction: 'cubic-bezier(0.65, 0, 0.35, 1)',
-  } as object),
+  ...webTransition('transform', on ? FLOW_MS : 0),
 });
 
 /**
  * The rail under a node. Behind you, the liquid runs down it when it turns so: white, or white
- * into lime when the lit step is next. It slides down inside the rail (a transform), not grows (a
- * height): a height is laid out by the JS thread, and a 140ms stall elsewhere on Today froze it
- * mid-way and it jumped (measured, 7 Dec). On the web it's a CSS transition, which the browser runs
- * off the main thread; on the phone the native driver runs it on the UI thread.
+ * into lime when the lit step is next. A window slides down over the liquid (two transforms), so
+ * it fills from the top without a height being laid out each frame (a height froze mid-way in a
+ * 140ms stall, measured 7 Dec). The lime tint fades in and out instead of snapping.
  */
 function Rail({ segment, from, to }: { segment: 'past' | 'upcoming'; from: string; to: string }) {
   const reduce = useReduceMotion();
@@ -136,8 +151,17 @@ function Rail({ segment, from, to }: { segment: 'past' | 'upcoming'; from: strin
     setSeen(segment);
     setFlowing(segment === 'past' && !reduce);
   }
+  // The tint: the last lime it ran into, kept so it can fade out.
+  const tinted = to !== from;
+  const [tint, setTint] = useState(to);
+  if (tinted && tint !== to) setTint(to);
   const [h, setH] = useState(0);
   const [fill] = useState(() => new Animated.Value(past ? 1 : 0));
+  const [tintOn] = useState(() => new Animated.Value(tinted ? 1 : 0));
+  // The whole step (the flow, the fill, the settle) runs without the glass re-picturing the page.
+  useEffect(() => {
+    if (flowing) holdPictures(FLOW_MS + FILL_MS + 500);
+  }, [flowing, segment]);
   useEffect(() => {
     if (web || was.current === segment) return;
     was.current = segment;
@@ -148,18 +172,28 @@ function Rail({ segment, from, to }: { segment: 'past' | 'upcoming'; from: strin
       Animated.timing(fill, { toValue: 1, duration: FLOW_MS, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start(),
     );
   }, [segment, reduce, fill]);
-  const liquid =
-    from === to ? (
+  useEffect(() => {
+    if (web) return;
+    if (reduce) return tintOn.setValue(tinted ? 1 : 0);
+    Animated.timing(tintOn, { toValue: tinted ? 1 : 0, duration: FADE_MS, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start();
+  }, [tinted, reduce, tintOn]);
+  const liquid = (
+    <>
       <View style={[StyleSheet.absoluteFill, { backgroundColor: from }]} />
-    ) : (
-      // The mock's stops: still white for the first third, lime by three quarters.
-      <LinearGradient colors={[from, from, to]} locations={[0, 0.35, 0.75]} style={StyleSheet.absoluteFill} />
-    );
+      {/* The mock's stops: still white for the first third, lime by three quarters. */}
+      {web ? (
+        <View style={[StyleSheet.absoluteFill, { opacity: tinted ? 1 : 0 }, webTransition('opacity', reduce ? 0 : FADE_MS)]}>
+          <LinearGradient colors={[from, from, tint]} locations={[0, 0.35, 0.75]} style={StyleSheet.absoluteFill} />
+        </View>
+      ) : (
+        <Animated.View style={[StyleSheet.absoluteFill, { opacity: tintOn }]}>
+          <LinearGradient colors={[from, from, tint]} locations={[0, 0.35, 0.75]} style={StyleSheet.absoluteFill} />
+        </Animated.View>
+      )}
+    </>
+  );
   return (
     <View style={[styles.segment, { backgroundColor: RAIL.upcoming }]} onLayout={web ? undefined : (e) => setH(e.nativeEvent.layout.height)}>
-      {/* A window slides down over the liquid, which stays where it is (the inner moves back by
-          as much as the window moves): the rail fills from the top, white first, lime as it
-          reaches the lit step. Sliding the liquid itself brought its lime end in first. */}
       {web ? (
         <View style={[StyleSheet.absoluteFill, styles.clip, webSlide(past ? '0%' : '-100%', flowing)]}>
           <View style={[StyleSheet.absoluteFill, webSlide(past ? '0%' : '100%', flowing)]}>{liquid}</View>
@@ -180,15 +214,19 @@ function Rail({ segment, from, to }: { segment: 'past' | 'upcoming'; from: strin
 }
 
 /**
- * The state a node shows. When the rail above has just filled, the node waits for the liquid to
- * get there before it changes (and pops). Any other change shows in the same render: a frame
- * late, a step being done showed for a frame as a lime node with its new join under it.
+ * What a node shows, and how it got there. When the rail above has just filled, the node waits
+ * for the liquid to reach it, then pours (fills from the top). Any other change shows in the same
+ * render, as a crossfade: a frame late, a step being done showed for a frame as a lime node with
+ * its new join under it. `tick` counts changes, so each one restarts its animation.
  */
-function useShownState(state: EventState, above: boolean | undefined): EventState {
+type Shown = { st: EventState; prev: EventState | null; kind: 'pour' | 'fade' | null; tick: number };
+function useNodeState(state: EventState, above: boolean | undefined): Shown {
   const reduce = useReduceMotion();
-  const [shown, setShown] = useState(state);
+  const [cur, setCur] = useState<Shown>({ st: state, prev: null, kind: null, tick: 0 });
   const [seen, setSeen] = useState({ state, above });
   const [waiting, setWaiting] = useState(false);
+  const show = (st: EventState, kind: 'pour' | 'fade') =>
+    setCur((c) => (c.st === st ? c : { st, prev: c.st, kind: reduce ? null : kind, tick: c.tick + 1 }));
   if (seen.state !== state || seen.above !== above) {
     const flowed = !!above && !seen.above && !reduce;
     setSeen({ state, above });
@@ -196,49 +234,192 @@ function useShownState(state: EventState, above: boolean | undefined): EventStat
       if (flowed) setWaiting(true);
       else {
         setWaiting(false);
-        setShown(state);
+        show(state, 'fade');
       }
     }
   }
   useEffect(() => {
     if (!waiting) return;
-    // Timed from the same first frame as the rail's flow, so it lights as the liquid gets there.
+    // Timed from the same first frame as the rail's flow, so it fills as the liquid gets there.
     let t: ReturnType<typeof setTimeout> | undefined;
     const cancel = afterPaint(() => {
       t = setTimeout(() => {
-        setShown(state);
+        show(state, 'pour');
         setWaiting(false);
-      }, FLOW_MS * 0.85);
+      }, ARRIVE_MS);
     });
     return () => {
       cancel();
       if (t) clearTimeout(t);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting, state]);
-  return waiting ? shown : state;
+  return cur;
 }
 
 /** A node's fill: done ink, the lit step lime. */
 const nodeFill = (st: EventState) => (st === 'current' ? color.signal : color.ink);
+/** The current node is lime, so its icon is onSignal (dark): white on lime is 1.2:1 in dark mode. */
+const glyphInk = (st: EventState) => (st === 'done' ? color.bg : st === 'current' ? color.onSignal : color.faint);
+/** How far a join reaches past the node's edge; a node's layer is that much taller each way. */
+const J = FY - NODE_R;
+
+/** One look of a node: its circle, its icon and its joins, in a box J taller than it each way. */
+function NodeLayer({ st, icon, above, below }: { st: EventState; icon: EventIcon; above: boolean; below: boolean }) {
+  const Glyph = GLYPH[icon];
+  const lit = st !== 'upcoming';
+  const fill = nodeFill(st);
+  return (
+    <View style={styles.layer} pointerEvents="none">
+      {above && lit ? <Join fill={fill} up /> : null}
+      {below && lit ? <Join fill={fill} /> : null}
+      <View style={[styles.node, styles.nodeIn, styles[st]]}>
+        <Glyph c={glyphInk(st)} size={15} />
+      </View>
+    </View>
+  );
+}
 
 /**
- * A step that has just happened (checked in, free time ended, left) settles into its new state:
- * the node dips to 0.8 and springs back with a little overshoot, the way an iOS control confirms
- * a change. Only on a change of state while the screen is open, never on first show, and not
- * under Reduce Motion.
+ * The node. Its new look comes in over the old one: poured from the top (the liquid arriving) or
+ * crossfaded (a step you just did), and the node swells or settles as it lands. The joins are
+ * part of each look, so their colour changes with the circle's.
  */
-function usePop(state: EventState) {
-  const reduce = useReduceMotion();
-  const [s] = useState(() => new Animated.Value(1));
-  const was = useRef(state);
+function Node({ n, icon, above, below }: { n: Shown; icon: EventIcon; above: boolean; below: boolean }) {
+  const pour = n.kind === 'pour';
+  const [scale] = useState(() => new Animated.Value(1));
+  const [reveal] = useState(() => new Animated.Value(1));
+  const [h] = useState(J * 2 + NODE_R * 2);
   useEffect(() => {
-    if (was.current === state) return;
-    was.current = state;
-    if (reduce) return;
-    s.setValue(0.8);
-    Animated.spring(s, { toValue: 1, speed: 16, bounciness: 12, useNativeDriver: Platform.OS !== 'web' }).start();
-  }, [state, reduce, s]);
-  return s;
+    if (n.kind) holdPictures(FILL_MS + 500);
+  }, [n.tick, n.kind]);
+  useEffect(() => {
+    if (web || !n.kind) return;
+    reveal.setValue(0);
+    Animated.parallel([
+      Animated.timing(reveal, { toValue: 1, duration: pour ? FILL_MS : FADE_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.sequence([
+        Animated.timing(scale, { toValue: pour ? 1.08 : 0.92, duration: pour ? FILL_MS * 0.6 : 110, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+        Animated.spring(scale, { toValue: 1, ...SETTLE, useNativeDriver: true }),
+      ]),
+    ]).start();
+  }, [n.tick, n.kind, pour, reveal, scale]);
+  const next = <NodeLayer st={n.st} icon={icon} above={above} below={below} />;
+  const old = n.prev && n.kind ? <NodeLayer st={n.prev} icon={icon} above={above} below={below} /> : null;
+  if (web) {
+    // Keyed by the change, so each one plays its CSS animation from the start.
+    const anim = n.kind ? (pour ? styles.swell : styles.settle) : null;
+    return (
+      <View key={n.tick} style={[styles.nodeBox, anim]}>
+        {old}
+        {!n.kind ? (
+          next
+        ) : pour ? (
+          <View style={[styles.layerBox, styles.clip, styles.pourWindow]}>
+            <View style={[styles.layerBox, styles.pourLiquid]}>{next}</View>
+          </View>
+        ) : (
+          <View style={[styles.layerBox, styles.fadeIn]}>{next}</View>
+        )}
+      </View>
+    );
+  }
+  return (
+    <Animated.View style={[styles.nodeBox, { transform: [{ scale }] }]}>
+      {old}
+      {!n.kind ? (
+        next
+      ) : pour ? (
+        <Animated.View style={[styles.layerBox, styles.clip, { transform: [{ translateY: reveal.interpolate({ inputRange: [0, 1], outputRange: [-h, 0] }) }] }]}>
+          <Animated.View style={[styles.layerBox, { transform: [{ translateY: reveal.interpolate({ inputRange: [0, 1], outputRange: [h, 0] }) }] }]}>
+            {next}
+          </Animated.View>
+        </Animated.View>
+      ) : (
+        <Animated.View style={[styles.layerBox, { opacity: reveal }]}>{next}</Animated.View>
+      )}
+    </Animated.View>
+  );
+}
+
+/** The settle after the dip or swell: quick, with a hint of overshoot, as iOS confirms a change. */
+const SETTLE = { stiffness: 380, damping: 22, mass: 1 };
+
+/**
+ * Folds open and shut: its height and opacity move together, from what its content measures. A
+ * button that goes away folds up, so the rows under it move up with it instead of jumping; a row
+ * that turns up opens. Keeps showing what it had while it closes. It only clips and fixes its
+ * height while it moves; at rest it's an ordinary box, so a join reaching past a row isn't cut
+ * and a row that changes size inside it isn't held back.
+ */
+function Fold({ open, children, appear = false }: { open: boolean; children: ReactNode; appear?: boolean }) {
+  const reduce = useReduceMotion();
+  const [kept, setKept] = useState<ReactNode>(children);
+  if (open && children !== kept) setKept(children);
+  const [h, setH] = useState<number | null>(null);
+  // A row that turns up starts shut and opens once it has measured itself.
+  const [shown, setShown] = useState(!appear || reduce);
+  useEffect(() => {
+    if (shown || h == null) return;
+    return afterPaint(() => setShown(true));
+  }, [shown, h]);
+  const isOpen = open && shown;
+  // Moving: from a change of open until the fold has had time to finish.
+  const [was, setWas] = useState(isOpen);
+  const [moving, setMoving] = useState(appear && !reduce);
+  if (was !== isOpen) {
+    setWas(isOpen);
+    if (!reduce) setMoving(true);
+  }
+  // What it shows, a frame behind: the box first gets its height as it is (a CSS transition
+  // can't start from "auto"), then the new one, which the transition runs to.
+  const [vis, setVis] = useState(isOpen);
+  // With Reduce Motion there's nothing to stage: it shows the new state at once.
+  if (reduce && vis !== isOpen) setVis(isOpen);
+  useEffect(() => {
+    if (vis === isOpen || reduce) return;
+    return afterPaint(() => setVis(isOpen));
+  }, [vis, isOpen, reduce]);
+  useEffect(() => {
+    if (moving) holdPictures(FOLD_MS + 200);
+  }, [moving]);
+  useEffect(() => {
+    if (!moving || vis !== isOpen) return;
+    const t = setTimeout(() => setMoving(false), FOLD_MS + 40);
+    return () => clearTimeout(t);
+  }, [moving, vis, isOpen]);
+  const [v] = useState(() => new Animated.Value(isOpen ? 1 : 0));
+  useEffect(() => {
+    if (web) return;
+    Animated.timing(v, { toValue: vis ? 1 : 0, duration: reduce ? 0 : FOLD_MS, easing: Easing.inOut(Easing.cubic), useNativeDriver: false }).start();
+  }, [vis, reduce, v]);
+  if (!open && !moving) return null;
+  const content = open ? children : kept;
+  const measure = (e: { nativeEvent: { layout: { height: number } } }) => setH(e.nativeEvent.layout.height);
+  // One structure at rest and moving (only the outer box's style changes), so the content is
+  // never remounted when a fold starts or settles.
+  const webStyle = moving
+    ? [
+        styles.clip,
+        {
+          height: h == null ? 0 : vis ? h : 0,
+          opacity: vis ? 1 : 0,
+          ...({
+            transitionProperty: 'height, opacity',
+            transitionDuration: `${FOLD_MS}ms, ${vis ? FOLD_MS : Math.round(FOLD_MS * 0.6)}ms`,
+            transitionTimingFunction: EASE_IN_OUT,
+          } as object),
+        },
+      ]
+    : null;
+  const nativeStyle = moving
+    ? [styles.clip, { height: h == null ? 0 : v.interpolate({ inputRange: [0, 1], outputRange: [0, h] }), opacity: v }]
+    : null;
+  return (
+    <Animated.View style={web ? webStyle : nativeStyle}>
+      <View onLayout={measure}>{content}</View>
+    </Animated.View>
+  );
 }
 
 const web = Platform.OS === 'web';
@@ -246,27 +427,17 @@ const STATE_WORD: Record<EventState, string> = { done: 'done', current: 'current
 
 /** Figma "Timeline / Event" (State × Segment): a 30 node with its icon, title, detail, time. */
 export function TimelineEventRow({ title, detail, time, state: actual, segment, icon, action, trailing, moved, above, next }: TimelineEvent) {
-  const state = useShownState(actual, above);
+  const n = useNodeState(actual, above);
+  const state = n.st;
   const upcoming = state === 'upcoming';
-  const Glyph = GLYPH[icon];
-  // The current node is lime, so its icon is onSignal (dark): white on lime is 1.2:1 in dark mode.
-  const glyph = state === 'done' ? color.bg : state === 'current' ? color.onSignal : color.faint;
-  const pop = usePop(state);
   const lit = state !== 'upcoming';
   const fill = nodeFill(state);
   return (
     <View style={styles.ev}>
       <View style={styles.rail}>
-        {/* The joins sit under the node: into the rail above (once it has reached this node) and
-            the rail below (behind you). Both take the node's own colour. */}
-        {/* The pop scales the joins with the node, so they never stick out of it mid-pop. */}
-        <Animated.View style={[styles.nodeBox, { transform: [{ scale: pop }] }]}>
-          {above && lit ? <Join fill={fill} up /> : null}
-          {segment === 'past' && lit ? <Join fill={fill} /> : null}
-          <View style={[styles.node, styles[state]]}>
-            <Glyph c={glyph} size={15} />
-          </View>
-        </Animated.View>
+        {/* The joins are part of the node: into the rail above (once it has reached this node)
+            and the rail below (behind you), in the node's own colour. */}
+        <Node n={n} icon={icon} above={!!above} below={segment === 'past'} />
         {segment === 'none' ? null : (
           <Rail segment={segment} from={lit ? fill : RAIL.past} to={next === 'current' ? color.signal : lit ? fill : RAIL.past} />
         )}
@@ -282,11 +453,13 @@ export function TimelineEventRow({ title, detail, time, state: actual, segment, 
           {web ? <Text style={styles.srOnly}>{`, ${STATE_WORD[state]}`}</Text> : null}
         </Text>
         {detail ? <Text style={[type.bodySmall, styles.sub]}>{detail}</Text> : null}
-        {action ? (
-          <Tappable accessibilityRole="button" onPress={action.onPress} style={[styles.action]}>
-            {({ lit }) => <Text style={[type.labelSmall, { color: lit ? color.onSignal : color.bg }]}>{action.label}</Text>}
-          </Tappable>
-        ) : null}
+        <Fold open={!!action}>
+          {action ? (
+            <Tappable accessibilityRole="button" onPress={action.onPress} style={[styles.action]}>
+              {({ lit: on }) => <Text style={[type.labelSmall, { color: on ? color.onSignal : color.bg }]}>{action.label}</Text>}
+            </Tappable>
+          ) : null}
+        </Fold>
       </View>
       {trailing ? (
         <View style={styles.trailing}>{trailing}</View>
@@ -324,16 +497,39 @@ export function Timeline({
   // Where the light starts: the top of "Free time ends", measured, as a share of the card.
   const [from, setFrom] = useState<number | null>(null);
   const [height, setHeight] = useState(0);
+  // Measured once the card stops changing size: while a row folds, the card resizes every frame,
+  // and re-rendering every row each frame for the glow stalled the fold for 140ms (measured).
+  const settle = useRef<{ h?: number; y?: number; t?: ReturnType<typeof setTimeout> }>({});
+  const later = (k: 'h' | 'y', v: number) => {
+    const m = settle.current;
+    m[k] = v;
+    if (m.t) clearTimeout(m.t);
+    m.t = setTimeout(() => {
+      if (m.h != null) setHeight(m.h);
+      if (m.y != null) setFrom(m.y);
+    }, 80);
+  };
   const at = height && from !== null ? Math.min(0.95, from / height) : null;
+  // The rows there when the card first showed; any after that open in.
+  const [first] = useState(() => new Set(events.map((e) => e.title)));
   return (
-    <View style={[styles.card, glow?.card]} onLayout={glow ? (e) => setHeight(e.nativeEvent.layout.height) : undefined}>
+    <View style={[styles.card, glow?.card]} onLayout={glow ? (e) => later('h', e.nativeEvent.layout.height) : undefined}>
       {/* Rim on every edge, top included (Edward liked it there, 1 Dec). The light from "Free time
           ends" down ramps to full only at the bottom edge, so the last row stays readable. */}
       {glow && at !== null ? <EdgeLight at={at} to={1} /> : null}
       {head}
       {events.map((e, i) => (
-        <View key={e.title} onLayout={glow && i === start ? (ev) => setFrom(ev.nativeEvent.layout.y) : undefined}>
-          <TimelineEventRow {...e} above={i > 0 && events[i - 1].segment === 'past'} next={events[i + 1]?.state} />
+        <View key={e.title} onLayout={glow && i === start ? (ev) => later('y', ev.nativeEvent.layout.y) : undefined}>
+          {/* A row that turns up after the card is on screen ("Get BOL signed") opens into place.
+              Only those are wrapped: a fold measures its content, and around every row it re-rendered
+              the row on each frame of another row's fold. */}
+          {first.has(e.title) ? (
+            <TimelineEventRow {...e} above={i > 0 && events[i - 1].segment === 'past'} next={events[i + 1]?.state} />
+          ) : (
+            <Fold open appear>
+              <TimelineEventRow {...e} above={i > 0 && events[i - 1].segment === 'past'} next={events[i + 1]?.state} />
+            </Fold>
+          )}
         </View>
       ))}
       {footer ? <View style={styles.footer}>{footer}</View> : null}
@@ -361,6 +557,40 @@ const styles = StyleSheet.create({
   rail: { width: 30, alignItems: 'center' },
   nodeBox: { width: 30, height: 30, zIndex: 1 },
   clip: { overflow: 'hidden' },
+  // A look of a node: the 30 circle with room for its joins above and below.
+  layerBox: { position: 'absolute', left: 0, top: -J, width: 30, height: 30 + 2 * J },
+  layer: { position: 'absolute', left: 0, top: J, width: 30, height: 30 },
+  nodeIn: { position: 'absolute', left: 0, top: 0 },
+  // Web: CSS animations, run by the browser off the main thread. The node's new look pours in
+  // from the top (a window sliding down over it), or fades in; the node swells or settles.
+  pourWindow: {
+    animationKeyframes: [{ '0%': { transform: 'translateY(-100%)' }, '100%': { transform: 'translateY(0%)' } }],
+    animationDuration: `${FILL_MS}ms`,
+    animationTimingFunction: EASE_OUT,
+    animationFillMode: 'both',
+  } as object,
+  pourLiquid: {
+    animationKeyframes: [{ '0%': { transform: 'translateY(100%)' }, '100%': { transform: 'translateY(0%)' } }],
+    animationDuration: `${FILL_MS}ms`,
+    animationTimingFunction: EASE_OUT,
+    animationFillMode: 'both',
+  } as object,
+  fadeIn: {
+    animationKeyframes: [{ '0%': { opacity: 0 }, '100%': { opacity: 1 } }],
+    animationDuration: `${FADE_MS}ms`,
+    animationTimingFunction: EASE_IN_OUT,
+    animationFillMode: 'both',
+  } as object,
+  swell: {
+    animationKeyframes: [{ '0%': { transform: 'scale(1)' }, '45%': { transform: 'scale(1.08)' }, '100%': { transform: 'scale(1)' } }],
+    animationDuration: '420ms',
+    animationTimingFunction: EASE_IN_OUT,
+  } as object,
+  settle: {
+    animationKeyframes: [{ '0%': { transform: 'scale(1)' }, '35%': { transform: 'scale(0.92)' }, '100%': { transform: 'scale(1)' } }],
+    animationDuration: '360ms',
+    animationTimingFunction: EASE_IN_OUT,
+  } as object,
   node: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   done: { backgroundColor: color.ink },
   // Lime, no glow (Edward, 2 Dec).

@@ -60,6 +60,10 @@ let movingUntil = 0;
 export function pagesMoving(ms: number) {
   movingUntil = performance.now() + ms;
 }
+/** Something else is animating for `ms` (the timeline): hold pictures at least that long. */
+export function holdPicturesFor(ms: number) {
+  movingUntil = Math.max(movingUntil, performance.now() + ms);
+}
 if (typeof window !== 'undefined') {
   document.addEventListener('scroll', () => (lastScroll = performance.now()), { capture: true, passive: true });
   document.addEventListener(MOVE_EVENT, () => (lastScroll = performance.now()));
