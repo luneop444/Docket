@@ -60,7 +60,7 @@ export function ClaimCue({ stage, ring = color.canvas }: { stage: CueStage; ring
  */
 export function ClaimArt({ stage, size = 48 }: ArtProps & { stage: Stage }) {
   const k = CLAIM_CUE[stage];
-  const z = Math.round(size * 0.42);
+  const z = Math.round(size * 0.46);
   return (
     <View {...HIDDEN} style={[styles.tile, { width: size, height: size, borderRadius: Math.round(size * 0.29), backgroundColor: STAGE_TILE[k.tone] }]}>
       {STAGE_ICON[stage](STAGE_INK[k.tone], z)}
@@ -68,8 +68,12 @@ export function ClaimArt({ stage, size = 48 }: ArtProps & { stage: Stage }) {
   );
 }
 
-const STAGE_TILE: Record<CueTone, string> = { flag: 'rgba(255,107,94,0.16)', lime: 'rgba(212,245,76,0.14)', wait: color.slab2, light: color.slab2 };
-const STAGE_INK: Record<CueTone, string> = { flag: color.flag, lime: color.signal, wait: color.ink, light: color.ink };
+// Solid, as iOS draws a symbol on a tile (Settings, Wallet): a see-through tint over the graphite
+// row mixed to a muddy brown and olive (Edward, 7 Dec: "feels low fi"). Only what needs you is a
+// solid colour; a paid claim is done, so its tick is lime on graphite, and a long paid history
+// doesn't become a column of lime blocks louder than the one claim to send.
+const STAGE_TILE: Record<CueTone, string> = { flag: color.flag, lime: color.slab2, wait: color.slab2, light: color.slab2 };
+const STAGE_INK: Record<CueTone, string> = { flag: color.onFlag, lime: color.signal, wait: color.ink, light: color.ink };
 const STAGE_ICON: Record<Stage, (c: string, z: number) => ReactNode> = {
   unsent: (c, z) => <ShareIcon c={c} size={z} />,
   waiting: (c, z) => <HourglassIcon c={c} size={z} />,
