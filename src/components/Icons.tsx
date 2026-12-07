@@ -44,6 +44,8 @@ function Glyph({ name, weight, c, size }: { name: string; weight: string; c: str
 }
 
 type P = { c?: string; size?: number };
+/** A weight other than the icon's usual one: the claim tiles draw every symbol at medium. */
+type W = { w?: SymbolWeight };
 
 /** Tab icons: `c` overrides the colour. `cut` is accepted for older callers and ignored. */
 type TabP = { on: boolean; c?: string; cut?: string };
@@ -66,8 +68,8 @@ export const Battery = () => (
   </Svg>
 );
 
-export const PersonIcon = ({ c = color.ink, size = 24 }: P) =>
-  sf('person.crop.circle', 'regular', c, size);
+export const PersonIcon = ({ c = color.ink, size = 24, w = 'regular' }: P & W) =>
+  sf('person.crop.circle', w, c, size);
 
 export const ChevronLeft = ({ c = color.ink, size = 22 }: P) =>
   sf('chevron.left', 'semibold', c, size);
@@ -75,7 +77,7 @@ export const ChevronLeft = ({ c = color.ink, size = 22 }: P) =>
 export const ChevronRight = ({ c = color.sub, size = 18 }: P) =>
   sf('chevron.right', 'semibold', c, size);
 
-/** chevron.down. Off iPhone, chevron.right's outline turned a quarter turn (no flattened chevron.down yet). */
+/** chevron.down: Apple's own outline off iPhone too (flattened 7 Dec; it was chevron.right turned). */
 export const ChevronDown = ({ c = color.ink, size = 11 }: P) =>
   sf('chevron.down', 'semibold', c, size);
 
@@ -85,11 +87,11 @@ export const PinIcon = ({ c = color.bg, size = 15 }: P) =>
 export const ClockIcon = ({ c = color.bg, size = 15 }: P) =>
   sf('clock', 'bold', c, size);
 
-export const CheckIcon = ({ c = color.bg, size = 15 }: P) =>
-  sf('checkmark', 'bold', c, size);
+export const CheckIcon = ({ c = color.bg, size = 15, w = 'bold' }: P & W) =>
+  sf('checkmark', w, c, size);
 
-export const HourglassIcon = ({ c = color.bg, size = 15 }: P) =>
-  sf('hourglass', 'bold', c, size);
+export const HourglassIcon = ({ c = color.bg, size = 15, w = 'bold' }: P & W) =>
+  sf('hourglass', w, c, size);
 
 export const DollarIcon = ({ c = color.ink, size = 15 }: P) =>
   sf('dollarsign', 'bold', c, size);
@@ -109,8 +111,8 @@ export const CloseIcon = ({ c = color.ink, size = 18 }: P) =>
 export const DocIcon = ({ c = color.ink, size = 22 }: P) =>
   sf('doc.text', 'medium', c, size);
 
-export const MinusIcon = ({ c = color.ink, size = 18 }: P) =>
-  sf('minus', 'bold', c, size);
+export const MinusIcon = ({ c = color.ink, size = 18, w = 'bold' }: P & W) =>
+  sf('minus', w, c, size);
 
 export const PlusIcon = ({ c = color.ink, size = 18 }: P) =>
   sf('plus', 'bold', c, size);
