@@ -617,13 +617,23 @@ function useIslandContent() {
 const OPEN_APP_SHOWS_ACTIVITY =
   typeof window !== 'undefined' && !!window.location && new URLSearchParams(window.location.search).has('island');
 
+/**
+ * Apple's sizes for a 393pt-wide iPhone (HIG, Live Activities, Specifications): each compact
+ * side at most 52.33 wide, expanded 371 wide and 84–160 tall. The compact island was a fixed 250
+ * and covered the clock and signal (Edward, 7 Dec); iOS sizes it to its content, as
+ * narrow as it can be, with both sides the same width so it stays balanced.
+ */
 const ISLAND = {
   idle: { w: 126, h: 37, r: 19 },
-  live: { w: 250, h: 37, r: 19 },
-  // Under iOS's 160pt cap for an expanded Live Activity, near enough.
-  expanded: { w: 369, h: 160, r: 44 },
-  expandedAction: { w: 369, h: 136, r: 44 },
+  live: { w: 126 + 2 * 52.33, h: 37, r: 19 },
+  expanded: { w: 371, h: 160, r: 44 },
+  expandedAction: { w: 371, h: 136, r: 44 },
 };
+const SIDE_MAX = 52.33;
+/** From the island's edge to the content, concentric with its 19 corner. */
+const SIDE_EDGE = 9;
+/** The ring and logo, as DocketActivity draws them (18 and 20). */
+const LEAD = 20;
 
 /** Lime as a fill behind dark text: the same in both themes. */
 const LIME = '#D4F54C';
@@ -740,9 +750,15 @@ function Island() {
   // (iOS hides it in the foreground), so inside the app the island stays the
   // plain hardware pill. The Live Activity shows on the simulated lock screen.
   const live = useIslandContent();
-  const content = OPEN_APP_SHOWS_ACTIVITY ? live : null;
+  // A logged stop has ended its Live Activity, and iOS takes an ended one out of the island at
+  // once; only the lock screen keeps the card (HIG, Live Activities).
+  const content = OPEN_APP_SHOWS_ACTIVITY && live && live.stg !== 5 ? live : null;
   const stg = content?.stg ?? 0;
   const mode = !content ? 'idle' : ui.expanded ? (content.action ? 'expandedAction' : 'expanded') : 'live';
+  // The trailing text's width sets both sides (balanced), up to iOS's 52.33.
+  const [trailW, setTrailW] = useState(0);
+  const side = Math.min(SIDE_MAX, Math.max(LEAD, trailW) + SIDE_EDGE);
+  const liveW = ISLAND.idle.w + 2 * side;
 
   const [w] = useState(() => new Animated.Value(ISLAND.idle.w));
   const [h] = useState(() => new Animated.Value(ISLAND.idle.h));
@@ -752,7 +768,7 @@ function Island() {
   const [down, setDown] = useState(false);
   const reduce = useReduceMotion();
   useEffect(() => {
-    const t = ISLAND[mode];
+    const t = mode === 'live' ? { ...ISLAND.live, w: liveW } : ISLAND[mode];
     // Reduce Motion: jump straight to the new island shape, no grow or bounce.
     if (reduce) {
       w.setValue(t.w);
@@ -768,7 +784,7 @@ function Island() {
       Animated.timing(r, { toValue: t.r, ...cfg }),
       Animated.timing(showExp, { toValue: mode === 'live' || mode === 'idle' ? 0 : 1, duration: 200, delay: mode === 'live' || mode === 'idle' ? 0 : 120, useNativeDriver: false }),
     ]).start();
-  }, [mode, w, h, r, showExp, reduce]);
+  }, [mode, liveW, w, h, r, showExp, reduce]);
 
   // On a real phone the hardware island is already there: hide ours when idle.
   if (!framed && mode === 'idle') return null;
@@ -803,9 +819,15 @@ function Island() {
               {/* During free time a draining ring leads (how much is left, at a glance); after
                   that the logo, as on a real Live Activity. */}
               <View style={styles.lead}>
-                {content.progress != null ? <Ring left={content.progress} /> : <LogoMark height={22} />}
+                {content.progress != null ? <Ring left={content.progress} size={18} /> : <LogoMark height={LEAD} />}
               </View>
-              <Text style={[styles.islandVal, { color: content.compactLime ? LIME : colorDark.ink }]}>{content.compact}</Text>
+              <Text
+                numberOfLines={1}
+                onLayout={(e) => setTrailW(Math.ceil(e.nativeEvent.layout.width))}
+                style={[styles.islandVal, { color: content.compactLime ? LIME : colorDark.ink }]}
+              >
+                {content.compact}
+              </Text>
             </Animated.View>
             <Animated.View style={[styles.exp, { opacity: showExp }]}>
               <ActivityBody c={content} dark />
@@ -1039,13 +1061,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingLeft: 6,
-    paddingRight: 14,
+    paddingHorizontal: SIDE_EDGE,
   },
-  lead: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center' },
+  lead: { width: LEAD, height: LEAD, alignItems: 'center', justifyContent: 'center' },
+  // As DocketActivity's compact trailing: 14 semibold, tabular.
   islandVal: {
-    fontFamily: fontFamily.medium,
-    fontSize: 17,
+    fontFamily: fontFamily.semibold,
+    fontSize: 14,
     color: color.signal,
     fontVariant: ['tabular-nums'],
   },

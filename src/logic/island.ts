@@ -13,7 +13,7 @@
  * After leaving, the timeline is all done, so the BOL button takes its place.
  */
 import type { Rules } from './detention';
-import { clock, dur, hm, money, rateShort } from './format';
+import { clock, dur, money, rateShort } from './format';
 import type { IslandStage, Stop } from './stop';
 import { stopCalc } from './stop';
 
@@ -32,7 +32,7 @@ export interface Seg {
 }
 
 export interface IslandCopy {
-  /** Right side of the compact island, e.g. "1:58", "$10.50", "Snap BOL", "✓ $10.50". */
+  /** Right side of the compact island, e.g. "58:00", "$10.50", "BOL". */
   compact: string;
   /** Lime (money adding up, or the next thing to do) or white. */
   compactLime: boolean;
@@ -68,7 +68,9 @@ export function islandCopy(
   if (stage === 0) return null;
   const c = stopCalc(stop, now, rules);
   const arrive = stop.arrive ?? now;
-  const waited = hm((stop.leave ?? now) - arrive);
+  // Durations as "1h 52m": beside clock times like "Pay starts 2:12 PM", "1:52" read as a time
+  // of day (Edward, 7 Dec).
+  const waited = dur((stop.leave ?? now) - arrive);
   const owed = money(c.owed);
   const rate = rateShort(rules.rate);
   const where = place.load ? `${place.name} · Load ${place.load}` : place.name;
@@ -79,7 +81,7 @@ export function islandCopy(
     { label: 'Arrived', time: clock(arrive), state: 'done' },
     { label: 'Checked in', time: checked ? clock(stop.checkin!) : '', state: checked ? 'done' : paid ? 'skipped' : 'next' },
     { label: 'Pay starts', time: clock(c.freeEnd), state: paid ? 'done' : 'next' },
-    { label: 'Detention', time: paid ? hm(c.paidMin) : '', state: stage >= 4 ? 'done' : paid ? 'now' : 'next' },
+    { label: 'Detention', time: paid ? dur(c.paidMin) : '', state: stage >= 4 ? 'done' : paid ? 'now' : 'next' },
   ];
   const segs: Seg[] = [
     { fill: checked || paid ? 1 : 0, lime: false },
@@ -91,7 +93,9 @@ export function islandCopy(
     case 1: {
       const span = Math.max(1, c.freeEnd - c.start);
       const leftMin = Math.max(0, c.freeEnd - Math.max(now, c.start));
-      const left = hm(leftMin);
+      // As iOS draws a countdown timer ("58:00", "1:05:00"), so the web prototype reads as the
+      // phone does; the demo clock moves in whole minutes, so seconds stay :00.
+      const left = timerText(leftMin);
       return {
         compact: left, compactLime: false, title: 'Free time left',
         label: 'Free time left', value: left, valueLime: false,
@@ -111,7 +115,9 @@ export function islandCopy(
       };
     case 4:
       return {
-        compact: 'Snap BOL', compactLime: true, title: `You left ${place.short}`,
+        // Short enough for iOS's 52pt compact side, and the same noun as the button. "Snap BOL"
+        // didn't fit and said "snap" where the app says "add" (Edward, 7 Dec).
+        compact: 'BOL', compactLime: true, title: `You left ${place.short}`,
         label: 'Detention', value: owed, valueLime: true,
         metaLabel: 'Waited', meta: waited,
         progress: null, action: 'Add your BOL', ...tl,
@@ -119,11 +125,20 @@ export function islandCopy(
       };
     case 5:
       return {
-        compact: `✓ ${owed}`, compactLime: true, title: 'Stop logged',
+        // Never in the island: iOS removes an ended Live Activity from it at once. The lock
+        // screen keeps the card, which doesn't use this.
+        compact: owed, compactLime: true, title: 'Stop logged',
         label: 'Stop logged', value: owed, valueLime: true,
         metaLabel: 'Waited', meta: dur(c.wait),
         progress: null, action: null, ...tl,
         line: 'Docket checks it against your settlement',
       };
   }
+}
+
+/** 58 → "58:00", 65 → "1:05:00": a countdown as iOS's timer text draws it. */
+export function timerText(min: number): string {
+  const m = Math.max(0, Math.floor(min));
+  const h = Math.floor(m / 60);
+  return h ? `${h}:${String(m % 60).padStart(2, '0')}:00` : `${m}:00`;
 }
