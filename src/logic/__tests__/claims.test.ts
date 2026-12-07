@@ -65,11 +65,16 @@ describe('claims from logged stops', () => {
     ]);
     expect(cs.every((c) => c.stage === 'unsent')).toBe(true);
   });
-  it('are due on a settlement, and whatever is short carries over', () => {
-    const due = settlementDue(cs, NOW)!;
+  it('unsent, none are looked for on a settlement: the company never got them', () => {
+    expect(settlementDue(cs, NOW)).toBeNull();
+  });
+  it('once sent, are due on a settlement, and whatever is short carries over', () => {
+    const sentLogs = Object.fromEntries(cs.map((c) => [c.id, [{ k: 'sent' as const, at: c.day + 3600e3 }]]));
+    const sent = claimsOf(HISTORY, rules, sentLogs);
+    const due = settlementDue(sent, NOW)!;
     expect(due.claims).toHaveLength(3);
     const evs = checkEvents(due.claims, due.label, NOW, { a: 41.4, c: 25 });
-    const logs = Object.fromEntries(cs.map((c) => [c.id, [...c.events, evs[c.id]]]));
+    const logs = Object.fromEntries(sent.map((c) => [c.id, [...c.events, evs[c.id]]]));
     const after = claimsOf(HISTORY, rules, logs);
     expect(after.filter((c) => c.stage !== 'paid').map((c) => [c.load.name, c.left])).toEqual([
       ['Keystone Cold Storage', 27],
