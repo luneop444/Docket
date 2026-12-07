@@ -22,7 +22,6 @@ import { useSendClaim } from '../../state/useSendClaim';
 import { askLocationOnce, turnOnLocation } from '../../state/askLocation';
 import { currentClaimId } from '../../state/currentClaim';
 import { useClaims } from '../../state/useClaims';
-import { PaydayCard } from '../../components/PaydayCard';
 import { color, type } from '../../theme/tokens';
 import { NOT_A_STOP, Tappable } from '../../components/Tappable';
 import { timesShown } from '../../components/TimesEditor';
@@ -66,7 +65,6 @@ export default function Today() {
     >
       {/* Same space under the title as Claims and Companies (Edward, 5 Dec): Today sat 16pt lower. */}
       <Current />
-      <PaydayCard />
       <Gap h={40} />
       <Stops />
     </Screen>

@@ -1,14 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Image, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { BackBar, PageTitle, Screen } from '../components/Chrome';
 import { Chip } from '../components/Chip';
 import { SettlementScan } from '../components/SettlementScan';
-import { SEAT } from '../components/sampleCab';
-import { Figure, Go, GlowCard } from '../components/Slab';
-import { Tappable } from '../components/Tappable';
-import { Button, Gap, T } from '../components/ui';
+import { AmountCard, Figure, GlowCard, RailList, RailRow } from '../components/Slab';
+import { ClaimArt } from '../components/Thumbs';
+import { CameraIcon } from '../components/Icons';
+import { Button, Card, Gap, T } from '../components/ui';
 import { done as success, heads } from '../logic/haptics';
 import { markFresh } from '../state/freshClaim';
 import {
@@ -16,6 +15,7 @@ import {
   followUpText,
   settlementDue,
   shortDate,
+  stageWords,
   totalEvents,
   type Claim,
   type ClaimEvent,
@@ -108,7 +108,13 @@ export default function Settlement() {
       <SettlementScan
         label={scanFor.label}
         claims={scanFor.claims}
-        onCancel={() => setScanFor(null)}
+        // Opened straight into the camera (Claims' Scan settlement, Today's payday card): closing
+        // it goes back there, not to a page in between (Edward, 6 Dec).
+        onCancel={() => (go === 'scan' ? back() : setScanFor(null))}
+        onType={() => {
+          setScanFor(null);
+          setTyping(true);
+        }}
         onConfirm={scanned}
       />
     );
@@ -125,61 +131,57 @@ export default function Settlement() {
   }
 
   const owed = due.claims.reduce((t, c) => t + c.left, 0);
-  const owedText = money(owed);
+  const n = due.claims.length;
+  // Built from the app's own parts (Edward, 6 Dec: "ai slop"): it was a bare figure, a bare list
+  // and a stock photo of a seat as the button. Now: the amount card Claims has, the claims as the
+  // Claims tab's rows, and the scan as the page's white pill with the camera, typing it as the
+  // fallback under it.
   return (
     <Screen header={<BackBar fallback="Today" onPress={back} />}>
       <PageTitle text="Check your settlement">
         <T v="h2">Check your settlement</T>
       </PageTitle>
-      <Gap h={12} />
-      {/* What Docket is looking for leads, like the total on Claims. */}
-      <T v="bodySmall" c={color.sub}>Looking for</T>
-      <Figure text={owedText} split={owedText.length - 3} style={[type.displayTimer, styles.figure]} />
+      <Gap h={4} />
       <T v="bodySmall" c={color.sub}>
-        {`Detention on ${due.claims.length} load${due.claims.length > 1 ? 's' : ''}`}
+        Docket finds each load on it by its number.
       </T>
       <Gap h={20} />
-      {/* The loads are a list to read, flat on the page. */}
-      {due.claims.map((c, i) => (
-        <View key={c.id} style={[styles.loadLine, i > 0 && styles.ruleTop]}>
-          <View style={styles.flex}>
-            <T v="bodyStrong">{c.load.name}</T>
-            <T v="bodyTiny">{loadNo(c.load) ? `Load ${loadNo(c.load)} · ` : ''}{c.load.day}</T>
-          </View>
-          <T v="numberS">{money(c.left)}</T>
-        </View>
-      ))}
+      <AmountCard label="Looking for" amount={money(owed)} basis={`Detention on ${n} load${n > 1 ? 's' : ''}`} />
       <Gap h={24} />
-      {/* Scanning is the main way: the same photo card as Claims, the whole card is the tap. */}
-      <Tappable
-        accessibilityRole="button"
-        accessibilityLabel="Scan the settlement. Docket finds each load by its number."
-        onPress={scan}
-        style={styles.photoCard}
-      >
-        <Image source={SEAT} style={styles.seat} resizeMode="cover" accessibilityIgnoresInvertColors />
-        <LinearGradient colors={[color.photoClear, color.photoFade]} locations={[0.3, 1]} style={StyleSheet.absoluteFill} />
-        <View style={styles.photoText}>
-          <View style={styles.flex}>
-            <T v="h2" c={color.ink} style={styles.photoTitle}>Scan the settlement</T>
-            <T v="bodySmall" c={color.ink}>Docket finds each load by its number</T>
-          </View>
-          <Go size={56} tone="white" />
-        </View>
-      </Tappable>
-      <Gap h={12} />
+      <T v="bodyStrong" accessibilityRole="header" aria-level={2}>
+        {n > 1 ? 'These claims' : 'This claim'}
+      </T>
+      <Gap h={8} />
+      <RailList>
+        {due.claims.map((c) => (
+          <RailRow
+            key={c.id}
+            art={<ClaimArt stage={c.stage} />}
+            title={c.load.name}
+            figure={money(c.left)}
+            line={stageWords(c).chip}
+            lineTone={stageWords(c).tone === 'flag' ? 'flag' : undefined}
+            meta={loadNo(c.load) ? `${c.load.day} · Load ${loadNo(c.load)}` : c.load.day}
+            onPress={() => router.push(`/claim?id=${encodeURIComponent(c.id)}`)}
+          />
+        ))}
+      </RailList>
+      <Gap h={28} />
       {typing ? (
-        <GlowCard tone="plain">
+        <Card>
           <T v="bodyStrong">Detention total on the settlement</T>
           <Gap h={4} />
           <T v="bodySmall">If it lists detention as one line, type that line.</T>
           <Gap h={12} />
           <AmountField value={amt} onChange={setAmt} label="Detention total on the settlement" onSubmit={checkTotal} />
           <Gap h={12} />
-          <Button label="Check it" variant="white" disabled={!Number.isFinite(parseFloat(amt))} onPress={checkTotal} />
-        </GlowCard>
+          <Button label="Check it" disabled={!Number.isFinite(parseFloat(amt))} onPress={checkTotal} />
+        </Card>
       ) : (
-        <Button label="Type the detention total" variant="quiet" onPress={() => setTyping(true)} />
+        <>
+          <Button label="Scan the settlement" icon={(cc) => <CameraIcon c={cc} size={18} />} onPress={scan} />
+          <Button label="Type the detention total" variant="text" onPress={() => setTyping(true)} />
+        </>
       )}
     </Screen>
   );
@@ -298,10 +300,5 @@ const styles = StyleSheet.create({
   ruleTop: { borderTopWidth: 1, borderTopColor: color.line },
   loadLine: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   loadRow: { paddingVertical: 12, gap: 4 },
-  // The photo is tall; show its lower half, the seat cushion, not the window above it.
-  seat: { position: 'absolute', left: 0, right: 0, width: '100%', aspectRatio: 864 / 1536, top: '-150%' },
-  photoCard: { height: 180, borderRadius: 36, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab },
-  photoText: { position: 'absolute', left: 22, right: 16, bottom: 18, flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
-  photoTitle: { fontSize: 22, lineHeight: 28 },
   note: { paddingTop: 12 },
 });

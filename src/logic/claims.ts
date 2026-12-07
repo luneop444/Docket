@@ -135,6 +135,21 @@ export function settlementDue(cs: Claim[], now: number): { label: string; claims
   return { label: `${MONTHS[d.getMonth()]} ${d.getDate()}`, claims: ready };
 }
 
+/**
+ * When `settlementDue` next starts asking, from the claims as they are: each open claim is due a
+ * day after its stop, or 5 days after its last check once it's been checked. Null when nothing is open.
+ */
+export function settlementDueAt(cs: Claim[]): number | null {
+  const at = toCheck(cs)
+    .filter((c) => !c.demo)
+    .map((c) => {
+      const ready = c.day + 864e5;
+      const checked = lastCheck(c);
+      return checked ? Math.max(Math.max(checked, c.day) + 5 * 864e5, ready) : ready;
+    });
+  return at.length ? Math.min(...at) : null;
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** "Oct 27" */
 const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
