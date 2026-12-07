@@ -80,7 +80,8 @@ export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boo
     Animated.timing(x, { toValue: on ? 1 : 0, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
   }, [on, reduce, x]);
   // On is lime, as iOS colours an on switch: white read like the selected pill beside it (Edward,
-  // 3 Dec). The dark knob stays dark: a white one would vanish on lime (about 1.2:1).
+  // 3 Dec). The knob is white, as iOS's (Edward, 6 Dec). White on lime is only 1.2:1, so its shadow
+  // draws its edge there; the state itself reads from the track, lime against the page at 14.8:1.
   const bg = x.interpolate({ inputRange: [0, 1], outputRange: [color.track, color.signal] });
   const left = x.interpolate({ inputRange: [0, 1], outputRange: [SW_IN, SW_W - SW_IN - KNOB_W] });
   return (
@@ -241,7 +242,7 @@ const styles = StyleSheet.create({
     height: SW_H - SW_IN * 2,
     borderRadius: (SW_H - SW_IN * 2) / 2,
     borderCurve: 'continuous',
-    backgroundColor: color.bg,
+    backgroundColor: '#FFFFFF',
     boxShadow: `0 1px 3px ${protoColor.knobShadow}`,
   },
 });
