@@ -12,7 +12,7 @@ import type { ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import type { Stage } from '../logic/claims';
 import { art, color } from '../theme/tokens';
-import { CheckIcon, EyeSlashIcon, HandTapIcon, HourglassIcon, KeyboardIcon, LocationIcon, MailIcon, MinusIcon, PersonIcon, ShareIcon } from './Icons';
+import { CameraIcon, CheckIcon, EyeSlashIcon, HandTapIcon, HourglassIcon, KeyboardIcon, LocationIcon, MailIcon, MinusIcon, PersonIcon, ShareIcon } from './Icons';
 
 const HIDDEN =
   Platform.OS === 'web'
@@ -85,6 +85,15 @@ const STAGE_ICON: Record<Stage, (c: string, z: number) => ReactNode> = {
 };
 
 /* ---------- how Docket notices stops, and who you drive for: one symbol each, no badge ---------- */
+
+/** Settlement day: the scan to do, red like every row that needs you, drawn as the claim tiles. */
+export function SettleArt({ size = 48 }: ArtProps) {
+  return (
+    <View {...HIDDEN} style={[styles.tile, { width: size, height: size, borderRadius: Math.round(size * 0.29), backgroundColor: color.flag }]}>
+      <CameraIcon c={color.onFlag} size={Math.round(size * 0.46)} />
+    </View>
+  );
+}
 
 export type TruckCue = 'ping' | 'tap' | 'own' | 'hidden';
 
