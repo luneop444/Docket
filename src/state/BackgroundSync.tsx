@@ -59,12 +59,13 @@ export function BackgroundSync() {
     };
   }, []);
 
-  // Tapping a Docket notification opens Today.
+  // Tapping a Docket notification opens the screen it names: Today, Claims, or the settlement
+  // camera. (Only Today used to open: the unsent-claim nudge's Claims was dropped.)
   useEffect(() => {
     if (!NATIVE) return;
     const sub = Notifications.addNotificationResponseReceivedListener((r) => {
       const url = r.notification.request.content.data?.url;
-      if (url === '/today') router.navigate('/today');
+      if (typeof url === 'string' && url.startsWith('/')) router.navigate(url as Parameters<typeof router.navigate>[0]);
     });
     return () => sub.remove();
   }, []);

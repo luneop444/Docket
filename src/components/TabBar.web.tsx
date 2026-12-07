@@ -2,7 +2,8 @@ import { router, usePathname } from 'expo-router';
 import { tapActiveTab } from './tabTop';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createGlass, type Glass } from './glassGL';
-import { needsYou } from '../logic/claims';
+import { needsYou, settlementDue } from '../logic/claims';
+import { useNow } from '../state/useNow';
 import { useClaims } from '../state/useClaims';
 import { color, fontFamily, glassLift, isDark, type } from '../theme/tokens';
 import { TAB_PILL, useTabSpace } from './Chrome';
@@ -114,7 +115,11 @@ interface Current {
 export function TabBar() {
   const path = usePathname();
   // Claims that need the driver to do something: a count on the Claims tab, like an iOS badge.
-  const todo = useClaims().filter(needsYou).length;
+  // What needs you on Claims: claims to send or ask about, and on settlement day, the
+  // settlement to check (its reminder, now that Today doesn't carry a card for it).
+  const claims = useClaims();
+  const now = useNow();
+  const todo = claims.filter(needsYou).length + (settlementDue(claims, now) ? 1 : 0);
   const { pillBottom } = useTabSpace();
   const barRef = useRef<HTMLDivElement>(null);
   const barBgRef = useRef<HTMLDivElement>(null);
