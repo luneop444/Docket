@@ -117,11 +117,14 @@ export function LiquidGroup({ children }: { children: ReactNode }) {
   const backdrop = useContext(BackdropCtx);
   const load = useCallback(() => {
     const el = root.current;
-    const c = (backdrop ? backdrop.current : null) ?? (el ? ((scrollerUnder(el, el)?.firstElementChild as HTMLElement | null) ?? null) : null);
+    // Glass on a sheet bends the sheet, not the page under it (Edward, 7 Dec: the X in Send
+    // claim bent the lime amount card behind the sheet). The sheet is pictured without this glass.
+    const sheet = el?.closest<HTMLElement>('[data-glassbackdrop="1"]') ?? null;
+    const c = (backdrop ? backdrop.current : null) ?? sheet ?? (el ? ((scrollerUnder(el, el)?.firstElementChild as HTMLElement | null) ?? null) : null);
     if (!c) return false;
     content.current = c;
     scene.current = !!backdrop && backdrop.current === c;
-    void pictureOf(c, null, backdrop && backdrop.current === c ? 'rest' : 'page').then((p) => {
+    void pictureOf(c, c === sheet ? el : null, backdrop && backdrop.current === c ? 'rest' : 'page').then((p) => {
       if (!p || p.el !== content.current) return;
       pic.current = p;
       for (const r of recs.current) r.slice = null;

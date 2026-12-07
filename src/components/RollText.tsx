@@ -15,7 +15,9 @@ import { useReduceMotion } from './stepMotion';
 export function RollText({ text, style, label }: { text: string; style?: StyleProp<TextStyle>; label?: string }) {
   const chars = text.split('');
   return (
-    <View accessible accessibilityLabel={label ?? text} style={styles.row}>
+    // Quiet for the glass: its frames don't count as the page changing (pagePicture), or a stop's
+    // ticking figures kept the glass from ever re-picturing the page.
+    <View accessible accessibilityLabel={label ?? text} style={styles.row} {...QUIET}>
       {chars.map((ch, i) => (
         <RollChar key={chars.length - i} ch={ch} style={style} />
       ))}
@@ -24,6 +26,7 @@ export function RollText({ text, style, label }: { text: string; style?: StylePr
 }
 
 const native = Platform.OS !== 'web';
+const QUIET = { dataSet: { glassquiet: '1' } } as object;
 const DRIFT = 0.34; // of the line height
 const EASE = Easing.bezier(0.22, 1, 0.36, 1);
 
