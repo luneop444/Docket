@@ -33,21 +33,21 @@ import { islandCopy, type IslandCopy, type Seg, type StepState } from '../logic/
 import { applyFix, apptOf, orderDraft, stopCalc, stopTime, type FixDraft, type Stop } from '../logic/stop';
 import { tick } from '../logic/haptics';
 import { useStore, type MessageStep } from '../state/AppStore';
-import { color, colorDark, fontFamily, flat, protoColor, radius, type } from '../theme/tokens';
+import { color, colorDark, fontFamily, flat, isDark, protoColor, radius, type } from '../theme/tokens';
 import Svg, { Circle } from 'react-native-svg';
 import { Tappable } from './Tappable';
 import { BandScrollView } from './BandScrollView';
 import { useFramed, useInsets, useIslandStage } from './Chrome';
 import { CheckIcon, CloseIcon, DollarIcon, HourglassIcon, PinIcon, ShareIcon } from './Icons';
 import { SYSTEM_SPRING_RN } from './spring';
-import { AppIcon, LogoMark } from './Logo';
+import { LogoMark } from './Logo';
 import { SystemAlert } from './SystemAlert';
 import { askAlwaysOnce } from '../state/askLocation';
 import { GlassTuneCtx, NO_TUNE, type GlassTune } from './backdrop';
 import { LiquidGroup, LiquidPill } from './LiquidGlass';
 import { useReduceMotion } from './stepMotion';
 import { BreakWheel, TimePill, TimesEditor, TimeWheel, WheelUnder } from './TimesEditor';
-import { Button, Gap, noFocusRing, press, Row, T } from './ui';
+import { Button, Gap, noFocusRing, press, T } from './ui';
 
 /* =========================================================
    Sheets
@@ -713,25 +713,36 @@ function Timeline({ c, dark }: { c: IslandCopy; dark: boolean }) {
  * number, one fact on the right, then the timeline (or, once you've left, the BOL button);
  * the lock card adds where underneath. `dark` is the island (always black); otherwise it takes the lock card's colors.
  */
-function ActivityBody({ c, dark }: { c: IslandCopy; dark: boolean }) {
+function ActivityBody({ c, dark, lead, action }: { c: IslandCopy; dark: boolean; lead?: ReactNode; action?: { label: string; onPress: () => void } }) {
   const ink = dark ? colorDark.ink : color.ink;
   const sub = dark ? colorDark.sub : color.sub;
+  // Lime on the lock card too when it's dark, as the island and DocketActivity's banner draw it
+  // (Edward, 7 Dec: white there, lime in the island). Lime on a light card fails contrast.
+  const lime = c.valueLime && (dark || isDark);
+  const act = action ?? (c.action ? { label: c.action, onPress: undefined } : null);
   return (
     <View style={styles.abody}>
       <View style={styles.abodyTop}>
+        {lead}
         <View style={styles.abodyMain}>
           <Text numberOfLines={1} style={[styles.aLabel, { color: sub }]}>{c.label}</Text>
-          <Text style={[type.numberM, styles.aValue, { color: c.valueLime && dark ? LIME : ink }]}>{c.value}</Text>
+          <Text style={[type.numberM, styles.aValue, { color: lime ? LIME : ink }]}>{c.value}</Text>
         </View>
         <View style={styles.abodyMeta}>
           <Text style={[styles.aLabel, { color: sub }]}>{c.metaLabel}</Text>
           <Text style={[styles.aMeta, { color: ink }]}>{c.meta}</Text>
         </View>
       </View>
-      {c.action ? (
-        <View style={styles.aAction}>
-          <Text style={styles.aActionText}>{c.action}</Text>
-        </View>
+      {act ? (
+        act.onPress ? (
+          <Pressable onPress={act.onPress} accessibilityRole="button" style={({ pressed }) => [styles.aAction, pressed && { opacity: 0.8 }]}>
+            <Text style={styles.aActionText}>{act.label}</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.aAction}>
+            <Text style={styles.aActionText}>{act.label}</Text>
+          </View>
+        )
       ) : (
         <Timeline c={c} dark={dark} />
       )}
@@ -907,16 +918,10 @@ function LockScreen() {
       />
     ) : null;
 
-  // E3: free time running and not checked in yet.
-  const checkIn =
-    st.phase === 'dock' && content?.stg === 1 && st.checkin == null ? (
-      <LockActivity
-        title="Free time left"
-        line={`${content.metaLabel} ${content.meta}`}
-        value={content.compact}
-        buttons={[{ label: 'I checked in', primary: true, onPress: a.checkIn }]}
-      />
-    ) : null;
+  // E3: free time running and not checked in yet. The same card as every other stage, with the
+  // button where the timeline goes (as "Add your BOL" is): it was its own layout, which jumped
+  // to the standard one once you tapped (Edward, 7 Dec).
+  const checkIn = st.phase === 'dock' && content?.stg === 1 && st.checkin == null;
 
   return (
     <Pressable
@@ -928,14 +933,17 @@ function LockScreen() {
       <LinearGradient colors={[protoColor.lockTop, protoColor.lockBottom]} style={styles.lock}>
         <Text style={styles.lockDate}>{headerDate(s.stop, TODAY_LABEL)}</Text>
         <Text style={styles.lockClock}>{clockBare(s.now)}</Text>
-        {arrival ?? checkIn ?? (content ? (
+        {/* As DocketActivity's banner: the logo beside the number, the facility once, in the line
+            at the bottom. The "Docket · Harbor Foods DC" header was the web's own, and said the
+            facility a second time (Edward, 7 Dec). */}
+        {arrival ?? (content ? (
           <View style={styles.lockCard}>
-            <Row style={{ justifyContent: 'flex-start', gap: 8 }}>
-              <AppIcon size={24} />
-              <T v="labelSmall">Docket · {placeOf(s.load).name}</T>
-            </Row>
-            <Gap h={12} />
-            <ActivityBody c={content} dark={false} />
+            <ActivityBody
+              c={content}
+              dark={false}
+              lead={<LogoMark height={30} />}
+              action={checkIn ? { label: 'I checked in', onPress: a.checkIn } : undefined}
+            />
           </View>
         ) : null)}
         <Text style={styles.lockHint}>Simulated lock screen · tap to unlock</Text>
@@ -1108,8 +1116,8 @@ const styles = StyleSheet.create({
     width: '100%',
     backgroundColor: color.bg,
     borderRadius: 24, borderCurve: 'continuous',
-    paddingVertical: 16,
-    paddingHorizontal: 18,
+    // Apple's standard Live Activity margin on the Lock Screen (HIG).
+    padding: 14,
   },
   lockHint: { position: 'absolute', bottom: 40, fontFamily: fontFamily.regular, fontSize: 14, color: color.bg },
 });

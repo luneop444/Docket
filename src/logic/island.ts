@@ -109,9 +109,11 @@ export function islandCopy(
       return {
         compact: owed, compactLime: true, title: stage === 2 ? 'Detention started' : 'Detention so far',
         label: stage === 2 ? 'Detention started' : 'Detention so far', value: owed, valueLime: true,
-        metaLabel: 'Waited', meta: waited,
+        // The rate, not "Waited": beside the timeline's Detention time, a second, longer duration
+        // made you work out which one is paid (Edward, 7 Dec). The rate is what the amount grows by.
+        metaLabel: 'Rate', meta: rate,
         progress: null, action: null, ...tl,
-        line: `${rate} · ${where}`,
+        line: where,
       };
     case 4:
       return {
@@ -129,7 +131,7 @@ export function islandCopy(
         // screen keeps the card, which doesn't use this.
         compact: owed, compactLime: true, title: 'Stop logged',
         label: 'Stop logged', value: owed, valueLime: true,
-        metaLabel: 'Waited', meta: dur(c.wait),
+        metaLabel: 'Rate', meta: rate,
         progress: null, action: null, ...tl,
         line: 'Docket checks it against your settlement',
       };

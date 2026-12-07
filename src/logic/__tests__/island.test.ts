@@ -45,11 +45,12 @@ describe('islandCopy (one job per stage)', () => {
     expect(c.label).toBe('Detention started');
     expect(c.progress).toBeNull();
   });
-  it('3 · Detention so far: $10.50 after 2h 33m waited', () => {
+  it('3 · Detention so far: $10.50, 21m of it paid', () => {
     const c = islandCopy(3, stop({}), t(16, 21), defaultRules, place)!;
     expect(c.value).toBe('$10.50');
-    expect([c.metaLabel, c.meta]).toEqual(['Waited', '2h 33m']);
-    expect(c.line).toBe('$30/hr · Harbor Foods DC · Load 48262');
+    // One duration on the card (the timeline's); the fact on the right is the rate.
+    expect([c.metaLabel, c.meta]).toEqual(['Rate', '$30/hr']);
+    expect(c.line).toBe('Harbor Foods DC · Load 48262');
     // Never tapped "I checked in": skipped, not missing. Detention is now, with its running time.
     expect(c.steps[1].state).toBe('skipped');
     expect([c.steps[3].time, c.steps[3].state]).toEqual(['21m', 'now']);
