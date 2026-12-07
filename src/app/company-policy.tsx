@@ -249,7 +249,11 @@ function Over({
   const H = 168;
   const cross = crossing(rate, free, myRate, myFree);
   // Long enough for the marked wait, both free times running out, and a crossing nearby.
-  const hrs = Math.max(4, Math.ceil(Math.max(wait * 1.5, Math.max(free, myFree) + 120, cross != null && cross < 600 ? cross + 60 : 0) / 60));
+  const need = Math.max(4, Math.ceil(Math.max(wait * 1.5, Math.max(free, myFree) + 120, cross != null && cross < 600 ? cross + 60 : 0) / 60));
+  // An hour label every hour, two, three... so there are at most six: a long usual wait (11h)
+  // crowded 0h to 17h into one line. The axis runs to a whole step, so the last label is its end.
+  const tick = [1, 2, 3, 4, 6, 8, 12].find((t) => need / t <= 5) ?? 24;
+  const hrs = Math.ceil(need / tick) * tick;
   const span = hrs * 60;
   // Both lines, or one alone (Edward, 6 Dec: to see each exactly).
   // Alone, the scale fits that line, so its gridlines read it closely.
@@ -324,7 +328,7 @@ function Over({
                 {money0(v)}
               </SvgText>
             ))}
-            {Array.from({ length: hrs + 1 }, (_, h) => (
+            {Array.from({ length: hrs / tick + 1 }, (_, i) => i * tick).map((h) => (
               <SvgText key={h} x={x(h * 60)} y={H - 6} fill={color.sub} fontFamily={AXIS.fontFamily} fontSize={AXIS.fontSize} textAnchor={h === 0 ? 'start' : h === hrs ? 'end' : 'middle'}>
                 {`${h}h`}
               </SvgText>
@@ -346,19 +350,27 @@ function Over({
       {/* The amounts at your usual wait sit here, as a table, not on the chart: on it they sat on
           the lines and needed an outline (Edward, 3 Dec). */}
       {/* The row for a line that's off fades back, so the key matches the chart; its amount stays readable. */}
+      {/* Scannable as a table (Edward, 7 Dec): who in bold, what they pay at your wait large on
+          the right, and the rule that makes it small under the name, not one long line. */}
       <View style={[styles.legend, !showTheirs && styles.off]}>
         <View style={[styles.key, { backgroundColor: theirC }]} />
-        <T v="bodyTiny" c={color.ink} style={styles.flex}>{`${name} · ${rateText}, ${when}`}</T>
-        <T v="labelSmall" c={theirC}>{money0(theirs)}</T>
+        <View style={styles.flex}>
+          <T v="bodyStrong" c={color.ink} numberOfLines={1}>{name}</T>
+          <T v="bodyTiny">{`${rateText} ${when}`}</T>
+        </View>
+        <Text style={[type.numberS, styles.amount, { color: theirC }]}>{money0(theirs)}</Text>
       </View>
-      <Gap h={8} />
+      <Gap h={14} />
       <View style={[styles.legend, !showMine && styles.off]}>
         <View style={styles.keyDash}>
           <View style={[styles.dash, { backgroundColor: mineC }]} />
           <View style={[styles.dash, { backgroundColor: mineC }]} />
         </View>
-        <T v="bodyTiny" style={styles.flex}>{`Yours · ${price(myRate)}/hr, after ${hours(myFree)} free`}</T>
-        <T v="labelSmall" c={color.sub}>{money0(mine)}</T>
+        <View style={styles.flex}>
+          <T v="bodyStrong" c={color.ink}>Yours</T>
+          <T v="bodyTiny">{`${price(myRate)}/hr after ${hours(myFree)} free`}</T>
+        </View>
+        <Text style={[type.numberS, styles.amount, { color: color.ink }]}>{money0(mine)}</Text>
       </View>
       {cross != null && view === 'both' ? (
         <>
@@ -412,7 +424,8 @@ function compare(p: Policy, r: Rules, yours: string): { figure: string; unit?: s
 const styles = StyleSheet.create({
   who: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   flex: { flex: 1, minWidth: 0 },
-  legend: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  legend: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  amount: { fontVariant: ['tabular-nums'] },
   off: { opacity: 0.4 },
   chartHead: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 32 },
   key: { width: 16, height: 3, borderRadius: 2 },

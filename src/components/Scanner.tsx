@@ -4,7 +4,7 @@ import Svg, { Circle, ClipPath, Defs, G, Path } from 'react-native-svg';
 import { squircleExtent, squirclePath } from '../logic/squircle';
 import { color, colorDark, protoColor, radius, type as typo } from '../theme/tokens';
 import { useInsets } from './Chrome';
-import { CameraIcon, CheckIcon, CloseIcon, DocIcon } from './Icons';
+import { CameraIcon, CheckIcon, CloseIcon, DocIcon, KeyboardIcon } from './Icons';
 import { ScanViewfinder, type CamState, type Shot, type Viewfinder } from './ScanViewfinder';
 import { BackdropCtx, GlassInkCtx, GlassTuneCtx, NO_TUNE, repicture, RiseCtx, sceneShift } from './backdrop';
 import { MOVE_EVENT } from './contentMove';
@@ -279,11 +279,11 @@ export function Scanner({
 
 
       {/* Top: close, what's being scanned, a file instead. */}
-      {/* The title sits on the screen's centre line whatever is either side of it. */}
-      <View style={[styles.titleRow, { top, height: L.bar }]} pointerEvents="box-none">
-        <GlassPill h={44} minW={80} pad={L.gapL}>
-          <GlassInk fallback={color.ink}>{(c) => <Text style={[styles.title, { color: c }]} numberOfLines={1}>{title}</Text>}</GlassInk>
-        </GlassPill>
+      {/* The title sits on the screen's centre line whatever is either side of it. Words, not a
+          pill: pills are buttons, and this isn't one (Edward, 7 Dec). It reads on the scrim that
+          darkens everything outside the frame. */}
+      <View style={[styles.titleRow, { top, height: L.bar }]} pointerEvents="none">
+        <Text accessibilityRole="header" style={[styles.title, styles.onPhoto]} numberOfLines={1}>{title}</Text>
       </View>
       <View style={[styles.top, { top, height: L.bar }]} pointerEvents="box-none">
         <GlassPill h={44} minW={44}>
@@ -310,24 +310,32 @@ export function Scanner({
       </View>
       {stage !== 'capture' ? null : <>
       <View style={[styles.chipRow, { top: chipTop }]} pointerEvents="none">
-        {locked ? (
-          <View style={[styles.chip, styles.chipLocked]}>
-            <CheckIcon c={color.onSignal} size={12} />
-            <Text style={[styles.chipText, styles.chipTextLocked]}>{chip}</Text>
-          </View>
-        ) : (
-          <GlassPill h={L.chip} minW={60} pad={L.gap}>
-            <GlassInk fallback={color.ink}>{(c) => <Text style={[styles.chipText, { color: c }]}>{chip}</Text>}</GlassInk>
-          </GlassPill>
-        )}
+        {/* The hint is words too, not a pill (nothing to tap). Found, it turns lime with a tick. */}
+        <View style={styles.chip} accessibilityLiveRegion="polite">
+          {locked ? <CheckIcon c={color.signal} size={13} /> : null}
+          <Text style={[styles.chipText, styles.onPhoto, locked && styles.chipTextLocked]}>{chip}</Text>
+        </View>
       </View>
 
       {/* Bottom: pages so far, the shutter, done. */}
       <View style={[styles.bottom, { paddingBottom: footerBottom }]} pointerEvents="box-none" onLayout={(e) => setBottomH(Math.round(e.nativeEvent.layout.height))}>
+        {/* A button, so a pill: the same liquid glass as File and the close button over the photo
+            (Edward, 7 Dec: bare shadowed words didn't read as one). The keyboard says it's typing. */}
         {skip ? (
-          <Pressable accessibilityRole="button" onPress={skip.onPress} hitSlop={10} style={({ pressed }) => [styles.skipHit, pressed && styles.pressed]}>
-            <Text style={styles.skip}>{skip.label}</Text>
-          </Pressable>
+          <View style={styles.skipRow}>
+            <GlassPill h={44} minW={44}>
+              <Pressable accessibilityRole="button" onPress={skip.onPress} style={({ pressed }) => [styles.filePill, pressed && styles.pressed]}>
+                <GlassInk fallback={color.ink}>
+                  {(c) => (
+                    <>
+                      <KeyboardIcon c={c} size={18} />
+                      <Text style={[styles.fileText, { color: c }]}>{skip.label}</Text>
+                    </>
+                  )}
+                </GlassInk>
+              </Pressable>
+            </GlassPill>
+          </View>
         ) : null}
         {/* One line, the one drivers care about (Edward, 5 Dec). Where it's read is the app's
             business, not something to explain over the camera; two lines wrapped into three. */}
@@ -711,16 +719,16 @@ const styles = StyleSheet.create({
   fileText: { ...typo.labelControl, fontSize: 17, color: WHITE },
   pressed: { opacity: 0.6 },
   chipRow: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: L.chip, borderRadius: L.chip / 2, paddingHorizontal: L.gap },
-  chipLocked: { backgroundColor: color.signal },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: L.chip },
+  // Words over the photo: a soft shadow keeps them clear of anything light behind them.
+  onPhoto: { textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6 },
   // The hint: the controls' size and weight (medium 15), under the title.
   chipText: { ...typo.labelControl, color: WHITE },
-  chipTextLocked: { color: color.onSignal },
+  chipTextLocked: { color: color.signal },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', gap: L.gapL },
   // White with a soft shadow, like the camera's own labels: it reads over a light seat or a dark one.
-  skipHit: { alignSelf: 'center', paddingVertical: 6, marginBottom: 8 },
+  skipRow: { alignSelf: 'center', marginBottom: 12 },
   // A text button, as everywhere in the app: no underline (a web link's mark), the app's button type.
-  skip: { ...typo.labelButton, color: WHITE, textShadowColor: 'rgba(0,0,0,0.55)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },
   privacy: { ...typo.bodyTiny, color: WHITE, textAlign: 'center', alignSelf: 'stretch', paddingHorizontal: L.edge, textShadowColor: 'rgba(0,0,0,0.55)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },
   controls: { width: '100%', flexDirection: 'row', alignItems: 'center', paddingHorizontal: L.edge },
   side: { flex: 1, alignItems: 'flex-start' },

@@ -21,11 +21,12 @@ import {
   fenceRegions,
   claimReminder,
   REMINDER_IDS,
+  settlementReminder,
   stopReminders,
   type FenceContext,
   type FenceRecord,
 } from '../logic/background';
-import { claimsOf } from '../logic/claims';
+import { claimsOf, settlementDueAt } from '../logic/claims';
 import { parseState, placeOf, STORAGE_KEY, type AppState } from '../logic/state';
 
 export const FENCE_TASK = 'docket-fences';
@@ -148,6 +149,10 @@ export async function syncReminders(s: AppState): Promise<void> {
       .filter((x): x is { name: string; owed: number; leftAt: number } => !!x);
     const nudge = claimReminder(unsent, now);
     if (nudge) list.push(nudge);
+    // The next settlement to check, from the claims as they stand.
+    const open = claimsOf(s.history, s.rules, s.claims, null).filter((c) => c.stage !== 'paid' && !c.demo);
+    const payday = settlementReminder(settlementDueAt(open), open.reduce((t, c) => t + c.left, 0), open.length, now);
+    if (payday) list.push(payday);
     if (!list.length || !(await Notifications.getPermissionsAsync()).granted) return;
     for (const r of list) {
       await Notifications.scheduleNotificationAsync({

@@ -71,7 +71,7 @@ export function fenceNotice(action: Exclude<FenceAction, null>, short: string, a
 
 export interface Reminder {
   /** Fixed ids, so scheduling again replaces instead of piling up. */
-  id: 'free-soon' | 'detention' | 'claim-unsent';
+  id: 'free-soon' | 'detention' | 'claim-unsent' | 'settlement-day';
   /** Epoch ms. */
   at: number;
   title: string;
@@ -80,7 +80,7 @@ export interface Reminder {
   url?: string;
 }
 
-export const REMINDER_IDS: Reminder['id'][] = ['free-soon', 'detention', 'claim-unsent'];
+export const REMINDER_IDS: Reminder['id'][] = ['free-soon', 'detention', 'claim-unsent', 'settlement-day'];
 
 /** How long after leaving an unsent claim gets its reminder: inside the 24 to 48 hours many companies allow. */
 export const CLAIM_NUDGE_MS = 20 * 3600_000;
@@ -101,6 +101,26 @@ export function claimReminder(unsent: { name: string; owed: number; leftAt: numb
     title: more ? `${due.length} claims not sent yet` : 'Claim not sent yet',
     body: `$${first.owed.toFixed(2)} detention from ${first.name}${more ? ` and ${more} more` : ''}. Many companies want it within a day or two.`,
     url: '/paycheck',
+  };
+}
+
+/**
+ * Settlement day (Edward, 7 Dec: a reminder, not a card on Today): when the next settlement is
+ * due to be checked, a notice that opens the camera. Not before 9 in the morning; none once
+ * that time has passed (Claims' tab badge says it then).
+ */
+export function settlementReminder(dueAt: number | null, owed: number, loads: number, nowMs: number): Reminder | null {
+  if (dueAt == null) return null;
+  const d = new Date(dueAt);
+  if (d.getHours() < 9) d.setHours(9, 0, 0, 0);
+  const at = d.getTime();
+  if (at <= nowMs) return null;
+  return {
+    id: 'settlement-day',
+    at,
+    title: 'Settlement day',
+    body: `Check your $${owed.toFixed(2)} of detention was paid on ${loads} load${loads === 1 ? '' : 's'}. Scan your settlement.`,
+    url: '/settlement?go=scan',
   };
 }
 
