@@ -12,6 +12,7 @@ import { useClaims } from '../state/useClaims';
 import { useNow } from '../state/useNow';
 import { color } from '../theme/tokens';
 import { ClaimCue, type CueStage } from '../components/Thumbs';
+import { ClaimMap } from '../components/ClaimMap';
 import { ClaimSheetCard } from '../components/ClaimSheetCard';
 import { ShareIcon } from '../components/Icons';
 
@@ -88,6 +89,8 @@ export default function ClaimDetail() {
         action={next.button && next.k !== 'sent' ? { label: next.button, icon: (cc) => <ShareIcon c={cc} size={18} />, onPress: act, strong: true } : undefined}
       />
 
+      <Gap h={12} />
+      <ClaimMap c={c} />
       {/* The sheet under the amount it explains, as on Today. */}
       <Gap h={12} />
       {/* Sending is at the foot of the sheet it sends, before and after the first send (Edward, 6
