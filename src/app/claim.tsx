@@ -116,9 +116,11 @@ export default function ClaimDetail() {
           </Card>
         </>
       ) : null}
-      {/* Mark paid under the cards: a fallback, as the settlement scan is how a claim gets paid. */}
-      {c.stage !== 'paid' ? <Gap h={28} /> : null}
-      {c.stage !== 'paid' ? <Button label="Mark paid" variant="quiet" onPress={markPaid} /> : null}
+      {/* Mark paid is a fallback (the settlement scan is how a claim gets paid), so it's the app's
+          plain text button, like "Skip the BOL" and "Type the detention total": as a full-width
+          pill it matched Send claim sheet and read as the page's main action (Edward, 7 Dec). */}
+      {c.stage !== 'paid' ? <Gap h={20} /> : null}
+      {c.stage !== 'paid' ? <Button label="Mark paid" variant="text" onPress={markPaid} /> : null}
       {next.k === 'payroll' || c.stage === 'payroll' ? (
         <>
           <Gap h={16} />
