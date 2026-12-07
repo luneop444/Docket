@@ -80,9 +80,10 @@ export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boo
     Animated.timing(x, { toValue: on ? 1 : 0, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
   }, [on, reduce, x]);
   // On is lime, as iOS colours an on switch: white read like the selected pill beside it (Edward,
-  // 3 Dec). The dark knob stays dark: a white one would vanish on lime (about 1.2:1).
+  // 3 Dec). The knob is white, as iOS's (Edward, 6 Dec). White on lime is only 1.2:1, so its shadow
+  // draws its edge there; the state itself reads from the track, lime against the page at 14.8:1.
   const bg = x.interpolate({ inputRange: [0, 1], outputRange: [color.track, color.signal] });
-  const left = x.interpolate({ inputRange: [0, 1], outputRange: [3, 23] });
+  const left = x.interpolate({ inputRange: [0, 1], outputRange: [SW_IN, SW_W - SW_IN - KNOB_W] });
   return (
     <Pressable
       accessibilityRole="switch"
@@ -90,6 +91,8 @@ export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boo
       accessibilityState={{ checked: on }}
       // The web build drops accessibilityState: aria-checked is what a screen reader reads there.
       aria-checked={on}
+      // The track is 28 tall; this keeps the target at least 44.
+      hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
       onPress={() => {
         tick();
         onChange(!on);
@@ -101,6 +104,15 @@ export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boo
     </Pressable>
   );
 }
+
+/**
+ * The iOS 26 switch's shape (Edward's screenshot, 6 Dec, measured at 3x: track 189 by 84, thumb
+ * 109 by 71, 6 to 7 in from the edge): a 63 by 28 track, a 37 by 24 capsule thumb, 2 in.
+ */
+const SW_W = 63;
+const SW_H = 28;
+const SW_IN = 2;
+const KNOB_W = 37;
 
 export function RuleSection({ children, last }: { children: React.ReactNode; last?: boolean }) {
   return <View style={[styles.rule, last && styles.ruleLast]}>{children}</View>;
@@ -221,15 +233,16 @@ const styles = StyleSheet.create({
   stepValueBox: { flex: 1, alignItems: 'center' },
   stepValue: { color: color.ink, fontVariant: ['tabular-nums'] },
   // Off track uses `track` (3.06:1 on white) so the off switch is visible (WCAG 1.4.11); raise2 was 1.2:1.
-  switch: { width: 52, height: 32, borderRadius: 16, borderCurve: 'continuous', backgroundColor: color.track },
+  switch: { width: SW_W, height: SW_H, borderRadius: SW_H / 2, borderCurve: 'continuous', backgroundColor: color.track },
   knob: {
     position: 'absolute',
-    top: 3,
-    left: 3,
-    width: 26,
-    height: 26,
-    borderRadius: 13, borderCurve: 'continuous',
-    backgroundColor: color.bg,
+    top: SW_IN,
+    left: SW_IN,
+    width: KNOB_W,
+    height: SW_H - SW_IN * 2,
+    borderRadius: (SW_H - SW_IN * 2) / 2,
+    borderCurve: 'continuous',
+    backgroundColor: '#FFFFFF',
     boxShadow: `0 1px 3px ${protoColor.knobShadow}`,
   },
 });
