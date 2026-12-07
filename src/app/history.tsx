@@ -2,7 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { Fragment, useState } from 'react';
 import { Platform, Share, StyleSheet, View } from 'react-native';
-import { BackBar, Screen } from '../components/Chrome';
+import { BackBar, PageTitle, Screen } from '../components/Chrome';
 import { Button, Card, Gap, ListCard, ListRow, Pill, press, Row, Seg, T, TimeBar } from '../components/ui';
 import { csvFileName, historyCsv, historyText, stopRows, type StopRow } from '../logic/export';
 import { clock, dur, money } from '../logic/format';
@@ -66,7 +66,9 @@ export default function History() {
     <Screen
       header={<BackBar fallback="Claims" onPress={() => (router.canGoBack() ? router.back() : router.navigate('/paycheck'))} />}
     >
-      <T v="h2">Your stops</T>
+      <PageTitle text="Your stops">
+        <T v="h2">Your stops</T>
+      </PageTitle>
       <Gap h={8} />
       <T v="bodySmall">
         {rows.length
