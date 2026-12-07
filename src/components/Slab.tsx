@@ -534,8 +534,13 @@ const MENU_ROW = 46;
 const MENU_PAD = 10;
 const MENU_RIM_COLOR = 'rgba(255,255,255,0.26)';
 const MENU_RIM = `inset 0 0 0 1px ${MENU_RIM_COLOR}`;
-/** The nav bar's glass, its rim drawn by the menu (a CSS ring can't follow continuous corners). */
-const MENU_GLASS = { ...NO_TUNE, lift: '0 0 0 transparent', rim: 'none' };
+/**
+ * The nav bar's glass, its rim drawn by the menu (a CSS ring can't follow continuous corners),
+ * with more of the bar's tint (Edward, 7 Dec): a menu holds lines of words over the page, and at
+ * the bar's 70% the chart's lime line ran through them. The references' menus are as dense:
+ * the page under them reads only as soft shapes.
+ */
+const MENU_GLASS = { ...NO_TUNE, lift: '0 0 0 transparent', rim: 'none', tint: 0.86, tintRgb: [44 / 255, 44 / 255, 42 / 255] as [number, number, number] };
 const web = Platform.OS === 'web';
 /** The outline of a w × h box whose right edge is at dx + w: a pill's round ends while it's the pill, iOS's continuous corners once it's a panel. */
 function menuPath(dx: number, w: number, h: number, r: number) {
