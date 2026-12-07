@@ -4,7 +4,8 @@ import { tapActiveTab } from './tabTop';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { useReduceMotion } from './stepMotion';
-import { needsYou } from '../logic/claims';
+import { needsYou, settlementDue } from '../logic/claims';
+import { useNow } from '../state/useNow';
 import { useClaims } from '../state/useClaims';
 import { color, fontFamily, type } from '../theme/tokens';
 import { TAB_PILL, useTabSpace } from './Chrome';
@@ -45,7 +46,11 @@ export function TabBar() {
   const { pillBottom } = useTabSpace();
   const native = Platform.OS === 'ios' && isLiquidGlassAvailable();
   const Shell = native ? GlassView : View;
-  const todo = useClaims().filter(needsYou).length;
+  // What needs you on Claims: claims to send or ask about, and on settlement day, the
+  // settlement to check (its reminder, now that Today doesn't carry a card for it).
+  const claims = useClaims();
+  const now = useNow();
+  const todo = claims.filter(needsYou).length + (settlementDue(claims, now) ? 1 : 0);
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: pillBottom }]}>
       <Shell style={[styles.pill, native ? null : FROSTED]} {...(native ? { glassEffectStyle: 'regular' as const, isInteractive: true } : {})}>

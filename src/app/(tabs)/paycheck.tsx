@@ -90,8 +90,9 @@ export default function Claims() {
             // Always lit (Edward, 6 Dec: keep the glow): owed is money earned, and nothing owed means
             // every claim was paid, which is lime's meaning too; grey read as nothing there.
             // The settlement scan in the total's foot (Edward, 6 Dec): from Claims a scan checks
-            // every open claim, Needs you as well as Waiting on pay, so it acts on this total.
-            action={checkable ? { label: 'Scan settlement', icon: (c) => <CameraIcon c={c} size={18} />, onPress: () => router.push('/settlement') } : undefined}
+            // every open claim, Needs you as well as Waiting on pay, so it acts on this total. It
+            // opens the camera, as it says (Edward, 6 Dec: it opened a page with another Scan on it).
+            action={checkable ? { label: 'Scan settlement', icon: (c) => <CameraIcon c={c} size={18} />, onPress: () => router.push('/settlement?go=scan') } : undefined}
           />
         </>
       )}
@@ -163,7 +164,8 @@ function ClaimRow({ c, lit, twin }: { c: Claim; lit?: boolean; twin?: boolean })
       // (and the sheet's badge) already say it needs you.
       // "Paid $20.00" alone, in red, read as good news: say it's short.
       line={c.stage === 'short' && c.paid > 0 ? `Short · paid ${money(c.paid)}` : w.chip}
-      lineTone={flag ? 'flag' : undefined}
+      // Paid in lime, like its tile: lime is money that came in (Edward, 7 Dec).
+      lineTone={flag ? 'flag' : c.stage === 'paid' ? 'lime' : undefined}
       // When another claim has the same place, day and load, the time is what tells them apart
       // (Edward, 6 Dec), in the load's place: all three didn't fit on one line.
       meta={twin ? `${c.load.day} · ${clock(c.load.arrive)}` : no ? `${c.load.day} · Load ${no}` : c.load.day}

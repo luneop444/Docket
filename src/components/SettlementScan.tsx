@@ -36,11 +36,14 @@ export function SettlementScan({
   label,
   claims,
   onCancel,
+  onType,
   onConfirm,
 }: {
   label: string;
   claims: Claim[];
   onCancel: () => void;
+  /** Can't scan it: type the detention total instead (the camera opens straight from Claims). */
+  onType?: () => void;
   /** What the settlement paid each claim (0 = not on it); claims it couldn't look for. */
   onConfirm: (got: Record<string, number>, unmatched: string[]) => void;
 }) {
@@ -189,6 +192,7 @@ export function SettlementScan({
       onFile={chooseFile}
       onDone={() => void read(pages)}
       onClose={onCancel}
+      skip={onType ? { label: 'Type the total instead', onPress: onType } : undefined}
     />
   );
 }
