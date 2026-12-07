@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppStack } from '../components/AppStack';
+import { OnboardingHead } from '../components/Chrome';
 import { Squircles } from '../components/Squircles';
 import { TextWrap } from '../components/TextWrap';
 import { KeyboardDoneBar } from '../components/KeyboardDone';
@@ -63,6 +64,7 @@ export default function RootLayout() {
         <PhoneFrame>
           <StatusBar style={isDark ? 'light' : 'dark'} />
           <AppStack />
+          <OnboardingHead />
           <Overlays />
           <KeyboardDoneBar />
           <OnboardingGuard />
