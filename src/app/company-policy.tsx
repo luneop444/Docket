@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
 import { BackBar, Screen } from '../components/Chrome';
 import { CompanyMark } from '../components/CompanyMark';
 import { Tappable } from '../components/Tappable';
@@ -250,10 +250,20 @@ function Over({
   // Long enough for the marked wait, both free times running out, and a crossing nearby.
   const hrs = Math.max(4, Math.ceil(Math.max(wait * 1.5, Math.max(free, myFree) + 120, cross != null && cross < 600 ? cross + 60 : 0) / 60));
   const span = hrs * 60;
+  // Dollar gridlines on the right (reference: Edward's "My Budget" chart, 6 Dec): a scale to read
+  // the lines against. A round step so there are 2 or 3 lines under the higher line's end; the
+  // lines keep the full height, so the scale never squashes them.
   const top = Math.max(payFor(rate, free, span), payFor(myRate, myFree, span));
-  const x = (m: number) => (m / span) * W;
+  const step = [5, 10, 20, 25, 50, 100, 200, 250, 500].find((v) => top / v < 4) ?? 1000;
+  const grid = Array.from({ length: Math.floor(top / step) }, (_, i) => (i + 1) * step);
+  const gutter = 8 + 9 * money0(grid[grid.length - 1] ?? top).length;
+  const plot = W - gutter;
+  const x = (m: number) => (m / span) * plot;
   const y = (v: number) => H - 28 - (v / top) * (H - 40);
   const line = (r: number, f: number) => `M0 ${y(0)} L${x(f)} ${y(0)} L${x(span)} ${y(payFor(r, f, span))}`;
+  // Their line fades to the baseline in its own colour; yours stays a bare dashed line, so the
+  // two don't muddy each other where they cross.
+  const area = (r: number, f: number) => `${line(r, f)} L${x(span)} ${y(0)} Z`;
   const theirs = payFor(rate, free, wait);
   const mine = payFor(myRate, myFree, wait);
   // Their line carries the verdict for your usual wait, like the big number: lime when they'd pay
@@ -271,19 +281,35 @@ function Over({
       <View onLayout={(e) => setW(Math.floor(e.nativeEvent.layout.width))} style={{ height: H }}>
         {W ? (
           <Svg width={W} height={H}>
-            <Line x1={0} y1={y(0)} x2={W} y2={y(0)} stroke={color.line} strokeWidth={1} />
-            <Line x1={x(wait)} y1={8} x2={x(wait)} y2={y(0)} stroke={color.line} strokeWidth={1} strokeDasharray="3 3" />
+            <Defs>
+              <LinearGradient id="theirFill" x1="0" y1={y(top)} x2="0" y2={y(0)} gradientUnits="userSpaceOnUse">
+                <Stop offset="0" stopColor={theirC} stopOpacity={best ? 0.34 : 0.14} />
+                <Stop offset="1" stopColor={theirC} stopOpacity={0} />
+              </LinearGradient>
+            </Defs>
+            {grid.map((v) => (
+              <Line key={v} x1={0} y1={y(v)} x2={plot} y2={y(v)} stroke={color.line} strokeWidth={1} />
+            ))}
+            <Line x1={0} y1={y(0)} x2={plot} y2={y(0)} stroke={color.line} strokeWidth={1} />
+            {grid.map((v) => (
+              <SvgText key={v} x={W} y={y(v) + 4} fill={color.sub} fontFamily={AXIS.fontFamily} fontSize={AXIS.fontSize} textAnchor="end">
+                {money0(v)}
+              </SvgText>
+            ))}
             {Array.from({ length: hrs + 1 }, (_, h) => (
               <SvgText key={h} x={x(h * 60)} y={H - 6} fill={color.sub} fontFamily={AXIS.fontFamily} fontSize={AXIS.fontSize} textAnchor={h === 0 ? 'start' : h === hrs ? 'end' : 'middle'}>
                 {`${h}h`}
               </SvgText>
             ))}
-            {/* Yours dashed and darker, theirs solid white: told apart by pattern, not only by shade
+            <Path d={area(rate, free)} fill="url(#theirFill)" />
+            {/* Your usual wait: a dashed rule from the top to the baseline, both amounts ringed on it. */}
+            <Line x1={x(wait)} y1={y(top)} x2={x(wait)} y2={y(0)} stroke={color.sub} strokeWidth={1.5} strokeDasharray="4 4" />
+            {/* Yours dashed and darker, theirs solid: told apart by pattern, not only by shade
                 (Edward, 3 Dec: the two greys were too close). */}
             <Path d={line(myRate, myFree)} stroke={mineC} strokeWidth={3} strokeDasharray="6 5" fill="none" strokeLinejoin="round" strokeLinecap="round" />
             <Path d={line(rate, free)} stroke={theirC} strokeWidth={3} fill="none" strokeLinejoin="round" strokeLinecap="round" />
-            <Circle cx={x(wait)} cy={y(mine)} r={4.5} fill={mineC} />
-            <Circle cx={x(wait)} cy={y(theirs)} r={4.5} fill={theirC} />
+            <Circle cx={x(wait)} cy={y(mine)} r={5.5} fill={color.slab} stroke={mineC} strokeWidth={2.5} />
+            <Circle cx={x(wait)} cy={y(theirs)} r={5.5} fill={color.slab} stroke={theirC} strokeWidth={2.5} />
           </Svg>
         ) : null}
       </View>
