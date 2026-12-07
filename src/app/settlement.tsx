@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image, StyleSheet, View } from 'react-native';
-import { BackBar, Screen } from '../components/Chrome';
+import { BackBar, PageTitle, Screen } from '../components/Chrome';
 import { Chip } from '../components/Chip';
 import { SettlementScan } from '../components/SettlementScan';
 import { SEAT } from '../components/sampleCab';
@@ -128,7 +128,9 @@ export default function Settlement() {
   const owedText = money(owed);
   return (
     <Screen header={<BackBar fallback="Today" onPress={back} />}>
-      <T v="h2">Check your settlement</T>
+      <PageTitle text="Check your settlement">
+        <T v="h2">Check your settlement</T>
+      </PageTitle>
       <Gap h={12} />
       {/* What Docket is looking for leads, like the total on Claims. */}
       <T v="bodySmall" c={color.sub}>Looking for</T>
@@ -208,7 +210,9 @@ function Answer({ r, claims, onDone }: { r: Result; claims: Claim[]; onDone: () 
 
   return (
     <Screen header={<BackBar label="Claims" onPress={onDone} />}>
-      <T v="h2">{`${r.label} settlement`}</T>
+      <PageTitle text={`${r.label} settlement`}>
+        <T v="h2">{`${r.label} settlement`}</T>
+      </PageTitle>
       <Gap h={16} />
       {/* The answer first. All paid: the solid lime card. Short: plain, with the gap in red. */}
       <GlowCard tone={short > 0 ? 'plain' : 'paid'}>

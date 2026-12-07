@@ -4,7 +4,7 @@
  */
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useIsFocused, useNavigation, usePathname } from 'expo-router';
-import { createContext, isValidElement, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createContext, isValidElement, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   Animated,
   Easing,
@@ -89,7 +89,8 @@ export function TopBar({ trailing, title }: { trailing?: ReactNode; title?: stri
   return (
     <>
       <TopSafe />
-      <View style={styles.topbar}>
+      {/* The row is the title's place in the page (measured from the page's top). */}
+      <PageTitle text={title ?? ''} style={styles.topbar}>
         {/* Same as every other tab's title (PageHead), so the title doesn't change size as you switch tabs. */}
         {title ? (
           <Text accessibilityRole="header" style={[type.bodyStrong, styles.pageTitle]}>
@@ -99,7 +100,7 @@ export function TopBar({ trailing, title }: { trailing?: ReactNode; title?: stri
           <Wordmark />
         )}
         <View style={styles.trailing}>{trailing}</View>
-      </View>
+      </PageTitle>
     </>
   );
 }
@@ -303,13 +304,13 @@ export function PageHead({ title, right }: { title: string; right?: string }) {
   return (
     <>
       <TopSafe />
-      <View style={styles.pagehead}>
+      <PageTitle text={title} style={styles.pagehead}>
         {/* The screen's name is its heading, so a screen reader can find it (WCAG 2.4.6, 1.3.1). */}
         <Text accessibilityRole="header" style={[type.bodyStrong, styles.pageTitle]}>
           {title}
         </Text>
         {right ? <T v="bodyTiny">{right}</T> : null}
-      </View>
+      </PageTitle>
     </>
   );
 }
@@ -323,6 +324,26 @@ export function PageHead({ title, right }: { title: string; right?: string }) {
 // this is a plain frame.
 function Push({ children }: { step?: number; children: ReactNode }) {
   return <View style={styles.flex}>{children}</View>;
+}
+
+/**
+ * Where the page's title sits in its content, so the Screen can keep the title in view once it
+ * scrolls under the top (Edward, 6 Dec, iOS Settings: the large title scrolls away and the same
+ * name stays, small and centred, at the top).
+ */
+const TitleCtx = createContext<((text: string, y: number, h: number) => void) | null>(null);
+
+/**
+ * The page's title: wrap the heading in it, as the first thing in the page's content, with the
+ * name to keep at the top once it has scrolled away.
+ */
+export function PageTitle({ text, children, style }: { text: string; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const report = useContext(TitleCtx);
+  return (
+    <View style={style} onLayout={text ? (e) => report?.(text, e.nativeEvent.layout.y, e.nativeEvent.layout.height) : undefined}>
+      {children}
+    </View>
+  );
 }
 
 /** Header + scrolling content + optional pinned footer. */
@@ -375,7 +396,24 @@ export function Screen({
   const needsScroll = !viewH || !contentH || contentH - padBottom > viewH + 0.5;
   // Something is under the floating header once the first item scrolls up past its pills.
   const [under, setUnder] = useState(false);
+  // The page's title, small and centred at the top, once its own starts to go: under the back
+  // button's row on a pushed page (from then on the row hides what passes under it, as iOS's bar
+  // does), or a third of the way off the top on a tab, whose title sits in that row itself.
+  const [title, setTitle] = useState<{ text: string; y: number; h: number } | null>(null);
+  const [scrolledTitle, setScrolledTitle] = useState(false);
+  const report = useCallback((text: string, y: number, h: number) => {
+    setTitle((t) => (t && t.text === text && t.y === y && t.h === h ? t : { text, y, h }));
+  }, []);
+  const titleY = useRef(0);
+  const [titleIn] = useState(() => new Animated.Value(0));
+  const reduce = useReduceMotion();
+  const showTitle = !!title && needsScroll && scrolledTitle;
+  useEffect(() => {
+    Animated.timing(titleIn, { toValue: showTitle ? 1 : 0, duration: reduce ? 0 : 160, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+  }, [showTitle, reduce, titleIn]);
   const onScroll = (y: number) => {
+    titleY.current = y;
+    if (title) setScrolledTitle(over ? y > title.y - (top + BAR_H) + 2 : y > title.y + title.h / 3 - top);
     if (over) setUnder(y > UNDER_AT);
     onScrollY?.(y);
   };
@@ -402,11 +440,13 @@ export function Screen({
           scrollEnabled={needsScroll}
           onLayout={(e) => setViewH(e.nativeEvent.layout.height)}
           onContentSizeChange={(_, h) => setContentH(h)}
-          onScroll={onScrollY || over ? (e) => onScroll(e.nativeEvent.contentOffset.y) : undefined}
-          scrollEventThrottle={onScrollY || over ? 16 : undefined}
+          onScroll={(e) => onScroll(e.nativeEvent.contentOffset.y)}
+          scrollEventThrottle={16}
         >
-          {inline ? <View style={styles.inlineHead}>{header}</View> : null}
-          {children}
+          <TitleCtx.Provider value={report}>
+            {inline ? <View style={styles.inlineHead}>{header}</View> : null}
+            {children}
+          </TitleCtx.Provider>
         </BandScrollView>
         {overlay}
         {footer ? (
@@ -435,12 +475,32 @@ export function Screen({
         locations={[0, top / (top + TOP_FADE), 1]}
         style={[styles.topFade, { height: top + TOP_FADE }]}
       />
+      {/* With the title kept at the top, the fade reaches down past its row too, so what scrolls
+          under the title doesn't run through its letters. */}
+      {title ? (
+        <Animated.View pointerEvents="none" style={[styles.topFade, { height: top + BAR_H + TOP_FADE, opacity: titleIn }]}>
+          <LinearGradient
+            colors={[color.canvas, color.canvas, `${color.canvas}00`]}
+            locations={[0, (top + BAR_H * 0.7) / (top + BAR_H + TOP_FADE), 1]}
+            style={styles.flex}
+          />
+        </Animated.View>
+      ) : null}
+      {title ? (
+        <Animated.View pointerEvents="none" aria-hidden style={[styles.keptTitle, { top, height: BAR_H, opacity: titleIn }]}>
+          <Text numberOfLines={1} style={[type.bodyStrong, { color: color.ink }]}>
+            {title.text}
+          </Text>
+        </Animated.View>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   headFront: { zIndex: 30 },
+  // Centred on the screen, clear of the back pill on the left (as wide as on the right).
+  keptTitle: { position: 'absolute', left: 0, right: 0, zIndex: 29, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 104 },
   flex: { flex: 1 },
   screen: { flex: 1, backgroundColor: color.canvas, overflow: 'hidden' },
   scroll: { paddingHorizontal: 20, paddingBottom: PAD_BOTTOM },
