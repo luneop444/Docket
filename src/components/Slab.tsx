@@ -1,11 +1,13 @@
 import { Children, createContext, isValidElement, useContext, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Animated, Modal, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Animated, Easing, Modal, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { color, paidGlow, radius, type } from '../theme/tokens';
 import { EdgeLight } from './EdgeLight';
 import { RollText } from './RollText';
 import { Swap } from './Swap';
 import { CheckIcon, ChevronDown, ChevronRight, PencilIcon } from './Icons';
-import { LiquidPane } from './LiquidPane';
+import { LiquidPane, PANE_RIM } from './LiquidPane';
+import { tick } from '../logic/haptics';
+import { useReduceMotion } from './stepMotion';
 import { GlassTuneCtx, NO_TUNE } from './backdrop';
 import { LiquidGroup, LiquidPill } from './LiquidGlass';
 import { Tappable } from './Tappable';
@@ -377,78 +379,98 @@ export function GlassPill({
 
 /**
  * A glass pill that opens a menu of views (Edward, 6 Dec: a dropdown, like his "Monthly"
- * reference; a segmented row was too much on the card). The menu is frosted glass under the
- * pill, the chosen one ticked; a tap outside or Escape closes it.
+ * reference). As on iOS 26, the pill becomes the menu: the glass grows out of it, held at its
+ * top right, and shrinks back into it when the menu closes (MacStories' iOS 26 review: buttons
+ * morph into menus; WWDC25 "Build a SwiftUI app with the new design": menus flow out of Liquid
+ * Glass controls). The chosen view is ticked on the leading edge, and the rows are one group, so
+ * no rules between them (HIG, Menus). A tap outside, or Escape, closes it.
  */
 export function GlassMenu<K extends string>({ options, value, onChange, name }: { options: { k: K; label: string }[]; value: K; onChange: (k: K) => void; name: string }) {
   const [open, setOpen] = useState(false);
-  const [at, setAt] = useState({ x: 0, y: 0 });
+  const [from, setFrom] = useState({ x: 0, y: 0, w: 0, h: 0 });
   const anchor = useRef<ComponentRef<typeof View>>(null);
-  const [show] = useState(() => new Animated.Value(0));
+  const [p] = useState(() => new Animated.Value(0));
+  const reduce = useReduceMotion();
   const current = options.find((o) => o.k === value)?.label ?? '';
+  const menuH = MENU_PAD * 2 + MENU_ROW * options.length;
   const openMenu = () => {
     anchor.current?.measureInWindow((x, y, w, h) => {
-      setAt({ x: x + w, y: y + h + 6 });
+      setFrom({ x, y, w, h });
       setOpen(true);
-      show.setValue(0);
-      Animated.spring(show, { toValue: 1, useNativeDriver: false, speed: 22, bounciness: 3 }).start();
+      p.setValue(reduce ? 1 : 0);
+      if (!reduce) Animated.spring(p, { toValue: 1, useNativeDriver: false, speed: 14, bounciness: 5 }).start();
     });
   };
-  const close = () => setOpen(false);
+  const close = () => {
+    if (reduce) return setOpen(false);
+    Animated.timing(p, { toValue: 0, duration: 200, easing: Easing.inOut(Easing.cubic), useNativeDriver: false }).start(() => setOpen(false));
+  };
+  // The shape: the pill's size and roundness at 0, the menu's at 1, its top right held still.
+  const w = p.interpolate({ inputRange: [0, 1], outputRange: [from.w, MENU_W] });
+  const h = p.interpolate({ inputRange: [0, 1], outputRange: [from.h, menuH] });
+  const r = p.interpolate({ inputRange: [0, 1], outputRange: [from.h / 2, MENU_R] });
+  // The rows come in once the glass is nearly full size, so no word shows half cut off by its edge.
+  const rows = p.interpolate({ inputRange: [0.8, 1], outputRange: [0, 1], extrapolate: 'clamp' });
+  const label = p.interpolate({ inputRange: [0, 0.3], outputRange: [1, 0], extrapolate: 'clamp' });
   return (
     <>
-      <View ref={anchor} collapsable={false}>
-        <GlassPill
-          label={current}
-          trail={<ChevronDown c={color.ink} size={11} />}
-          onPress={openMenu}
-          name={`${name}: ${current}`}
-          popup
-          expanded={open}
-        />
+      {/* While open, the pill is the menu, so its place stays empty rather than showing it twice. */}
+      <View ref={anchor} collapsable={false} style={open && styles.gone}>
+        <GlassPill label={current} trail={<ChevronDown c={color.ink} size={11} />} onPress={openMenu} name={`${name}: ${current}`} popup expanded={open} />
       </View>
       <Modal transparent visible={open} onRequestClose={close} animationType="none">
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessible={false} />
-        <Animated.View
+        <View
           accessibilityRole="menu"
           accessibilityLabel={name}
-          style={[
-            styles.menu,
-            // Grows from the pill; no fade, since a fading ancestor switches the glass's blur off.
-            { top: at.y, left: at.x - MENU_W, transform: [{ scale: show.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] },
-          ]}
+          style={[styles.menu, { top: from.y, left: from.x + from.w - MENU_W, width: MENU_W, height: menuH }]}
+          pointerEvents="box-none"
         >
-          {/* The app's frosted glass (as Your times), blurring what's under it. */}
-          <LiquidPane radius={MENU_R} />
-          {options.map((o) => (
-            <View key={o.k}>
-              {/* One group, so no rules between rows: Apple separates groups, not items (HIG, Menus). */}
-              <Tappable
-                accessibilityRole="menuitem"
-                accessibilityState={{ checked: o.k === value }}
-                aria-checked={o.k === value}
-                accessibilityLabel={o.label}
-                onPress={() => {
-                  onChange(o.k);
-                  close();
-                }}
-                highlight="wash"
-                style={styles.menuRow}
-              >
-                <View style={styles.menuCheck}>{o.k === value ? <CheckIcon c={color.ink} size={13} /> : null}</View>
-                <Text numberOfLines={1} style={[type.body, { color: color.ink, flex: 1 }]}>
-                  {o.label}
-                </Text>
-              </Tappable>
-            </View>
-          ))}
-        </Animated.View>
+          {/* The growing glass, pinned to the top right. No fade on it: a fading ancestor switches
+              the frost's blur off. */}
+          <Animated.View style={[styles.menuGlass, { width: w, height: h, borderRadius: r }]}>
+            <LiquidPane rim={false} />
+            {/* The pill's own label, where it was, gone as the menu opens. */}
+            <Animated.View style={[styles.menuPillLabel, { height: from.h, opacity: label }]} pointerEvents="none">
+              <Text style={[type.labelSmall, { color: color.ink }]}>{current}</Text>
+              <ChevronDown c={color.ink} size={11} />
+            </Animated.View>
+            <Animated.View style={[styles.menuRows, { width: MENU_W, height: menuH, opacity: rows }]}>
+              {options.map((o) => (
+                <Tappable
+                  key={o.k}
+                  accessibilityRole="menuitem"
+                  accessibilityState={{ checked: o.k === value }}
+                  aria-checked={o.k === value}
+                  accessibilityLabel={o.label}
+                  onPress={() => {
+                    tick();
+                    onChange(o.k);
+                    close();
+                  }}
+                  // A grey band under the finger, as a menu row's: lime would read as the chosen one.
+                  highlight="none"
+                  style={({ pressed }) => [styles.menuRow, pressed && styles.menuRowOn]}
+                >
+                  <View style={styles.menuCheck}>{o.k === value ? <CheckIcon c={color.ink} size={13} /> : null}</View>
+                  <Text numberOfLines={1} style={[type.body, { color: color.ink, flex: 1 }]}>
+                    {o.label}
+                  </Text>
+                </Tappable>
+              ))}
+            </Animated.View>
+            {/* The rims follow the shape as it grows. */}
+            <Animated.View style={[styles.menuRim, { borderRadius: r }]} pointerEvents="none" />
+          </Animated.View>
+        </View>
       </Modal>
     </>
   );
 }
 const MENU_W = 220;
 const MENU_R = radius.card;
+const MENU_ROW = 44;
+const MENU_PAD = 6;
 
 export function GlowCard({ children, tone = 'lit', style }: { children: ReactNode; tone?: 'lit' | 'plain' | 'paid'; style?: StyleProp<ViewStyle> }) {
   return (
@@ -474,9 +496,15 @@ const styles = StyleSheet.create({
   // read as sliding off the card. Left-aligned with the label and figure: one edge, not two.
   withAction: { paddingBottom: 24 },
   editWrap: { height: 32 },
-  menu: { position: 'absolute', width: MENU_W, borderRadius: MENU_R, borderCurve: 'continuous', overflow: 'hidden', paddingVertical: 4, transformOrigin: 'top right', boxShadow: '0 12px 32px rgba(0,0,0,0.45)' },
-  menuRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingRight: 16 },
+  menu: { position: 'absolute' },
+  menuGlass: { position: 'absolute', top: 0, right: 0, overflow: 'hidden', borderCurve: 'continuous', boxShadow: '0 12px 32px rgba(0,0,0,0.45)' },
+  menuPillLabel: { position: 'absolute', top: 0, right: 0, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  menuRows: { position: 'absolute', top: 0, right: 0, paddingVertical: MENU_PAD },
+  menuRim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, boxShadow: PANE_RIM },
+  menuRow: { height: MENU_ROW, flexDirection: 'row', alignItems: 'center', paddingRight: 16 },
+  menuRowOn: { backgroundColor: 'rgba(255,255,255,0.12)' },
   menuCheck: { width: 40, alignItems: 'center' },
+  gone: { opacity: 0 },
   // SF Symbols' pencil before the label, as iOS pairs an icon with a button's word.
   editLabel: { height: 32, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 5 },
   go: { alignItems: 'center', justifyContent: 'center' },
