@@ -10,7 +10,7 @@ import Svg, { Path as SvgPath } from 'react-native-svg';
 import { SQUIRCLE_RATIO, squircleExtent } from '../logic/squircle';
 import { tick } from '../logic/haptics';
 import { useReduceMotion } from './stepMotion';
-import { GlassTuneCtx, NO_TUNE } from './backdrop';
+import { GlassTuneCtx, NO_TUNE, ON_DARK_TINT } from './backdrop';
 import { LiquidGroup, LiquidPill } from './LiquidGlass';
 import { Tappable } from './Tappable';
 import { MARK_W } from './CompanyMark';
@@ -110,7 +110,8 @@ export const slabGap: ViewStyle = { gap: 10 };
  * the creator's highlight, not Uber's UI. Every row has the same text grid: the title, then one short line with
  * the figure on its right, then (optionally) one quieter line. No line wraps.
  */
-const RAIL = 76;
+/** The drawn art's tile (ClaimArt and the like). */
+const THUMB = 48;
 
 /**
  * Rows after the first draw a hairline over themselves, starting where the text starts, as iOS
@@ -179,7 +180,7 @@ export function RailRow({
         const ink = lit ? color.onSignal : null;
         return (
           <>
-          {i > 0 ? <View style={[styles.railLine, { left: plate ? 20 + MARK_W + 10 : RAIL + 10 }]} pointerEvents="none" /> : null}
+          {i > 0 ? <View style={[styles.railLine, { left: plate ? 20 + MARK_W + 10 : 20 + THUMB + 14 }]} pointerEvents="none" /> : null}
           <View style={plate ? styles.thumbPlate : styles.thumb}>{pic}</View>
           <View style={styles.body}>
             {/* Names and dates can take a second line; cut short, "J.B. Hunt …" or "Load 482…" loses
@@ -188,13 +189,15 @@ export function RailRow({
                 the weight and the name is regular, as in the pay chart's legend; without one, the
                 name is the row's one bold. */}
             <Text numberOfLines={2} style={[figure ? type.body : type.bodyStrong, { color: ink ?? color.ink }]}>{title}</Text>
+            {line ? (
             <Text
               numberOfLines={1}
               style={[type.bodySmall, { color: ink ?? (lineTone === 'flag' ? color.flag : lineTone === 'lime' ? color.signal : lineTone === 'ink' ? color.ink : color.sub) }]}
             >
-              {line ?? ''}
+              {line}
             </Text>
-            {meta ? <Text numberOfLines={2} style={[type.bodyTiny, { color: ink ?? color.sub }]}>{meta}</Text> : null}
+            ) : null}
+            {meta ? <Text numberOfLines={2} style={[type.bodySmall, { color: ink ?? color.sub }]}>{meta}</Text> : null}
           </View>
           {/* The figure is its own right-hand column, centred on the row (Luna, 1 Dec): on the status
               line it crowded the words next to it ("By customer $7.25–30/hr"). The text column gives
@@ -296,7 +299,7 @@ function CardAction({ label, icon, onPress, strong }: { label: string; icon: (c:
         {w ? (
           <View style={styles.actionGlass} pointerEvents="none" {...NO_PICTURE}>
             {/* The app's glass, untuned: the same LiquidPill as the tab bar and header pills. */}
-            <GlassTuneCtx.Provider value={NO_TUNE}>
+            <GlassTuneCtx.Provider value={CARD_GLASS}>
               <LiquidGroup>
                 <LiquidPill w={w} h={ACTION_H} />
               </LiquidGroup>
@@ -334,7 +337,9 @@ export function TimesHead({ label = 'Your times', onEdit }: { label?: string; /*
 }
 
 /** Glass on a card: the sheet X's (no lift), since it sits on the card, not floating over it. */
-const ON_CARD = { ...NO_TUNE, lift: '0 0 0 transparent' };
+const ON_CARD = { ...NO_TUNE, ...ON_DARK_TINT, lift: '0 0 0 transparent' };
+/** Scan settlement's glass: on the card, the same clear glass as Edit (glassLook ON_DARK_TINT). */
+const CARD_GLASS = { ...NO_TUNE, ...ON_DARK_TINT };
 
 /**
  * The Edit pill: liquid glass, as the sheets' X is (Edward, 6 Dec: it was a flat grey pill). The
@@ -658,12 +663,14 @@ const styles = StyleSheet.create({
   plainAmount: { paddingBottom: 20 },
   glow: { padding: 20, paddingBottom: 30, borderRadius: 32, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab },
   paid: { backgroundColor: color.signal, paddingBottom: 20 },
-  rail: { borderRadius: 24, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab },
+  rail: { borderRadius: 32, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab },
   // 20 in on the right, as every card's content is (it was 14, so the chevrons sat 6pt right of
   // the "Your company" card's above them, Edward, 3 Dec).
   railRow: { flexDirection: 'row', alignItems: 'center', minHeight: 84, paddingRight: 20, paddingVertical: 8, gap: 10 },
   thumbPlate: { paddingLeft: 20 },
   railLine: { position: 'absolute', top: 0, right: 20, height: 1, backgroundColor: color.line },
-  thumb: { width: RAIL, alignItems: 'center', justifyContent: 'center' },
+  // Drawn art starts 20 in, the edge every card's words and pills start on: centred in a 76 column
+  // it sat 6pt left of the total card's label and pill right above it (measured, 7 Dec).
+  thumb: { paddingLeft: 20, marginRight: 4, alignItems: 'center', justifyContent: 'center' },
   money: { fontVariant: ['tabular-nums'], fontSize: 17, flexShrink: 0, textAlign: 'right' },
 });
