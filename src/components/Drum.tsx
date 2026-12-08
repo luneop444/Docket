@@ -188,6 +188,8 @@ const styles = StyleSheet.create({
   row: { height: DRUM_ROW, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   num: { ...type.numberS, color: color.ink, fontVariant: ['tabular-nums'], textAlign: 'center' },
   numWithUnit: { minWidth: 30, textAlign: 'right' },
-  unit: { ...type.bodyStrong, color: color.ink, minWidth: 34 },
+  // A unit sits back from its number, as "/hr" in the rate field: regular and grey. It was
+  // semibold, heavier than the digits beside it (Edward, 7 Dec).
+  unit: { ...type.body, color: color.sub, minWidth: 34 },
   unitOff: { color: color.photoClear },
 });

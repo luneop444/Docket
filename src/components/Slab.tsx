@@ -181,7 +181,10 @@ export function RailRow({
           <View style={styles.body}>
             {/* Names and dates can take a second line; cut short, "J.B. Hunt …" or "Load 482…" loses
                 the very thing you'd look for. */}
-            <Text numberOfLines={2} style={[type.bodyStrong, { color: ink ?? color.ink }]}>{title}</Text>
+            {/* One emphasis per row (Edward, 7 Dec: too much bold): with a figure, the figure carries
+                the weight and the name is regular, as in the pay chart's legend; without one, the
+                name is the row's one bold. */}
+            <Text numberOfLines={2} style={[figure ? type.body : type.bodyStrong, { color: ink ?? color.ink }]}>{title}</Text>
             <Text
               numberOfLines={1}
               style={[type.bodySmall, { color: ink ?? (lineTone === 'flag' ? color.flag : lineTone === 'lime' ? color.signal : lineTone === 'ink' ? color.ink : color.sub) }]}

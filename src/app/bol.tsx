@@ -173,14 +173,16 @@ export default function SnapBol() {
       <T v="bodySmall">Docket checks the in and out times the facility wrote against yours.</T>
       <Gap h={16} />
       <Card>
+        {/* As the claim sheet's rows: the label grey, the time white, both regular (Edward, 7 Dec:
+            both sides bold was two emphases in one row). */}
         <Row base style={styles.timeRow}>
-          <T v="bodyStrong" style={styles.flex}>Arrived</T>
-          <T v="bodyStrong">{arrive != null ? clock(arrive) : 'Not timed'}</T>
+          <T v="body" c={color.sub} style={styles.flex}>Arrived</T>
+          <T v="body" c={color.ink}>{arrive != null ? clock(arrive) : 'Not timed'}</T>
         </Row>
         <View style={styles.rule} />
         <Row base style={styles.timeRow}>
-          <T v="bodyStrong" style={styles.flex}>Left</T>
-          <T v="bodyStrong">{clock(leave)}</T>
+          <T v="body" c={color.sub} style={styles.flex}>Left</T>
+          <T v="body" c={color.ink}>{clock(leave)}</T>
         </Row>
       </Card>
       <Gap h={24} />

@@ -119,7 +119,7 @@ export default function History() {
                 {places.map((p) => (
                   <ListRow key={p.name} accessibilityLabel={`${p.name}, ${p.visits} stop${p.visits > 1 ? 's' : ''}, usually ${dur(p.wait)}`}>
                     <View style={styles.body}>
-                      <T v="bodyStrong">{p.name}</T>
+                      <T v="body">{p.name}</T>
                       <T v="bodyTiny">
                         {`${p.visits} stop${p.visits > 1 ? 's' : ''}`}
                         {p.pastFree ? ` · ${p.pastFree} past free time` : ''}
@@ -162,7 +162,7 @@ function StopCard({ r, onRemove, onFix }: { r: StopRow; onRemove: () => void; on
   return (
     <Card flagged={long}>
       <Row base>
-        <T v="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>{h.place}</T>
+        <T v={long ? 'bodyStrong' : 'body'} numberOfLines={1} style={{ flex: 1 }}>{h.place}</T>
         {long ? null : <T v="numberS">{money(owed)}</T>}
       </Row>
       <T v="bodyTiny">
