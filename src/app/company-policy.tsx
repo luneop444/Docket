@@ -427,12 +427,14 @@ function Over({
       {/* The amounts at your usual wait sit here, as a table, not on the chart: on it they sat on
           the lines and needed an outline (Edward, 3 Dec). */}
       {/* The row for a line that's off fades back, so the key matches the chart; its amount stays readable. */}
-      {/* Scannable as a table (Edward, 7 Dec): who in bold, what they pay at your wait large on
-          the right, and the rule that makes it small under the name, not one long line. */}
+      {/* Scannable as a table (Edward, 7 Dec): who, what they pay at your wait large on the right,
+          and the rule that makes it small under the name. The name is regular: the amount is the
+          row's answer and carries its weight; the key already tells the lines apart (Edward,
+          7 Dec: too much bold). */}
       <View style={[styles.legend, !showTheirs && styles.off]}>
         <View style={[styles.key, { backgroundColor: theirC }]} />
         <View style={styles.flex}>
-          <T v="bodyStrong" c={color.ink} numberOfLines={1}>{name}</T>
+          <T v="body" c={color.ink} numberOfLines={1}>{name}</T>
           <T v="bodyTiny">{`${rateText} ${when}`}</T>
         </View>
         <Text style={[type.numberS, styles.amount, { color: theirC }]}>{money0(theirs)}</Text>
@@ -441,7 +443,7 @@ function Over({
       <View style={[styles.legend, !showMine && styles.off]}>
         <View style={[styles.key, { backgroundColor: mineC }]} />
         <View style={styles.flex}>
-          <T v="bodyStrong" c={color.ink}>Yours</T>
+          <T v="body" c={color.ink}>Yours</T>
           <T v="bodyTiny">{`${price(myRate)}/hr after ${hours(myFree)} free`}</T>
         </View>
         <Text style={[type.numberS, styles.amount, { color: color.ink }]}>{money0(mine)}</Text>
