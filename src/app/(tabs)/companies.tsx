@@ -224,26 +224,35 @@ export default function Companies() {
         accessibilityLabel={`Your company, ${s.company ?? ''}, ${rate}, ${rulesLine}`}
         accessibilityHint="Opens your rules"
         onPress={() => router.push('/rules')}
+        opens
         style={[styles.tile, paidGlow?.card]}
       >
-        <EdgeLight at={0.55} to={1} small />
-        <View style={styles.tileWho}>
-          {logo ? (
-            <CompanyMark name={s.company as string} />
-          ) : (
-            // No logo on file (a company typed in, or none picked yet): the name stands in.
-            <T v="bodyStrong" numberOfLines={1} style={!s.company && { color: color.sub }}>
-              {s.company ?? 'Your company'}
-            </T>
-          )}
-        </View>
-        <Gap h={14} />
-        <Figure text={rateWord} unit="/hr" style={[type.numberL, styles.tileFigure]} />
-        <Gap h={2} />
-        <T v="bodySmall" c={color.sub}>{rulesLine}</T>
-        <View pointerEvents="none" style={styles.tileChevron}>
-          <ChevronRight size={24} c={color.ink} />
-        </View>
+        {/* On the press's lime the words flip to ink, as on every lit surface (Tappable). */}
+        {({ lit }) => {
+          const ink = lit ? color.onSignal : null;
+          return (
+            <>
+            <EdgeLight at={0.55} to={1} small />
+            <View style={styles.tileWho}>
+              {logo ? (
+                <CompanyMark name={s.company as string} />
+              ) : (
+                // No logo on file (a company typed in, or none picked yet): the name stands in.
+                <T v="bodyStrong" numberOfLines={1} style={[!s.company && { color: color.sub }, ink ? { color: ink } : null]}>
+                  {s.company ?? 'Your company'}
+                </T>
+              )}
+            </View>
+            <Gap h={14} />
+            <Figure text={rateWord} unit="/hr" style={[type.numberL, styles.tileFigure, ink ? { color: ink } : null]} />
+            <Gap h={2} />
+            <T v="bodySmall" c={ink ?? color.sub}>{rulesLine}</T>
+            <View pointerEvents="none" style={styles.tileChevron}>
+              <ChevronRight size={24} c={ink ?? color.ink} />
+            </View>
+            </>
+          );
+        }}
       </Tappable>
 
       <Gap h={32} />

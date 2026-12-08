@@ -24,6 +24,8 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
  */
 export const MIN_LIT_MS = 150;
 const native = Platform.OS !== 'web';
+/** How long a row that opens a screen stays lit after acting: past the push, so it never fades in view. */
+const OPEN_HOLD_MS = 650;
 
 /**
  * Touch feedback for anything you tap, made for fingers, not a mouse:
@@ -45,8 +47,15 @@ export function Tappable({
   onPressOut,
   onPress,
   instant = false,
+  opens = false,
   ...rest
 }: Omit<PressableProps, 'style' | 'children'> & {
+  /**
+   * The press opens another screen (a list row): the lime stays up while the new screen slides
+   * over, as an iOS table cell stays selected, instead of fading in view. Fading under the push
+   * read as a muddy olive flash (Edward, 7 Dec).
+   */
+  opens?: boolean;
   /** Act on the press right away (steppers that repeat), not after MIN_LIT_MS. */
   instant?: boolean;
   style?: StyleProp<ViewStyle> | ((s: { pressed: boolean }) => StyleProp<ViewStyle>);
@@ -65,8 +74,10 @@ export function Tappable({
   // dark surface (or white on lime) mid-fade.
   const [isLit, setIsLit] = useState(false);
   const litAt = useRef(0);
+  const later = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const light = () => {
+    if (later.current) clearTimeout(later.current);
     lit.stopAnimation();
     lit.setValue(1);
     setIsLit(true);
@@ -110,7 +121,9 @@ export function Tappable({
       }}
       onPressOut={(e) => {
         setPressed(false);
-        unlight();
+        // A row that opens a screen waits for the press: a scroll that cancels it fades at once.
+        if (opens) later.current = setTimeout(unlight, 120);
+        else unlight();
         up();
         onPressOut?.(e);
       }}
@@ -119,6 +132,11 @@ export function Tappable({
         ((e) => {
           // Let the lime be seen first (MIN_LIT_MS), then act. A long press acts at once.
           const wait = MIN_LIT_MS - (Date.now() - litAt.current);
+          // Held through the push (about 500ms on iOS), then let go off screen.
+          if (opens) {
+            if (later.current) clearTimeout(later.current);
+            later.current = setTimeout(unlight, Math.max(0, wait) + OPEN_HOLD_MS);
+          }
           if (instant || wait <= 0 || highlight === 'none') onPress(e);
           else setTimeout(() => onPress(e), wait);
         })
