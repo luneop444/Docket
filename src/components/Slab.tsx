@@ -117,14 +117,14 @@ const RAIL = 76;
  * lists with a picture on each row do (Messages, Contacts) and as the app's own text lists do
  * (ListCard) (Edward, 6 Dec, from Claude's settings list).
  */
-const RailPos = createContext(0);
+const RailPos = createContext({ i: 0, n: 1 });
 
 export function RailList({ children }: { children: ReactNode }) {
   const items = Children.toArray(children).filter(isValidElement);
   return (
     <View style={styles.rail}>
       {items.map((child, i) => (
-        <RailPos.Provider key={child.key ?? i} value={i}>
+        <RailPos.Provider key={child.key ?? i} value={{ i, n: items.length }}>
           {child}
         </RailPos.Provider>
       ))}
@@ -167,9 +167,12 @@ export function RailRow({
   // "tap Sysco" works for Voice Control and VoiceOver reads what's on screen; anything more goes
   // in the hint. It read the figure before the line, out of the row's order.
   const label = accessibilityLabel ?? [title, line, meta, figure].filter(Boolean).join(', ');
-  const i = useContext(RailPos);
+  const { i, n } = useContext(RailPos);
+  // The card's 6pt top and bottom breathing room lives in the end rows, not the card, so a row's
+  // lime wash reaches the card's edge (Edward, 7 Dec: a dark strip showed round the lit row).
+  const ends = { paddingTop: i === 0 ? 14 : 8, paddingBottom: i === n - 1 ? 14 : 8, minHeight: 84 + (i === 0 ? 6 : 0) + (i === n - 1 ? 6 : 0) };
   return (
-    <Tappable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={accessibilityHint} onPress={onPress} give={1} opens style={styles.railRow}>
+    <Tappable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={accessibilityHint} onPress={onPress} give={1} opens style={[styles.railRow, ends]}>
       {/* On the lime wash the words flip to ink (Tappable: "flip the content to ink while lit"):
           white on lime read as nothing (Edward, 7 Dec). The art keeps its own tile. */}
       {({ lit }) => {
@@ -655,7 +658,7 @@ const styles = StyleSheet.create({
   plainAmount: { paddingBottom: 20 },
   glow: { padding: 20, paddingBottom: 30, borderRadius: 32, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab },
   paid: { backgroundColor: color.signal, paddingBottom: 20 },
-  rail: { borderRadius: 24, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab, paddingVertical: 6 },
+  rail: { borderRadius: 24, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab },
   // 20 in on the right, as every card's content is (it was 14, so the chevrons sat 6pt right of
   // the "Your company" card's above them, Edward, 3 Dec).
   railRow: { flexDirection: 'row', alignItems: 'center', minHeight: 84, paddingRight: 20, paddingVertical: 8, gap: 10 },
