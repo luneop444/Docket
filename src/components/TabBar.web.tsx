@@ -211,8 +211,13 @@ export function TabBar() {
     // Read before writing, so the frame doesn't lay the page out twice. The bar stretches about
     // its centre, so its box is worked out rather than read.
     const nr = nav.getBoundingClientRect(), xr = box.getBoundingClientRect();
+    // On-screen points per layout point: under 1 when a laptop's phone frame is scaled to fit
+    // the window. The lens is laid out in layout points and drawn where the screen shows it, so
+    // its box, corner and bend are scaled by it; unscaled, the lens was a fifth too big for its
+    // tab and showed "Com" of the next one (Edward, 7 Dec).
+    const zz = nav.offsetWidth ? nr.width / nav.offsetWidth : 1;
     const br = { left: nr.left - (nr.width * (sx - 1)) / 2, top: nr.top - (nr.height * (sy - 1)) / 2, width: nr.width * sx, height: nr.height * sy };
-    const pr = { left: nr.left + cx - lw / 2, top: nr.top + (TAB_PILL - lh) / 2, width: lw, height: lh };
+    const pr = { left: nr.left + (cx - lw / 2) * zz, top: nr.top + ((TAB_PILL - lh) / 2) * zz, width: lw * zz, height: lh * zz };
     bg.style.transform = st.stretch > 0.001 ? `scale(${sx}, ${sy})` : '';
     // The glow round the lens, slid and faded on the compositor.
     const bl = bloomRef.current;
@@ -255,9 +260,14 @@ export function TabBar() {
       }
     } else {
       const cr = p.p.el.getBoundingClientRect();
+      // The picture is in layout points; on a laptop the phone frame is scaled to fit the window
+      // (0.82 in a 1024 window), so screen points are turned into the picture's, and the picture
+      // is scaled back up to where the page is on screen (as LiquidGlass does). Without it the
+      // bar bent the page from the wrong place, lower the smaller the frame (Edward, 7 Dec).
+      const z = p.p.width ? cr.width / p.p.width : 1;
       // The slice holding the bar and everything its rim reads.
       const reach = glassReach(TAB_PILL);
-      const sl = sliceAt(p.p, br.top - cr.top - reach, TAB_PILL + reach * 2);
+      const sl = sliceAt(p.p, (br.top - cr.top) / z - reach, TAB_PILL + reach * 2);
       // Mid-switch a slice that still needs frosting waits (that holds the main thread, where the
       // lens is drawn); one frosted ahead of time (warm) goes straight in. The plain colour shows
       // till then.
@@ -289,8 +299,8 @@ export function TabBar() {
         if (err) pic.current = null;
       }
       if (p.slice === sl) {
-        pageOrigin = [cr.left, cr.top + sl.top];
-        pageSize = [p.p.width, sl.height];
+        pageOrigin = [cr.left, cr.top + sl.top * z];
+        pageSize = [p.p.width * z, sl.height * z];
       }
     }
     // Ready once both the page (just above) and the lens maps are in. Checking before handing
@@ -304,15 +314,15 @@ export function TabBar() {
       pillOrigin: [pr.left, pr.top] as [number, number],
       pillSize: [pr.width, pr.height] as [number, number],
       scale,
-      barK: glassK(TAB_PILL),
-      lensK: glassK(lh),
+      barK: glassK(TAB_PILL).map((k) => k * zz) as [number, number],
+      lensK: glassK(lh).map((k) => k * zz) as [number, number],
       chroma: GLASS_CHROMA,
       spec: SPEC,
       // No rim on the resting pill: inside the bar its bright top and dark bottom read as an
       // outline. It's told apart by its grey against the bar's white, as in iOS 26's tab bar.
       // Lifted into a lens it has the glass's full rim, as in the recording.
       pillSpec: SPEC * st.rim,
-      pillR: lr,
+      pillR: lr * zz,
       mag: st.mag,
       tabsBend: st.lift,
       tabsOrigin: [nr.left, nr.top] as [number, number],
@@ -327,7 +337,8 @@ export function TabBar() {
     // in the bar after a switch (Edward's recording, 4 Dec: Companies' logos under Claims):
     // Safari doesn't reliably keep a single WebGL frame, and can show the one before.
     g.bar.draw({ ...base, outOrigin: [br.left, br.top], outSize: [br.width, br.height], bufSize: [nr.width, nr.height], isPill: false });
-    g.pill.draw({ ...base, outOrigin: [xr.left + lx, xr.top + ly], outSize: [tw, LENS_CV_H], isPill: true });
+    // The lens canvas sits lx, ly into its box in layout points; on screen that's scaled by zz.
+    g.pill.draw({ ...base, outOrigin: [xr.left + lx * zz, xr.top + ly * zz], outSize: [tw * zz, LENS_CV_H * zz], bufSize: [tw, LENS_CV_H], isPill: true });
     // The content changed size (a section opened): its new picture comes once nothing scrolls.
     if (p && isStale(p.p.el)) takePicture.current();
   }, [scale, debug]);

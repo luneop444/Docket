@@ -12,6 +12,7 @@
  */
 import { color, protoColor } from '../theme/tokens';
 import { MOVE_EVENT } from './contentMove';
+import type { GlowSpec } from './EdgeLight';
 
 type Html2Canvas = (el: HTMLElement, o: Record<string, unknown>) => Promise<HTMLCanvasElement>;
 
@@ -215,36 +216,13 @@ export function isStale(el: HTMLElement): boolean {
   return !had || had.key !== keyOf(el);
 }
 
-/**
- * An inset glow faded by a vertical mask, painted into a canvas in the element's place: each
- * inset shadow drawn the way browsers draw one (the shadow of a frame around the clipped box),
- * then the mask's gradient keeps it from `from`% to full at `to`% down.
- */
-function paintGlow(e: HTMLElement, scale: number) {
-  let spec: { shadow: string; from: number; to: number };
-  try {
-    spec = JSON.parse(e.dataset.pictureglow ?? '');
-  } catch {
-    return;
-  }
-  const w = e.offsetWidth, h = e.offsetHeight;
-  const view = e.ownerDocument.defaultView;
-  if (!w || !h || !view) return;
-  const c = e.ownerDocument.createElement('canvas');
-  c.width = Math.round(w * scale);
-  c.height = Math.round(h * scale);
-  const g = c.getContext('2d');
-  if (!g) return;
-  g.scale(scale, scale);
-  const r = Math.min(parseFloat(view.getComputedStyle(e).borderTopLeftRadius) || 0, w / 2, h / 2);
-  const box = () => {
+/** Inset shadows drawn the way browsers draw them: the shadow of a frame round the clipped box. */
+function insetInto(g: CanvasRenderingContext2D, w: number, h: number, r: number, shadow: string, scale: number) {
+  const far = w + h + 200;
+  for (const m of shadow.matchAll(/inset\s+0(?:px)?\s+0(?:px)?\s+([\d.]+)px\s+(rgba?\([^)]*\))/g)) {
+    g.save();
     g.beginPath();
     g.roundRect(0, 0, w, h, r);
-  };
-  const far = w + h + 200;
-  for (const m of spec.shadow.matchAll(/inset\s+0(?:px)?\s+0(?:px)?\s+([\d.]+)px\s+(rgba?\([^)]*\))/g)) {
-    g.save();
-    box();
     g.clip();
     g.shadowColor = m[2];
     g.shadowBlur = parseFloat(m[1]) * scale;
@@ -257,17 +235,56 @@ function paintGlow(e: HTMLElement, scale: number) {
     g.fill('evenodd');
     g.restore();
   }
-  g.globalCompositeOperation = 'destination-in';
-  const fade = g.createLinearGradient(0, 0, 0, h);
-  fade.addColorStop(Math.min(1, spec.from / 100), 'rgba(0,0,0,0)');
-  fade.addColorStop(Math.min(1, Math.max(spec.from, spec.to) / 100), 'rgba(0,0,0,1)');
-  g.fillStyle = fade;
+}
+
+/**
+ * A card's light (EdgeLight's GlowSpec), painted in this page as the browser paints it: the fill
+ * rising from the bottom, the edge light and its white-hot part each faded by their mask, then
+ * the rim. Painted here, not in html2canvas's copy of the page: there a laptop's Chrome drew the
+ * inset shadows empty and the rest as a lime block (Edward, 7 Dec).
+ */
+function paintLight(spec: GlowSpec, w: number, h: number, r: number, scale: number): HTMLCanvasElement | null {
+  const make = () => {
+    const c = document.createElement('canvas');
+    c.width = Math.round(w * scale);
+    c.height = Math.round(h * scale);
+    const g = c.getContext('2d');
+    if (!g) return null;
+    g.scale(scale, scale);
+    return { c, g };
+  };
+  const out = make();
+  if (!out) return null;
+  const { g } = out;
+  g.save();
+  g.beginPath();
+  g.roundRect(0, 0, w, h, r);
+  g.clip();
+  const fill = g.createLinearGradient(0, 0, 0, h);
+  spec.fill.forEach((col, i) => fill.addColorStop(Math.min(1, Math.max(0, spec.stops[i] ?? 1)), col));
+  g.fillStyle = fill;
   g.fillRect(0, 0, w, h);
-  e.style.boxShadow = 'none';
-  e.style.maskImage = 'none';
-  e.style.setProperty('-webkit-mask-image', 'none');
-  c.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%';
-  e.appendChild(c);
+  g.restore();
+  const layer = (shadow: string, from: number | null, to: number) => {
+    const L = make();
+    if (!L) return;
+    insetInto(L.g, w, h, r, shadow, scale);
+    if (from != null) {
+      L.g.globalCompositeOperation = 'destination-in';
+      const fade = L.g.createLinearGradient(0, 0, 0, h);
+      fade.addColorStop(Math.min(1, from / 100), 'rgba(0,0,0,0)');
+      fade.addColorStop(Math.min(1, Math.max(from, to) / 100), 'rgba(0,0,0,1)');
+      L.g.fillStyle = fade;
+      L.g.fillRect(0, 0, w, h);
+    }
+    g.drawImage(L.c, 0, 0, w, h);
+    L.c.width = 0;
+    L.c.height = 0;
+  };
+  layer(spec.edge, spec.a, spec.b);
+  if (spec.hot) layer(spec.hot, spec.hotFrom, 100);
+  if (spec.rim) layer(spec.rim, null, 100);
+  return out.c;
 }
 
 async function take(el: HTMLElement, key: string, skip: Element | null, scene: PictureMode): Promise<PagePicture | null> {
@@ -291,6 +308,27 @@ async function take(el: HTMLElement, key: string, skip: Element | null, scene: P
   let shot: HTMLCanvasElement | null = null;
   if (scene !== 'page') shot = await paintScene(el, scale, scene === 'rest');
   else {
+    // The picture is in layout points, as the glass reads it (it scales the picture with the
+    // page itself). html2canvas measures what's on screen, so when the laptop's phone frame is
+    // shrunk to fit the window (a CSS scale, 0.82 in a 1024 window), the picture came out 324
+    // wide for a 393 page while the glass read it as 393: everything it bent drifted, and the
+    // Edit and Scan settlement pills bent the lime glow from well below them (Edward, 7 Dec).
+    // In the copy it pictures, the frame's scale is taken off.
+    el.dataset.pictureroot = '1';
+    // Each card's light, painted here, ready to go in the copy in its layers' place.
+    const lights = Array.from(el.querySelectorAll<HTMLElement>('[data-glowspec]')).map((e) => {
+      try {
+        const spec = JSON.parse(e.dataset.glowspec ?? '') as GlowSpec;
+        const w = e.offsetWidth, h = e.offsetHeight;
+        const r = Math.min(parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0, w / 2, h / 2);
+        const c = w && h ? paintLight(spec, w, h, r, scale) : null;
+        const url = c ? c.toDataURL() : null;
+        if (c) release([c]);
+        return { url, r };
+      } catch {
+        return { url: null, r: 0 };
+      }
+    });
     for (let i = 0; i < leaveOut.length; i++) {
       const out = leaveOut[i];
       shot = await html2canvas(el, {
@@ -302,7 +340,24 @@ async function take(el: HTMLElement, key: string, skip: Element | null, scene: P
         // A layer html2canvas can't draw as the screen does (an inset glow under a CSS mask,
         // EdgeLight) is painted here as the browser paints it, and put in its place.
         onclone: (doc: Document) => {
-          for (const e of Array.from(doc.querySelectorAll<HTMLElement>('[data-pictureglow]'))) paintGlow(e, scale);
+          const view = doc.defaultView;
+          for (let x = doc.querySelector<HTMLElement>('[data-pictureroot="1"]'); x && view; x = x.parentElement) {
+            const cs = view.getComputedStyle(x);
+            if (cs.transform !== 'none') x.style.transform = 'none';
+            if (cs.scale && cs.scale !== 'none') x.style.scale = 'none';
+          }
+          const copies = Array.from(doc.querySelector('[data-pictureroot="1"]')?.querySelectorAll<HTMLElement>('[data-glowspec]') ?? []);
+          copies.forEach((e, k) => {
+            const lit = lights[k];
+            const card = e.parentElement;
+            if (!card) return;
+            for (const part of Array.from(card.children) as HTMLElement[]) if (part === e || part.dataset.glowpart) part.style.display = 'none';
+            if (!lit?.url) return;
+            const img = doc.createElement('img');
+            img.src = lit.url;
+            img.style.cssText = `position:absolute;left:0;top:0;width:100%;height:100%;border-radius:${lit.r}px;pointer-events:none`;
+            card.insertBefore(img, e);
+          });
           // Safari also marks the picture insecure from an SVG drawn as a background: the
           // squircle outline on a focused field (Squircles.web, sign-in, 7 Dec). Past the first
           // try those outlines are left out of the picture; the screen still shows them.
@@ -319,6 +374,7 @@ async function take(el: HTMLElement, key: string, skip: Element | null, scene: P
       shot = null;
       lastFailure = 'every picture came back insecure';
     }
+    delete el.dataset.pictureroot;
     if (!shot && lastFailure === 'every picture came back insecure') return null;
   }
   if (!shot) {
@@ -349,6 +405,11 @@ async function take(el: HTMLElement, key: string, skip: Element | null, scene: P
   // collected unless it's sized to zero, and iPhone Safari caps all of a page's canvases together.
   release([shot]);
   lastFailure = '';
+  // Debug only (?glass=debug): keep the pictures where a test can read them back.
+  if (typeof window !== 'undefined' && window.location?.search.includes('glass=debug')) {
+    const w2 = window as unknown as { __pics?: { el: HTMLElement; slices: Slice[]; scale: number }[] };
+    (w2.__pics ??= []).push({ el, slices, scale });
+  }
   return { el, scale, width: w, slices };
 }
 
