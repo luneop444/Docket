@@ -89,6 +89,10 @@ function Group({ title, list }: { title?: string; list: Policy[] }) {
  * 84 by 36 it was.
  */
 const LOGO_SCALE = 84 / 74;
+/** Review only (?card=a|b|c|d): layouts of the Your company card. */
+const CARD = (typeof window !== 'undefined' && !!window.location && new URLSearchParams(window.location.search).get('card')) || 'a';
+const MID = CARD !== 'a';
+const SMALL = CARD === 'c' || CARD === 'd';
 
 const SORTS: { key: CompanySort; label: string }[] = [
   { key: 'rate', label: 'Top rate' },
@@ -226,7 +230,7 @@ export default function Companies() {
         accessibilityLabel={`Your company, ${s.company ?? ''}, ${rate}, ${rulesLine}`}
         accessibilityHint="Opens your rules"
         onPress={() => router.push('/rules')}
-        style={[styles.tile, paidGlow?.card]}
+        style={[styles.tile, paidGlow?.card, CARD === 'd' && { paddingBottom: 24 }]}
       >
         <EdgeLight at={0.55} to={1} small />
         <View style={styles.tileTop}>
@@ -234,7 +238,7 @@ export default function Companies() {
             <View style={[styles.plate, logo.plate === 'dark' && styles.markDark]}>
               <Image
                 source={logo.src}
-                style={{ width: logo.w * LOGO_SCALE, height: logo.h * LOGO_SCALE, transform: [{ translateX: (logo.nudge ?? 0) * LOGO_SCALE }] }}
+                style={{ width: logo.w * LOGO_SCALE * (SMALL ? 0.75 : 1), height: logo.h * LOGO_SCALE * (SMALL ? 0.75 : 1), transform: [{ translateX: (logo.nudge ?? 0) * LOGO_SCALE * (SMALL ? 0.75 : 1) }] }}
                 resizeMode="contain"
                 accessibilityIgnoresInvertColors
               />
@@ -252,9 +256,14 @@ export default function Companies() {
           )}
           {/* A plain chevron, no circle (Edward, 2 Dec). White, not the rows' grey: next to the
               white logo and the 48pt rate a grey one read faint, and it's the card's only cue. */}
-          <ChevronRight size={24} c={color.ink} />
+          {MID ? null : <ChevronRight size={24} c={color.ink} />}
         </View>
-        <Gap h={18} />
+        {MID ? (
+          <View pointerEvents="none" style={{ position: 'absolute', right: 20, top: 0, bottom: 0, justifyContent: 'center' }}>
+            <ChevronRight size={24} c={color.ink} />
+          </View>
+        ) : null}
+        <Gap h={CARD === 'd' ? 16 : 18} />
         {/* Label, number, detail, as the app's other big-number cards ("Still owed to you",
             the amount, "1 open claim"). "Your company" was in the line under the rate, mixed in
             with the rules (Edward, 7 Dec). The rate is the number, so the line is only the rest. */}
