@@ -287,6 +287,9 @@ function paintLight(spec: GlowSpec, w: number, h: number, r: number, scale: numb
   return out.c;
 }
 
+/** ?glass=debug: pictures record what they found (diag), read back in tests. */
+const PIC_DEBUG = typeof window !== 'undefined' && !!window.location?.search.includes('glass=debug');
+
 /** Each picture's own number, for its marks (take). */
 let takeSeq = 0;
 
@@ -325,19 +328,24 @@ async function take(el: HTMLElement, key: string, skip: Element | null, scene: P
     const tid = ++takeSeq;
     const rootMark = `data-picroot-${tid}`, lightMark = `data-light-${tid}`;
     el.setAttribute(rootMark, '');
-    // Each card's light, painted here, ready to go in the copy in its layers' place.
+    // Each card's light, painted here and laid onto the finished picture (below), not put in the
+    // copy: as an image in the copy, iPhone Safari's last try (all images left out, for a picture
+    // it marked insecure) dropped it, and the glass bent a dark card (Edward's iPhone, 8 Dec).
+    const er = el.getBoundingClientRect();
+    const ez = el.offsetWidth ? er.width / el.offsetWidth : 1;
     const lights = Array.from(el.querySelectorAll<HTMLElement>('[data-glowspec]')).map((e, k) => {
       e.setAttribute(lightMark, String(k));
       try {
         const spec = JSON.parse(e.dataset.glowspec ?? '') as GlowSpec;
         const w = e.offsetWidth, h = e.offsetHeight;
-        const r = Math.min(parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0, w / 2, h / 2);
+        // The card's own corner: the light is clipped to it, as the card clips it on screen.
+        const card = e.parentElement;
+        const r = Math.min(parseFloat(card ? getComputedStyle(card).borderTopLeftRadius : '') || 0, w / 2, h / 2);
+        const b = e.getBoundingClientRect();
         const c = w && h ? paintLight(spec, w, h, r, scale) : null;
-        const url = c ? c.toDataURL() : null;
-        if (c) release([c]);
-        return { url, r };
+        return { c, x: (b.left - er.left) / ez, y: (b.top - er.top) / ez };
       } catch {
-        return { url: null, r: 0 };
+        return { c: null, x: 0, y: 0 };
       }
     });
     for (let i = 0; i < leaveOut.length; i++) {
@@ -357,8 +365,8 @@ async function take(el: HTMLElement, key: string, skip: Element | null, scene: P
             if (cs.transform !== 'none') x.style.transform = 'none';
             if (cs.scale && cs.scale !== 'none') x.style.scale = 'none';
           }
-          // Every light in the copy loses its CSS layers, ours or not: drawn by html2canvas they come
-          // out as a block. Ours get their painted light back; any other is left unlit.
+          // Every light in the copy loses its CSS layers: drawn by html2canvas they come out as a
+          // block. The painted lights go on the finished picture instead.
           // Inset shadows (a card's 1px rim, a pill's rims) came out as a fill over the whole box in
           // Edward's Chrome: the dark Claims card pictured as a 79 grey, not its 28, and the clear
           // glass over it read as a pale grey pill (7 Dec). They're hairlines; the picture leaves them out.
@@ -375,20 +383,14 @@ async function take(el: HTMLElement, key: string, skip: Element | null, scene: P
             diag.insets = n;
           }
           diag.root = !!doc.querySelector(`[${rootMark}]`);
-          diag.lights = lights.map((l) => !!l.url);
+          diag.lights = lights.map((l) => !!l.c);
           diag.copies = [];
           Array.from(doc.querySelectorAll<HTMLElement>('[data-glowspec]')).forEach((e) => {
             const k = e.getAttribute(lightMark);
             (diag.copies as unknown[]).push(k);
-            const lit = k == null ? null : lights[Number(k)];
             const card = e.parentElement;
             if (!card) return;
             for (const part of Array.from(card.children) as HTMLElement[]) if (part === e || part.dataset.glowpart) part.style.display = 'none';
-            if (!lit?.url) return;
-            const img = doc.createElement('img');
-            img.src = lit.url;
-            img.style.cssText = `position:absolute;left:0;top:0;width:100%;height:100%;border-radius:${lit.r}px;pointer-events:none`;
-            card.insertBefore(img, e);
           });
           // Safari also marks the picture insecure from an SVG drawn as a background: the
           // squircle outline on a focused field (Squircles.web, sign-in, 7 Dec). Past the first
@@ -398,7 +400,10 @@ async function take(el: HTMLElement, key: string, skip: Element | null, scene: P
           }
         },
       }).catch(() => null);
-      if (!shot || readable(shot)) {
+      // ?glass=debug&picfail=N: the first N tries count as insecure, as iPhone Safari's can, to test
+      // the later tries on a computer.
+      const forcedFail = PIC_DEBUG && i < Number(new URLSearchParams(window.location.search).get('picfail') ?? 0);
+      if (!shot || (!forcedFail && readable(shot))) {
         leftOut = ['nothing', 'icons', 'images'][i];
         break;
       }
@@ -408,6 +413,26 @@ async function take(el: HTMLElement, key: string, skip: Element | null, scene: P
     }
     el.removeAttribute(rootMark);
     for (const e of Array.from(el.querySelectorAll(`[${lightMark}]`))) e.removeAttribute(lightMark);
+    // The lights onto the picture, each over its card. 'lighten' keeps the lighter of light and
+    // picture, so the dark card takes the light as it does on screen and the white words on it stay
+    // white (the light sits under them there). Same-page canvases: the picture stays readable.
+    const g = shot?.getContext('2d');
+    if (g) {
+      g.save();
+      // html2canvas leaves its own transform on the context (its scale and the page's place on
+      // screen): without this the lights landed off the picture, 574px to the left on a laptop.
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalAlpha = 1;
+      g.globalCompositeOperation = 'lighten';
+      for (const l of lights) if (l.c) g.drawImage(l.c, Math.round(l.x * scale), Math.round(l.y * scale));
+      if (PIC_DEBUG) diag.drawn = lights.map((l) => {
+        const lx = l.c ? Array.from(l.c.getContext('2d')!.getImageData(Math.floor(l.c.width / 2), Math.floor(l.c.height * 0.8), 1, 1).data) : null;
+        const sx = Array.from(g.getImageData(Math.round((l.x + 176) * scale), Math.round((l.y + (l.c ? l.c.height / scale : 0) * 0.8) * scale), 1, 1).data);
+        return { at: [Math.round(l.x), Math.round(l.y)], size: [l.c?.width ?? 0, l.c?.height ?? 0], shot: [shot?.width, shot?.height], scale, light80: lx, shot80: sx, op: g.globalCompositeOperation };
+      });
+      g.restore();
+    }
+    release(lights.flatMap((l) => (l.c ? [l.c] : [])));
     if (!shot && lastFailure === 'every picture came back insecure') return null;
   }
   if (!shot) {
