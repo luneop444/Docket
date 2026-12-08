@@ -341,9 +341,8 @@ const ON_CARD = { ...NO_TUNE, ...ON_DARK_TINT, lift: '0 0 0 transparent' };
 /** Scan settlement's glass: on the card, the same clear glass as Edit (glassLook ON_DARK_TINT). */
 /**
  * Scan settlement's glass, matched to Edward's reference (7 Dec, a play pill floating in the foot of a
- * lit screen), measured off it: almost no tint (inside reads the backdrop, ~+5), a light rim all
- * round, a soft white highlight in each rounded end (top right, bottom left, ~+20–40), and a dark
- * shadow cast well below, so it floats. The card's light rises behind it (AmountCard: fill from 35%,
+ * lit screen), measured off it: almost no tint (inside reads the backdrop, ~+5) and a light rim all
+ * round. No highlights in the ends and no shadow under it (Edward, 8 Dec). The card's light rises behind it (AmountCard: fill from 35%,
  * three times as strong), since clear glass over a near-black card shows nothing. The label measures
  * 4.8–7.1:1 over it (white on the reference's orange is about 3:1).
  */
@@ -352,8 +351,7 @@ const CARD_GLASS = {
   tint: 0.05,
   tintRgb: [1, 1, 1] as [number, number, number],
   rim: 'inset 0 1px 0 rgba(255,255,255,0.35), inset 0 0 0 1px rgba(255,255,255,0.25)',
-  shine: 'radial-gradient(16px 14px at 90% 30%, rgba(255,255,255,0.45), transparent 100%), radial-gradient(14px 12px at 9% 72%, rgba(255,255,255,0.34), transparent 100%)',
-  lift: '0 20px 16px -2px rgba(0,0,0,0.6)',
+  lift: '0 0 0 transparent',
 };
 
 /**
