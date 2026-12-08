@@ -317,6 +317,7 @@ export function LiquidPill({
       <div style={{ ...S.glass, ...tuned, ...(group?.live ? NO_BACKDROP : null), borderRadius: r, opacity: on ? 1 : 0 }}>
         {/* A new size gets a new canvas: the old one's WebGL context was let go with its glass. */}
         <canvas key={`${w}x${h}`} ref={cv} aria-hidden style={{ ...S.cv, opacity: group?.live ? 1 : 0, ...(DEBUG ? { outline: '1px dashed #f0f' } : null) }} />
+        {tune.shine ? <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', borderRadius: r, background: tune.shine }} /> : null}
         <div style={{ ...S.rim, ...(tune.rimShade == null ? null : { boxShadow: rimWith(tune.rimShade) }), ...(dark ? { boxShadow: RIM_DARK } : null), ...(tune.rim ? { boxShadow: tune.rim } : null), borderRadius: r }} />
       </div>
       {DEBUG ? <PillDebug cv={cv} w={w} h={h} live={!!group?.live} /> : null}
