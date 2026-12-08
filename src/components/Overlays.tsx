@@ -10,6 +10,7 @@ import {
   AccessibilityInfo,
   Animated,
   Easing,
+  Image,
   KeyboardAvoidingView,
   Linking,
   PanResponder,
@@ -857,7 +858,7 @@ function LockActivity({
 }
 
 function LockScreen() {
-  const { s, a } = useStore();
+  const { s, a, ui } = useStore();
   const content = useIslandContent();
   const st = s.stop;
   const arrive = st.arrive ?? s.now;
@@ -886,6 +887,9 @@ function LockScreen() {
   // button where the timeline goes (as "Add your BOL" is): it was its own layout, which jumped
   // to the standard one once you tapped (Edward, 7 Dec).
   const checkIn = st.phase === 'dock' && content?.stg === 1 && st.checkin == null;
+  // A toast while locked stays on the Lock Screen as a notification until unlocking, as iOS keeps it.
+  const [note, setNote] = useState<string | null>(ui.toast ?? null);
+  if (ui.toast && ui.toast !== note) setNote(ui.toast);
 
   return (
     <Pressable
@@ -894,27 +898,78 @@ function LockScreen() {
       accessibilityRole="button"
       accessibilityLabel="Simulated lock screen. Unlock"
     >
-      <LinearGradient colors={[protoColor.lockTop, protoColor.lockBottom]} style={styles.lock}>
-        <Text style={styles.lockDate}>{headerDate(s.stop, TODAY_LABEL)}</Text>
+      <LockWallpaper />
+      <View style={styles.lock}>
+        <Text style={styles.lockDate}>{lockDate(s.stop)}</Text>
         <Text style={styles.lockClock}>{clockBare(s.now)}</Text>
-        {/* As DocketActivity's banner: the logo beside the number, the facility once, in the line
-            at the bottom. The "Docket · Harbor Foods DC" header was the web's own, and said the
-            facility a second time (Edward, 7 Dec). */}
-        {arrival ?? (content ? (
-          <View style={styles.lockCard}>
-            <ActivityBody
-              c={content}
-              dark={false}
-              lead={<LogoMark height={14} />}
-              action={checkIn ? { label: 'I checked in', onPress: a.checkIn } : undefined}
-            />
-          </View>
-        ) : null)}
+        {/* iOS lays the Live Activity at the foot of the Lock Screen, with notifications under it. */}
+        <View style={styles.lockStack}>
+          {arrival ?? (content ? (
+            <View style={styles.lockCard}>
+              <ActivityBody
+                c={content}
+                dark={false}
+                lead={<LogoMark height={14} />}
+                action={checkIn ? { label: 'I checked in', onPress: a.checkIn } : undefined}
+              />
+            </View>
+          ) : null)}
+          {note ? <LockNotification text={note} /> : null}
+        </View>
         <Text style={styles.lockHint}>Simulated lock screen · tap to unlock</Text>
-      </LinearGradient>
+        <View style={styles.homeBar} />
+      </View>
     </Pressable>
   );
 }
+
+/**
+ * The Lock Screen's wallpaper: an original dusk gradient (no Apple wallpaper), dark enough that
+ * the white clock and the Live Activity read as they do on iOS (Edward, 8 Dec: the flat grey
+ * didn't look like a phone).
+ */
+function LockWallpaper() {
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      <LinearGradient
+        colors={['#0B1230', '#1E2457', '#4A3270', '#9A4F6E', '#D9895F']}
+        locations={[0, 0.38, 0.66, 0.86, 1]}
+        style={StyleSheet.absoluteFill}
+      />
+      <View style={styles.wallGlow} />
+    </View>
+  );
+}
+
+/** "Tuesday, December 8", as iOS writes the date over the clock. */
+function lockDate(stop: Stop): string {
+  const at = stop.live && stop.dayStart != null ? stop.dayStart : Date.now();
+  return new Date(at).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+}
+
+/**
+ * A notification as iOS shows it on the Lock Screen: the app's icon, its name and "now", the
+ * title in bold and the rest under it, on the system's dark material. While locked, the app's
+ * own toasts arrive this way instead of as the in-app pill.
+ */
+function LockNotification({ text }: { text: string }) {
+  const cut = text.indexOf('. ');
+  const title = cut > 0 ? text.slice(0, cut) : text;
+  const body = cut > 0 ? text.slice(cut + 2) : '';
+  return (
+    <View style={styles.note} accessibilityRole="alert">
+      <Image source={APP_ICON} style={styles.noteIcon} accessibilityIgnoresInvertColors />
+      <View style={styles.noteText}>
+        <View style={styles.noteHead}>
+          <Text style={styles.noteTitle} numberOfLines={1}>{title}</Text>
+          <Text style={styles.noteTime}>now</Text>
+        </View>
+        {body ? <Text style={styles.noteBody}>{body}</Text> : null}
+      </View>
+    </View>
+  );
+}
+const APP_ICON = require('../../assets/icon.png');
 
 /** Figma E4: "Hey Siri, I checked in" with the phone on a dash mount. */
 function SiriScreen() {
@@ -951,7 +1006,7 @@ export function Overlays() {
       {ui.sheet?.kind === 'left' && !ui.lock ? <LeftSheet at={ui.sheet.at} /> : null}
       {ui.times && !ui.lock ? <TimesEditor from={ui.times.from} /> : null}
       {ui.undo && !ui.sheet && !ui.lock ? <UndoToast key={ui.undo} text={ui.undo} /> : null}
-      {ui.toast ? <Toast key={ui.toast} text={ui.toast} atTop={!!ui.sheet} undo={ui.toastUndo ? a.undoRemove : undefined} /> : null}
+      {ui.toast && !ui.lock ? <Toast key={ui.toast} text={ui.toast} atTop={!!ui.sheet} undo={ui.toastUndo ? a.undoRemove : undefined} /> : null}
       <Island />
       <SystemAlert />
       {/* The lock screen covers the whole app, island included (like v1). */}
@@ -960,6 +1015,9 @@ export function Overlays() {
     </>
   );
 }
+
+/** The system font on iPhone (SF Pro); on the web prototype the nearest open face, Inter Display. */
+const LOCK_FONT = Platform.OS === 'web' ? '-apple-system, "SF Pro Display", "Inter Display", "Inter", system-ui, sans-serif' : undefined;
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
@@ -1056,24 +1114,54 @@ const styles = StyleSheet.create({
   // The fact's value: the row's size, in ink and semibold, so it reads first in the row.
   aMeta: { fontFamily: fontFamily.semibold, fontVariant: ['tabular-nums'] },
   aLine: { marginTop: 'auto' },
-  lock: { flex: 1, alignItems: 'center', paddingTop: 70, paddingHorizontal: 16, zIndex: 55 },
-  lockDate: { fontFamily: fontFamily.semibold, fontSize: 21, color: color.bg },
+  lock: { flex: 1, alignItems: 'center', paddingTop: 62, paddingHorizontal: 12, zIndex: 55 },
+  wallGlow: {
+    position: 'absolute',
+    left: '-20%',
+    right: '-20%',
+    bottom: '-18%',
+    height: '55%',
+    borderRadius: 9999,
+    backgroundColor: 'rgba(255,170,110,0.35)',
+    ...(Platform.OS === 'web' ? ({ filter: 'blur(60px)' } as object) : null),
+  },
+  // iOS's Lock Screen type: the date over a large clock, both white. SF Pro on iPhone (the
+  // system font); the web falls back to Inter Display, the nearest open face.
+  lockDate: { fontFamily: LOCK_FONT, fontWeight: '600', fontSize: 21, color: 'rgba(255,255,255,0.86)' },
   lockClock: {
-    fontFamily: fontFamily.semibold,
-    fontSize: 96,
-    lineHeight: 96,
-    letterSpacing: -2,
-    color: color.bg,
+    fontFamily: LOCK_FONT,
+    fontWeight: '700',
+    fontSize: 98,
+    lineHeight: 104,
+    letterSpacing: -2.5,
+    color: 'rgba(255,255,255,0.94)',
     fontVariant: ['tabular-nums'],
   },
+  lockStack: { marginTop: 'auto', marginBottom: 74, width: '100%', gap: 8 },
   lockCard: {
-    marginTop: 'auto',
-    marginBottom: 120,
     width: '100%',
     backgroundColor: color.bg,
     borderRadius: 24, borderCurve: 'continuous',
     // Apple's standard Live Activity margin on the Lock Screen (HIG).
     padding: 14,
   },
-  lockHint: { position: 'absolute', bottom: 40, fontFamily: fontFamily.regular, fontSize: 14, color: color.bg },
+  note: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    padding: 12,
+    borderRadius: 22,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+    backgroundColor: 'rgba(30,30,36,0.6)',
+    ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(28px)', WebkitBackdropFilter: 'blur(28px)' } as object) : null),
+  },
+  noteIcon: { width: 38, height: 38, borderRadius: 9, borderCurve: 'continuous' },
+  noteText: { flex: 1, minWidth: 0 },
+  noteHead: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  noteTitle: { flex: 1, fontFamily: LOCK_FONT, fontWeight: '600', fontSize: 15, color: '#FFFFFF' },
+  noteTime: { fontFamily: LOCK_FONT, fontSize: 13, color: 'rgba(255,255,255,0.6)' },
+  noteBody: { fontFamily: LOCK_FONT, fontSize: 15, lineHeight: 20, color: 'rgba(255,255,255,0.92)' },
+  lockHint: { position: 'absolute', bottom: 30, fontFamily: fontFamily.regular, fontSize: 12, color: 'rgba(255,255,255,0.7)' },
+  homeBar: { position: 'absolute', bottom: 8, width: 134, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.9)' },
 });
