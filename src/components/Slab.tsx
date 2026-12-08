@@ -169,30 +169,42 @@ export function RailRow({
   const label = accessibilityLabel ?? [title, line, meta, figure].filter(Boolean).join(', ');
   const i = useContext(RailPos);
   return (
-    <Tappable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={accessibilityHint} onPress={onPress} give={1} style={styles.railRow}>
-      {i > 0 ? <View style={[styles.railLine, { left: plate ? 20 + MARK_W + 10 : RAIL + 10 }]} pointerEvents="none" /> : null}
-      <View style={plate ? styles.thumbPlate : styles.thumb}>{pic}</View>
-      <View style={styles.body}>
-        {/* Names and dates can take a second line; cut short, "J.B. Hunt …" or "Load 482…" loses
-            the very thing you'd look for. */}
-        <Text numberOfLines={2} style={[type.bodyStrong, { color: color.ink }]}>{title}</Text>
-        <Text
-          numberOfLines={1}
-          style={[type.bodySmall, { color: lineTone === 'flag' ? color.flag : lineTone === 'lime' ? color.signal : lineTone === 'ink' ? color.ink : color.sub }]}
-        >
-          {line ?? ''}
-        </Text>
-        {meta ? <Text numberOfLines={2} style={[type.bodyTiny, { color: color.sub }]}>{meta}</Text> : null}
-      </View>
-      {/* The figure is its own right-hand column, centred on the row (Luna, 1 Dec): on the status
-          line it crowded the words next to it ("By customer $7.25–30/hr"). The text column gives
-          way with "…" instead; the figure never wraps or shrinks. */}
-      {figure ? (
-        <Text numberOfLines={1} style={[type.bodyStrong, styles.money, { color: figureTone === 'flag' ? color.flag : color.ink }]}>{figure}</Text>
-      ) : null}
-      {/* A list row ends in a plain chevron, as iOS lists do; the round go button stays on cards.
-          Its 30pt circle squeezed the name onto two lines ("Harbor Foods / DC", Edward, 1 Dec). */}
-      <ChevronRight size={16} />
+    <Tappable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={accessibilityHint} onPress={onPress} give={1} opens style={styles.railRow}>
+      {/* On the lime wash the words flip to ink (Tappable: "flip the content to ink while lit"):
+          white on lime read as nothing (Edward, 7 Dec). The art keeps its own tile. */}
+      {({ lit }) => {
+        const ink = lit ? color.onSignal : null;
+        return (
+          <>
+          {i > 0 ? <View style={[styles.railLine, { left: plate ? 20 + MARK_W + 10 : RAIL + 10 }]} pointerEvents="none" /> : null}
+          <View style={plate ? styles.thumbPlate : styles.thumb}>{pic}</View>
+          <View style={styles.body}>
+            {/* Names and dates can take a second line; cut short, "J.B. Hunt …" or "Load 482…" loses
+                the very thing you'd look for. */}
+            {/* One emphasis per row (Edward, 7 Dec: too much bold): with a figure, the figure carries
+                the weight and the name is regular, as in the pay chart's legend; without one, the
+                name is the row's one bold. */}
+            <Text numberOfLines={2} style={[figure ? type.body : type.bodyStrong, { color: ink ?? color.ink }]}>{title}</Text>
+            <Text
+              numberOfLines={1}
+              style={[type.bodySmall, { color: ink ?? (lineTone === 'flag' ? color.flag : lineTone === 'lime' ? color.signal : lineTone === 'ink' ? color.ink : color.sub) }]}
+            >
+              {line ?? ''}
+            </Text>
+            {meta ? <Text numberOfLines={2} style={[type.bodyTiny, { color: ink ?? color.sub }]}>{meta}</Text> : null}
+          </View>
+          {/* The figure is its own right-hand column, centred on the row (Luna, 1 Dec): on the status
+              line it crowded the words next to it ("By customer $7.25–30/hr"). The text column gives
+              way with "…" instead; the figure never wraps or shrinks. */}
+          {figure ? (
+            <Text numberOfLines={1} style={[type.bodyStrong, styles.money, { color: ink ?? (figureTone === 'flag' ? color.flag : color.ink) }]}>{figure}</Text>
+          ) : null}
+          {/* A list row ends in a plain chevron, as iOS lists do; the round go button stays on cards.
+              Its 30pt circle squeezed the name onto two lines ("Harbor Foods / DC", Edward, 1 Dec). */}
+          <ChevronRight size={16} c={ink ?? undefined} />
+          </>
+        );
+      }}
     </Tappable>
   );
 }

@@ -160,7 +160,9 @@ const styles = StyleSheet.create({
   row: { height: ROW, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   num: { ...type.numberS, color: color.ink, fontVariant: ['tabular-nums'], minWidth: 30, textAlign: 'right' },
   numOff: { color: color.sub },
-  unit: { ...type.bodyStrong, color: color.ink, minWidth: 34 },
+  // A unit sits back from its number, as "/hr" in the rate field: regular and grey. It was
+  // semibold, heavier than the digits beside it (Edward, 7 Dec).
+  unit: { ...type.body, color: color.sub, minWidth: 34 },
   unitOff: { color: color.photoClear },
   doneWrap: { overflow: 'hidden' },
   // Where the chosen row sits inside the open wheels: the middle.

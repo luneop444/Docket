@@ -214,10 +214,15 @@ function crossing(r1: number, f1: number, r2: number, f2: number): number | null
   return t > Math.max(f1, f2) ? t : null;
 }
 
-/** The chart's weights: its lines, and the drop line at your wait; and the dots on it. */
-const STROKE = 2.5;
+/**
+ * The chart's weights (Edward, 7 Dec, after a Wealthsimple chart): fine lines and small solid
+ * dots. No halo on a dot: the only glow in Docket is the edge light on a page's most important
+ * card (Edward, 2 Dec, took it off the timeline's current node too). The legend keys take the
+ * line's weight.
+ */
+const STROKE = 1.5;
 const HAIR = 1;
-const DOT = 5;
+const DOT = 3.5;
 const GROW_MS = 1400;
 const RING_MS = 200;
 
@@ -353,7 +358,14 @@ function Over({
   return (
     <View>
       <View style={styles.chartHead}>
-        <T v="bodyTiny" style={styles.flex}>{example ? `Pay for an example ${durShort(Math.round(wait))} wait` : `Pay for your usual wait, ${durShort(Math.round(wait))}`}</T>
+        {/* A short label with its value, not a 13pt sentence (Edward, 7 Dec). Regular: the label
+            is grey and the wait white, so colour already sets them apart, and bold measured no
+            help against the pill (it stays the heavier either way). The wait is what the line
+            through the dots marks. */}
+        <Text numberOfLines={1} style={[type.body, styles.flex, { color: color.sub }]}>
+          {example ? 'Example wait ' : 'Your usual wait '}
+          <Text style={{ color: color.ink }}>{durShort(Math.round(wait))}</Text>
+        </Text>
         {/* A menu, top right: every view listed when open, nothing more on the card when shut. */}
         <GlassMenu
           name="Lines on the chart"
@@ -416,12 +428,14 @@ function Over({
       {/* The amounts at your usual wait sit here, as a table, not on the chart: on it they sat on
           the lines and needed an outline (Edward, 3 Dec). */}
       {/* The row for a line that's off fades back, so the key matches the chart; its amount stays readable. */}
-      {/* Scannable as a table (Edward, 7 Dec): who in bold, what they pay at your wait large on
-          the right, and the rule that makes it small under the name, not one long line. */}
+      {/* Scannable as a table (Edward, 7 Dec): who, what they pay at your wait large on the right,
+          and the rule that makes it small under the name. The name is regular: the amount is the
+          row's answer and carries its weight; the key already tells the lines apart (Edward,
+          7 Dec: too much bold). */}
       <View style={[styles.legend, !showTheirs && styles.off]}>
         <View style={[styles.key, { backgroundColor: theirC }]} />
         <View style={styles.flex}>
-          <T v="bodyStrong" c={color.ink} numberOfLines={1}>{name}</T>
+          <T v="body" c={color.ink} numberOfLines={1}>{name}</T>
           <T v="bodyTiny">{`${rateText} ${when}`}</T>
         </View>
         <Text style={[type.numberS, styles.amount, { color: theirC }]}>{money0(theirs)}</Text>
@@ -430,7 +444,7 @@ function Over({
       <View style={[styles.legend, !showMine && styles.off]}>
         <View style={[styles.key, { backgroundColor: mineC }]} />
         <View style={styles.flex}>
-          <T v="bodyStrong" c={color.ink}>Yours</T>
+          <T v="body" c={color.ink}>Yours</T>
           <T v="bodyTiny">{`${price(myRate)}/hr after ${hours(myFree)} free`}</T>
         </View>
         <Text style={[type.numberS, styles.amount, { color: color.ink }]}>{money0(mine)}</Text>
