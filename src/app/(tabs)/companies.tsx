@@ -207,6 +207,8 @@ export default function Companies() {
   const [rateWord, afterRate] = rulesShort(s.rules).split('/hr after ');
   const rate = `${rateWord}/hr`;
   const freeText = `${afterRate.split(',')[0]} free`;
+  // "1h free from arrival": one phrase, not two clauses after commas.
+  const rulesLine = `${freeText} from ${s.rules.start === 'appt' ? 'appointment' : 'arrival'}`;
   const found = searchPolicies(
     POLICIES.filter((p) => p.company !== s.company),
     query,
@@ -221,7 +223,7 @@ export default function Companies() {
           rules in one line under it, kept clear of the light. The whole card opens your rules. */}
       <Tappable
         accessibilityRole="button"
-        accessibilityLabel={`${s.company ?? 'Your company'}, ${rate}, Your company · after ${freeText}, from ${s.rules.start === 'appt' ? 'appointment' : 'arrival'}`}
+        accessibilityLabel={`Your company, ${s.company ?? ''}, ${rate}, ${rulesLine}`}
         accessibilityHint="Opens your rules"
         onPress={() => router.push('/rules')}
         style={[styles.tile, paidGlow?.card]}
@@ -253,9 +255,13 @@ export default function Companies() {
           <ChevronRight size={24} c={color.ink} />
         </View>
         <Gap h={18} />
+        {/* Label, number, detail, as the app's other big-number cards ("Still owed to you",
+            the amount, "1 open claim"). "Your company" was in the line under the rate, mixed in
+            with the rules (Edward, 7 Dec). The rate is the number, so the line is only the rest. */}
+        <T v="bodySmall" c={color.sub}>Your company</T>
         <Figure text={rate} split={rate.length - 3} style={[type.numberL, styles.tileFigure]} />
         <Gap h={4} />
-        <T v="bodySmall" c={color.sub}>{`Your company · after ${freeText}, from ${s.rules.start === 'appt' ? 'appointment' : 'arrival'}`}</T>
+        <T v="bodySmall" c={color.sub}>{rulesLine}</T>
       </Tappable>
 
       <Gap h={32} />
