@@ -32,14 +32,27 @@ const toWhite = (rgb: string, share: number) =>
  * Put it first inside the card, so the content sits on top.
  */
 /**
- * How the glow's masked layers are drawn in the glass's page picture. html2canvas can't draw a
- * CSS mask, so it drew the inset glow unfaded on every edge: a lime band down the card's left
- * side that isn't on screen, which the Scan settlement pill bent into half itself (Edward, 6
- * Dec). A bottom band in its place was right for that card and wrong for Today's, where the light
- * runs up both sides behind the tab bar, so the bar went flat. So the picture paints the layer
- * itself, as the browser does: the same inset shadows, faded by the same mask (pagePicture.ts).
+ * How the glow is drawn in the glass's page picture (pagePicture.ts). html2canvas can't draw a
+ * CSS mask, so it drew the inset glow unfaded on every edge (Edward, 6 Dec); and inside the copy
+ * of the page it pictures, a laptop's Chrome drew the inset shadows empty and the rest as a lime
+ * block down the card's right side, which the Edit and Scan settlement pills bent (Edward,
+ * 7 Dec). So the light's recipe rides on its first layer (`glowspec`), the picture paints the
+ * whole light from it in the page itself, and puts that in the copy in the layers' place
+ * (`glowpart` marks the rest). Web only.
  */
-const inPicture = (shadow: string, from: number, to: number) => ({ dataSet: { pictureglow: JSON.stringify({ shadow, from, to }) } }) as object;
+const PART = { dataSet: { glowpart: '1' } } as object;
+export type GlowSpec = {
+  /** The fill: colours and where they sit, top to bottom (0–1). */
+  fill: string[];
+  stops: number[];
+  rim: string | null;
+  edge: string;
+  /** The edge light's mask: clear at a%, full at b%. */
+  a: number;
+  b: number;
+  hot: string | null;
+  hotFrom: number;
+};
 
 export function EdgeLight({ at, to, small, tone = 'lime', rim = true }: { at: number; to?: number; small?: boolean; tone?: 'lime' | 'flag'; rim?: boolean }) {
   const g = tone === 'flag' ? flagGlow : paidGlow;
@@ -54,7 +67,7 @@ export function EdgeLight({ at, to, small, tone = 'lime', rim = true }: { at: nu
   const hotFade = `linear-gradient(to bottom, transparent ${hotFrom}%, black 100%)`;
   if (web) {
     return (
-      <Glow g={g} at={at} rim={rim}>
+      <Glow g={g} at={at} rim={rim} spec={{ edge: small ? g.edgeSmall : g.edge, a, b, hot, hotFrom }}>
       <View
         pointerEvents="none"
         style={[
@@ -62,13 +75,13 @@ export function EdgeLight({ at, to, small, tone = 'lime', rim = true }: { at: nu
           styles.light,
           { boxShadow: small ? g.edgeSmall : g.edge, maskImage: fade, WebkitMaskImage: fade } as object,
         ]}
-        {...inPicture(small ? g.edgeSmall : g.edge, a, b)}
+        {...PART}
       />
       {hot ? (
         <View
           pointerEvents="none"
           style={[StyleSheet.absoluteFill, styles.light, { boxShadow: hot, maskImage: hotFade, WebkitMaskImage: hotFade } as object]}
-          {...inPicture(hot, hotFrom, 100)}
+          {...PART}
         />
       ) : null}
       </Glow>
@@ -91,30 +104,43 @@ export function EdgeLight({ at, to, small, tone = 'lime', rim = true }: { at: nu
  * its top (the flagged card) isn't flooded. Both are plain shadows and gradients, so the phone
  * draws them as the web does.
  */
-function Glow({ g, at, rim, children }: { g: NonNullable<typeof flagGlow>; at: number; rim: boolean; children: ReactNode }) {
+function Glow({
+  g,
+  at,
+  rim,
+  spec,
+  children,
+}: {
+  g: NonNullable<typeof flagGlow>;
+  at: number;
+  rim: boolean;
+  /** Web: the light's recipe for the page picture. */
+  spec?: Omit<GlowSpec, 'fill' | 'stops' | 'rim'>;
+  children: ReactNode;
+}) {
   // Toned down (Edward, 1 Dec: "not THAT much glow, don't let it be distracting or unreadable"):
   // the fill starts lower and stays faint where text sits, and only the last strip, the card's
   // bottom padding, gets bright.
   const from = Math.max(at, 0.6);
   const p = (t: number) => from + (1 - from) * t;
   const c = (o: number) => `rgba(${g.rgb},${o})`;
+  const colors = WHITE_FILL
+    ? [c(0), c(0.04), c(0.1), c(0.26), `rgba(${toWhite(g.rgb, 0.2)},0.5)`, `rgba(${toWhite(g.rgb, 0.6)},0.88)`]
+    : [c(0), c(0.04), c(0.1), c(0.26), c(0.45)];
+  const locations = WHITE_FILL ? [from, p(0.4), p(0.7), p(0.86), p(0.95), 1] : [from, p(0.4), p(0.7), p(0.92), 1];
   return (
     <>
       {/* The card's corners clip a plain wrapper: the gradient itself has none, since the web's
           squircle corners clear the background image of anything rounded. */}
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.light, styles.clip]}>
-        {WHITE_FILL ? (
-          <LinearGradient
-            colors={[c(0), c(0.04), c(0.1), c(0.26), `rgba(${toWhite(g.rgb, 0.2)},0.5)`, `rgba(${toWhite(g.rgb, 0.6)},0.88)`]}
-            locations={[from, p(0.4), p(0.7), p(0.86), p(0.95), 1]}
-            style={StyleSheet.absoluteFill}
-          />
-        ) : (
-          <LinearGradient colors={[c(0), c(0.04), c(0.1), c(0.26), c(0.45)]} locations={[from, p(0.4), p(0.7), p(0.92), 1]} style={StyleSheet.absoluteFill} />
-        )}
+      <View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, styles.light, styles.clip]}
+        {...(spec ? ({ dataSet: { glowspec: JSON.stringify({ ...spec, fill: colors, stops: locations, rim: rim ? g.rim : null } satisfies GlowSpec) } } as object) : null)}
+      >
+        <LinearGradient colors={colors as [string, string, ...string[]]} locations={locations as [number, number, ...number[]]} style={StyleSheet.absoluteFill} />
       </View>
       {children}
-      {rim ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.light, { boxShadow: g.rim } as object]} /> : null}
+      {rim ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.light, { boxShadow: g.rim } as object]} {...(spec ? PART : null)} /> : null}
     </>
   );
 }

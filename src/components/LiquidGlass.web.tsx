@@ -98,8 +98,9 @@ export function LiquidGroup({ children }: { children: ReactNode }) {
         outOrigin: at,
         outSize: size,
         scale,
-        barK: [glassK(bendH(r))[0] * tune.bend, glassK(bendH(r))[1] * tune.bend],
-        lensK: [glassK(bendH(r))[0] * tune.bend, glassK(bendH(r))[1] * tune.bend],
+        // The bend is in layout points, the glass is drawn in on-screen ones: scaled with the page.
+        barK: [glassK(bendH(r))[0] * tune.bend * z, glassK(bendH(r))[1] * tune.bend * z],
+        lensK: [glassK(bendH(r))[0] * tune.bend * z, glassK(bendH(r))[1] * tune.bend * z],
         chroma: chromaTimes(tune.split),
         spec: SPEC,
         barTint: tune.adapt
