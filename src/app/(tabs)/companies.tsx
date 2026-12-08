@@ -149,6 +149,68 @@ function MoreLayouts({ kind, plate, rateWord, freeText, from }: { kind: string; 
       </View>
     );
   }
+  if (kind === 'g') {
+    // Centred, as Today's hero: label, figure, detail on one axis; the logo above.
+    return (
+      <View style={{ alignItems: 'center' }}>
+        {plate(0.75)}
+        <Gap h={16} />
+        <T v="bodySmall" c={color.sub} style={{ marginBottom: 5 }}>Your company</T>
+        <View style={{ alignSelf: 'center' }}>
+          <Figure text={rateWord} unit="/hr" style={[type.numberL, styles.tileFigure]} />
+        </View>
+        <Gap h={2} />
+        <T v="bodySmall" c={color.sub}>{`${freeText} from ${from}`}</T>
+      </View>
+    );
+  }
+  if (kind === 'h') {
+    // The rate first, alone at the top; who and the rules together as the card's foot.
+    return (
+      <View>
+        <T v="bodySmall" c={color.sub} style={{ marginBottom: 5 }}>Your company</T>
+        <Figure text={rateWord} unit="/hr" style={[type.numberL, styles.tileFigure]} />
+        <Gap h={20} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          {plate(0.5)}
+          <T v="bodySmall" c={color.sub}>{`${freeText} from ${from}`}</T>
+        </View>
+        {chevMid}
+      </View>
+    );
+  }
+  if (kind === 'i') {
+    // A row, as the companies below it are, made big: words on the left, the logo on the right.
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View style={{ flex: 1 }}>
+          <T v="bodySmall" c={color.sub} style={{ marginBottom: 5 }}>Your company</T>
+          <Figure text={rateWord} unit="/hr" style={[type.numberL, styles.tileFigure]} />
+          <Gap h={2} />
+          <T v="bodySmall" c={color.sub}>{`${freeText} from ${from}`}</T>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {plate(0.75)}
+          <ChevronRight size={24} c={color.ink} />
+        </View>
+      </View>
+    );
+  }
+  if (kind === 'j') {
+    // A sentence, set large: the rule the way you'd say it.
+    return (
+      <View style={{ paddingRight: 32 }}>
+        <View style={{ alignSelf: 'flex-start' }}>{plate(0.6)}</View>
+        <Gap h={16} />
+        <T v="h2" c={color.ink}>
+          {`Pays ${rateWord}/hr after ${freeText.replace(' free', '')} free`}
+        </T>
+        <Gap h={4} />
+        <T v="bodySmall" c={color.sub}>{`Your company · free time from ${from}`}</T>
+        {chevMid}
+      </View>
+    );
+  }
   // f: the logo as the label's mark, so the card is one block: label, number, detail.
   return (
     <View>
@@ -303,7 +365,7 @@ export default function Companies() {
         style={[styles.tile, paidGlow?.card, CARD === 'd' && { paddingBottom: 24 }]}
       >
         <EdgeLight at={0.55} to={1} small />
-        {TXT === 'd' || TXT === 'e' || TXT === 'f' ? (
+        {'defghij'.includes(TXT) ? (
           <MoreLayouts kind={TXT} plate={(k: number) => (logo ? (
             <View style={[styles.plate, logo.plate === 'dark' && styles.markDark, k < 0.7 && { paddingHorizontal: 7, paddingVertical: 4, borderRadius: 9 }]}>
               <Image
