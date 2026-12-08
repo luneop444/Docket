@@ -39,6 +39,8 @@ export interface GlassTune {
   tintRgb?: [number, number, number];
   /** The rims, a CSS inset shadow. Unset keeps the system's. */
   rim?: string;
+  /** Light caught inside the glass (a CSS background over the lens, under the rims). Unset: none. */
+  shine?: string;
 }
 export interface GlassLook {
   ink: string;
