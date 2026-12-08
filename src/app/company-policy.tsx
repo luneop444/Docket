@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Linking, Platform, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { BackBar, PageTitle, Screen } from '../components/Chrome';
 import { CompanyMark } from '../components/CompanyMark';
 import { GlassMenu } from '../components/Slab';
@@ -214,10 +214,15 @@ function crossing(r1: number, f1: number, r2: number, f2: number): number | null
   return t > Math.max(f1, f2) ? t : null;
 }
 
-/** The chart's weights: its lines, and the drop line at your wait; and the dots on it. */
-const STROKE = 2.5;
+/**
+ * The chart's weights (Edward, 7 Dec, after a Wealthsimple chart): fine lines, small solid dots,
+ * the company's dot lit by a soft halo of its own colour. The legend keys take the line's weight.
+ */
+const STROKE = 1.5;
 const HAIR = 1;
-const DOT = 5;
+const DOT = 3.5;
+/** The halo round the company's dot: how far it reaches. */
+const HALO = 14;
 const GROW_MS = 1400;
 const RING_MS = 200;
 
@@ -384,10 +389,16 @@ function Over({
                   <Stop offset="0" stopColor={color.sub} stopOpacity={0.7} />
                   <Stop offset="1" stopColor={color.sub} stopOpacity={0} />
                 </LinearGradient>
+                <RadialGradient id="halo" cx={x(wait)} cy={y(theirs)} r={HALO} gradientUnits="userSpaceOnUse">
+                  <Stop offset="0" stopColor={theirC} stopOpacity={0.55} />
+                  <Stop offset="0.45" stopColor={theirC} stopOpacity={0.18} />
+                  <Stop offset="1" stopColor={theirC} stopOpacity={0} />
+                </RadialGradient>
               </Defs>
               {/* Your usual wait: a line dropping from the higher dot, fading out toward the bottom. */}
               <Rect x={x(wait) - HAIR / 2} y={y(Math.max(showTheirs ? theirs : 0, showMine ? mine : 0))} width={HAIR} height={H - y(Math.max(showTheirs ? theirs : 0, showMine ? mine : 0))} fill="url(#drop)" />
               {showMine ? <Circle cx={x(wait)} cy={y(mine)} r={DOT} fill={mineC} /> : null}
+              {showTheirs ? <Circle cx={x(wait)} cy={y(theirs)} r={HALO} fill="url(#halo)" /> : null}
               {showTheirs ? <Circle cx={x(wait)} cy={y(theirs)} r={DOT} fill={theirC} /> : null}
             </Svg>
           }>
