@@ -503,10 +503,11 @@ function Found({
         })}
       </ScrollView>
       <Gap h={16} />
-      <Row style={styles.pair}>
-        <Button label="Fix a row" variant="quiet" style={styles.flex} onPress={onFix} />
-        <Button label="Looks right" style={styles.flex} onPress={onConfirm} />
-      </Row>
+      {/* The app's pair: the step as a full-width pill, the other way out as text under it
+          (Send claim to dispatch / Send later). Two half pills side by side were this sheet's alone. */}
+      <Button label="Looks right" onPress={onConfirm} />
+      <Gap h={4} />
+      <Button label="Fix a row" variant="text" onPress={onFix} />
       </Animated.View>
     </Animated.View>
   );
@@ -538,7 +539,8 @@ const styles = StyleSheet.create({
   edit: { paddingBottom: 14, gap: 10 },
   pair: { gap: 8 },
   missNote: { paddingBottom: 12 },
-  hero: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12 },
+  // The status under the figure, as the amount cards put their line under theirs.
+  hero: { alignItems: 'flex-start', gap: 8 },
   // The handle: dragging it mustn't select its text instead (a mouse on the laptop).
   handle: { userSelect: 'none' } as object,
   // iOS's sheet grabber: 36 × 5, centred, 8 from the top edge.

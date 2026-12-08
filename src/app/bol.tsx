@@ -271,10 +271,10 @@ function Found({
         </>
       ) : null}
       <Gap h={16} />
-      <Row style={styles.pair}>
-        <Button label="Retake" variant="quiet" style={styles.flex} onPress={onRetake} />
-        <Button label="Yes, save" style={styles.flex} onPress={onConfirm} />
-      </Row>
+      {/* The app's pair: the step as a full-width pill, the other way out as text under it. */}
+      <Button label="Yes, save" onPress={onConfirm} />
+      <Gap h={4} />
+      <Button label="Retake" variant="text" onPress={onRetake} />
     </View>
   );
 }
