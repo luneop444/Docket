@@ -16,7 +16,8 @@ describe('islandCopy (one job per stage)', () => {
     expect(c.compact).toBe('1:58:00');
     expect(c.compactLime).toBe(false);
     expect(c.label).toBe('Free time left');
-    expect([c.metaLabel, c.meta]).toEqual(['Then', '$30/hr']);
+    // No rate: it never changes on a stop, so it changed nothing a driver does.
+    expect([c.metaLabel, c.meta]).toEqual(['', '']);
     expect(c.progress).toBeCloseTo(118 / 120);
     // Not checked in yet: the one thing to do, as on Today.
     expect(c.action).toBe('I checked in');
@@ -51,8 +52,7 @@ describe('islandCopy (one job per stage)', () => {
   it('3 · Detention so far: $10.50, 21m of it paid', () => {
     const c = islandCopy(3, stop({}), t(16, 21), defaultRules, place)!;
     expect(c.value).toBe('$10.50');
-    // One duration on the card (the timeline's); the fact on the right is the rate.
-    expect([c.metaLabel, c.meta]).toEqual(['Rate', '$30/hr']);
+    expect([c.metaLabel, c.meta]).toEqual(['', '']);
     expect(c.line).toBe('Harbor Foods DC · Load 48262');
     // Never tapped "I checked in": as on Today, it waits after what's done, unlit, and Detention
     // is the lit point with its running time.

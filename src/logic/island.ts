@@ -13,7 +13,7 @@
  * After leaving, the timeline is all done, so the BOL button takes its place.
  */
 import type { Rules } from './detention';
-import { clock, dur, money, rateShort } from './format';
+import { clock, dur, money } from './format';
 import type { IslandStage, Stop } from './stop';
 import { dockTimeline, stopCalc } from './stop';
 
@@ -47,7 +47,12 @@ export interface IslandCopy {
   /** The big number. */
   value: string;
   valueLime: boolean;
-  /** The one fact on the right, label over value, e.g. "Pay starts" / "4:00 PM". */
+  /**
+   * One fact beside the number, or '' for none. Only once you've left: how long the stop was,
+   * with the timeline gone, to check the amount against. The rate was here in free time and
+   * detention, but it never changes on a stop and the growing amount already shows it, so it
+   * didn't change what a driver does (Edward, 7 Dec: "do u even need the then $20/hr thing?").
+   */
   metaLabel: string;
   meta: string;
   /** Free time only: share of free time still left, 1 → 0, drawn as the bar. Otherwise null. */
@@ -79,7 +84,6 @@ export function islandCopy(
   // of day (Edward, 7 Dec).
   const waited = dur((stop.leave ?? now) - arrive);
   const owed = money(c.owed);
-  const rate = rateShort(rules.rate);
   const where = place.load ? `${place.name} · Load ${place.load}` : place.name;
   // Today's points, less the BOL (it has its own button once you leave). With the clock from
   // the appointment that's five: the latest four, so the earliest done one goes.
@@ -105,7 +109,7 @@ export function islandCopy(
       return {
         compact: left, compactLime: false, title: 'Free time left',
         label: 'Free time left', value: left, valueLime: false,
-        metaLabel: 'Then', meta: rate,
+        metaLabel: '', meta: '',
         // Not checked in yet: the one thing to do, as on Today, in the island and on the lock
         // screen alike (they had a button on one and a timeline on the other).
         progress: Math.min(1, leftMin / span), action: stop.checkin == null ? 'I checked in' : null, ...tl,
@@ -117,9 +121,7 @@ export function islandCopy(
       return {
         compact: owed, compactLime: true, title: stage === 2 ? 'Detention started' : 'Detention so far',
         label: stage === 2 ? 'Detention started' : 'Detention so far', value: owed, valueLime: true,
-        // The rate, not "Waited": beside the timeline's Detention time, a second, longer duration
-        // made you work out which one is paid (Edward, 7 Dec). The rate is what the amount grows by.
-        metaLabel: 'Rate', meta: rate,
+        metaLabel: '', meta: '',
         progress: null, action: null, ...tl,
         line: where,
       };
@@ -139,7 +141,7 @@ export function islandCopy(
         // screen keeps the card, which doesn't use this.
         compact: owed, compactLime: true, title: 'Stop logged',
         label: 'Stop logged', value: owed, valueLime: true,
-        metaLabel: 'Rate', meta: rate,
+        metaLabel: '', meta: '',
         progress: null, action: null, ...tl,
         line: 'Docket checks it against your settlement',
       };

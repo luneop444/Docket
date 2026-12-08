@@ -139,12 +139,20 @@ function DocketActivity(p: DocketActivityProps) {
   const labelText = (
     <Text modifiers={[font({ size: 13, weight: 'medium' }), foregroundStyle(dim), lineLimit(1)]}>{p.label}</Text>
   );
-  // The fact, one line at the label's size (Edward, 7 Dec: as its own label over a 17pt number
-  // it was a second hierarchy beside the big one): "Then $20/hr", the value in white.
+  // The one fact, only once you've left ("Waited 1h 48m"): beside the number, on its line, at
+  // body size (Overlays, ActivityBody). Empty before that: the rate never changed what a driver did.
+  const hasMeta = p.meta !== '';
   const metaText = (
     <HStack spacing={4}>
-      <Text modifiers={[font({ size: 13, weight: 'medium' }), foregroundStyle(dim)]}>{p.metaLabel}</Text>
-      <Text modifiers={[font({ size: 13, weight: 'semibold' }), monospacedDigit(), foregroundStyle(white)]}>{p.meta}</Text>
+      <Text modifiers={[font({ size: 16 }), foregroundStyle(dim)]}>{p.metaLabel}</Text>
+      <Text modifiers={[font({ size: 16, weight: 'semibold' }), monospacedDigit(), foregroundStyle(white)]}>{p.meta}</Text>
+    </HStack>
+  );
+  const valueRow = (size: number) => (
+    <HStack alignment="firstTextBaseline" spacing={10}>
+      {value(size)}
+      <Spacer />
+      {hasMeta ? metaText : null}
     </HStack>
   );
 
@@ -239,16 +247,13 @@ function DocketActivity(p: DocketActivityProps) {
   return {
     banner: (
       <VStack alignment="leading" spacing={12} modifiers={[padding({ all: 14 }), activityBackgroundTint('#1C1C1C')]}>
+        {/* The label over its number on one edge; the logo small, beside the label. */}
         <VStack alignment="leading" spacing={2}>
-          <HStack spacing={12}>
+          <HStack spacing={6}>
+            {logo(14)}
             {labelText}
-            <Spacer />
-            {metaText}
           </HStack>
-          <HStack spacing={10}>
-            {logo(30)}
-            {value(30)}
-          </HStack>
+          {valueRow(32)}
         </VStack>
         {bottom}
       </VStack>
@@ -263,13 +268,12 @@ function DocketActivity(p: DocketActivityProps) {
       </Text>
     ),
     minimal: free ? drain('circular', [frame({ width: 18, height: 18 })]) : logo(20),
-    // Beside the camera, one row of small text: the label left, the fact right. The big number
-    // under it, then the timeline (or the BOL button).
+    // Beside the camera, only the label. The number starts under the camera, with "Waited"
+    // on its line once you've left, then the timeline (or the button).
     expandedLeading: <VStack alignment="leading" modifiers={[padding({ leading: 8, top: 4 })]}>{labelText}</VStack>,
-    expandedTrailing: <VStack alignment="trailing" modifiers={[padding({ trailing: 8, top: 4 })]}>{metaText}</VStack>,
     expandedBottom: (
       <VStack alignment="leading" spacing={8} modifiers={[padding({ horizontal: 6, bottom: 4 })]}>
-        {value(28)}
+        {valueRow(32)}
         {main}
       </VStack>
     ),
