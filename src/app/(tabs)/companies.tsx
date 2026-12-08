@@ -149,6 +149,20 @@ function MoreLayouts({ kind, plate, rateWord, freeText, from }: { kind: string; 
       </View>
     );
   }
+  if (kind === 'l') {
+    // "Your company" is the section's heading, outside the card (as "Other companies" is):
+    // in here, the logo, the rate and the rules.
+    return (
+      <View>
+        <View style={{ alignSelf: 'flex-start' }}>{plate(0.6)}</View>
+        <Gap h={14} />
+        <Figure text={rateWord} unit="/hr" style={[type.numberL, styles.tileFigure]} />
+        <Gap h={2} />
+        <T v="bodySmall" c={color.sub}>{`${freeText} from ${from}`}</T>
+        {chevMid}
+      </View>
+    );
+  }
   if (kind === 'k') {
     // Who, as one group (the logo and what it is to you), then the terms as another.
     return (
@@ -368,6 +382,12 @@ export default function Companies() {
 
   return (
     <Screen tabs header={<PageHead title="Companies" />}>
+      {TXT === 'l' ? (
+        <>
+          <T v="bodyStrong" accessibilityRole="header" aria-level={2}>Your company</T>
+          <Gap h={8} />
+        </>
+      ) : null}
       {/* The card every company below is compared with, so it's lit (Edward, 30 Nov): a dark card
           with lime light along its lower edge, in the v8 layout. The rate leads; the rest of your
           rules in one line under it, kept clear of the light. The whole card opens your rules. */}
@@ -379,7 +399,7 @@ export default function Companies() {
         style={[styles.tile, paidGlow?.card, CARD === 'd' && { paddingBottom: 24 }]}
       >
         <EdgeLight at={0.55} to={1} small />
-        {'defghijk'.includes(TXT) ? (
+        {'defghijkl'.includes(TXT) ? (
           <MoreLayouts kind={TXT} plate={(k: number) => (logo ? (
             <View style={[styles.plate, logo.plate === 'dark' && styles.markDark, k < 0.7 && { paddingHorizontal: 7, paddingVertical: 4, borderRadius: 9 }]}>
               <Image
@@ -389,7 +409,10 @@ export default function Companies() {
                 accessibilityIgnoresInvertColors
               />
             </View>
-          ) : null)} rateWord={rateWord} freeText={freeText} from={s.rules.start === 'appt' ? 'appointment' : 'arrival'} />
+          ) : (
+            // No logo on file: the name stands in, in the label's line.
+            <T v="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>{s.company ?? 'Your company'}</T>
+          ))} rateWord={rateWord} freeText={freeText} from={s.rules.start === 'appt' ? 'appointment' : 'arrival'} />
         ) : (<>
         <View style={styles.tileTop}>
           {logo ? (
