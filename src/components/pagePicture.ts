@@ -157,6 +157,15 @@ export function pictureNow(el: HTMLElement): PagePicture | null {
 }
 
 /**
+ * The last picture taken of `el`, even if it's out of date: for glass that has just appeared, to
+ * bend something at once while the up-to-date picture is taken (a toast over a page that has
+ * just changed showed plain grey for the length of a picture, Edward's iPhone, 8 Dec).
+ */
+export function pictureLast(el: HTMLElement): PagePicture | null {
+  return cache.get(el)?.done ?? null;
+}
+
+/**
  * Calls `cb` when `el`'s content has changed in place and then stayed still for a moment, having
  * marked its picture out of date first. The picture is keyed by size, so a change that kept the
  * size (an amount rolling to a new one, a row changing group, rows and glows animating in) left
