@@ -100,7 +100,7 @@ const DETAIL_GAP = Number((typeof window !== 'undefined' && new URLSearchParams(
 const SMALL = CARD === 'c' || CARD === 'd';
 
 /** Review only: structurally different layouts of the Your company card (?txt=d|e|f). */
-function MoreLayouts({ kind, plate, rateWord, freeText, from }: { kind: string; plate: (k: number) => ReactNode; rateWord: string; freeText: string; from: string }) {
+function MoreLayouts({ kind, plate, rateWord, freeText, from, company }: { kind: string; plate: (k: number) => ReactNode; rateWord: string; freeText: string; from: string; company?: string }) {
   const chevMid = (
     <View pointerEvents="none" style={{ position: 'absolute', right: 0, top: 0, bottom: 0, justifyContent: 'center' }}>
       <ChevronRight size={24} c={color.ink} />
@@ -154,7 +154,9 @@ function MoreLayouts({ kind, plate, rateWord, freeText, from }: { kind: string; 
     // in here, the logo, the rate and the rules.
     return (
       <View>
-        <View style={{ alignSelf: 'flex-start' }}>{plate(0.6)}</View>
+        {/* The same 68 × 44 plate as each row below and the top of a company's page (CompanyMark),
+            so yours reads as one of them; the name stands in when there's no logo. */}
+        <View style={{ alignSelf: 'flex-start' }}>{company && LOGOS[company] ? <CompanyMark name={company} /> : plate(0.6)}</View>
         <Gap h={14} />
         <Figure text={rateWord} unit="/hr" style={[type.numberL, styles.tileFigure]} />
         <Gap h={2} />
@@ -412,7 +414,7 @@ export default function Companies() {
           ) : (
             // No logo on file: the name stands in, in the label's line.
             <T v="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>{s.company ?? 'Your company'}</T>
-          ))} rateWord={rateWord} freeText={freeText} from={s.rules.start === 'appt' ? 'appointment' : 'arrival'} />
+          ))} rateWord={rateWord} freeText={freeText} from={s.rules.start === 'appt' ? 'appointment' : 'arrival'} company={s.company ?? undefined} />
         ) : (<>
         <View style={styles.tileTop}>
           {logo ? (
