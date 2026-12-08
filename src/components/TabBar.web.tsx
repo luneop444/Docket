@@ -255,9 +255,14 @@ export function TabBar() {
       }
     } else {
       const cr = p.p.el.getBoundingClientRect();
+      // The picture is in layout points; on a laptop the phone frame is scaled to fit the window
+      // (0.82 in a 1024 window), so screen points are turned into the picture's, and the picture
+      // is scaled back up to where the page is on screen (as LiquidGlass does). Without it the
+      // bar bent the page from the wrong place, lower the smaller the frame (Edward, 7 Dec).
+      const z = p.p.width ? cr.width / p.p.width : 1;
       // The slice holding the bar and everything its rim reads.
       const reach = glassReach(TAB_PILL);
-      const sl = sliceAt(p.p, br.top - cr.top - reach, TAB_PILL + reach * 2);
+      const sl = sliceAt(p.p, (br.top - cr.top) / z - reach, TAB_PILL + reach * 2);
       // Mid-switch a slice that still needs frosting waits (that holds the main thread, where the
       // lens is drawn); one frosted ahead of time (warm) goes straight in. The plain colour shows
       // till then.
@@ -289,8 +294,8 @@ export function TabBar() {
         if (err) pic.current = null;
       }
       if (p.slice === sl) {
-        pageOrigin = [cr.left, cr.top + sl.top];
-        pageSize = [p.p.width, sl.height];
+        pageOrigin = [cr.left, cr.top + sl.top * z];
+        pageSize = [p.p.width * z, sl.height * z];
       }
     }
     // Ready once both the page (just above) and the lens maps are in. Checking before handing

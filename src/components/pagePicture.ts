@@ -291,6 +291,13 @@ async function take(el: HTMLElement, key: string, skip: Element | null, scene: P
   let shot: HTMLCanvasElement | null = null;
   if (scene !== 'page') shot = await paintScene(el, scale, scene === 'rest');
   else {
+    // The picture is in layout points, as the glass reads it (it scales the picture with the
+    // page itself). html2canvas measures what's on screen, so when the laptop's phone frame is
+    // shrunk to fit the window (a CSS scale, 0.82 in a 1024 window), the picture came out 324
+    // wide for a 393 page while the glass read it as 393: everything it bent drifted, and the
+    // Edit and Scan settlement pills bent the lime glow from well below them (Edward, 7 Dec).
+    // In the copy it pictures, the frame's scale is taken off.
+    el.dataset.pictureroot = '1';
     for (let i = 0; i < leaveOut.length; i++) {
       const out = leaveOut[i];
       shot = await html2canvas(el, {
@@ -302,6 +309,12 @@ async function take(el: HTMLElement, key: string, skip: Element | null, scene: P
         // A layer html2canvas can't draw as the screen does (an inset glow under a CSS mask,
         // EdgeLight) is painted here as the browser paints it, and put in its place.
         onclone: (doc: Document) => {
+          const view = doc.defaultView;
+          for (let x = doc.querySelector<HTMLElement>('[data-pictureroot="1"]'); x && view; x = x.parentElement) {
+            const cs = view.getComputedStyle(x);
+            if (cs.transform !== 'none') x.style.transform = 'none';
+            if (cs.scale && cs.scale !== 'none') x.style.scale = 'none';
+          }
           for (const e of Array.from(doc.querySelectorAll<HTMLElement>('[data-pictureglow]'))) paintGlow(e, scale);
           // Safari also marks the picture insecure from an SVG drawn as a background: the
           // squircle outline on a focused field (Squircles.web, sign-in, 7 Dec). Past the first
@@ -319,6 +332,7 @@ async function take(el: HTMLElement, key: string, skip: Element | null, scene: P
       shot = null;
       lastFailure = 'every picture came back insecure';
     }
+    delete el.dataset.pictureroot;
     if (!shot && lastFailure === 'every picture came back insecure') return null;
   }
   if (!shot) {

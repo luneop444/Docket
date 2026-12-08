@@ -69,10 +69,13 @@ export function LiquidGroup({ children }: { children: ReactNode }) {
     }
     if (!p || !el || !el.isConnected) return;
     const cr = el.getBoundingClientRect();
+    // The picture is in layout points; on screen the page may be scaled (the laptop's phone
+    // frame). z turns screen points into the picture's.
+    const z = p.width ? cr.width / p.width : 1;
     for (const r of recs.current) {
       const b = r.el.getBoundingClientRect();
       const reach = glassReach(bendH(r));
-      const s = sliceAt(p, b.top - cr.top - reach, b.height + reach * 2);
+      const s = sliceAt(p, (b.top - cr.top) / z - reach, b.height / z + reach * 2);
       if (s !== r.slice) {
         r.g.setPage(frostSlice(s, p.scale, tune.frost ?? undefined));
         r.slice = s;
@@ -83,10 +86,8 @@ export function LiquidGroup({ children }: { children: ReactNode }) {
       const at: [number, number] = [b.left, b.top], size: [number, number] = [b.width, b.height];
       // Over a scene, its picture is at rest; slide it to where the scene is now.
       const sx = scene.current ? sceneShift.x : 0, sy = scene.current ? sceneShift.y : 0;
-      // The picture is in layout points; on screen the page may be scaled (the laptop's phone
-      // frame shows it at about 97%). Scale the picture with it, or what the glass bends drifts
-      // off what's around it, more the further from the top.
-      const z = p.width ? cr.width / p.width : 1;
+      // Scale the picture with the page, or what the glass bends drifts off what's around it,
+      // more the further from the top.
       r.g.draw({
         pageOrigin: [cr.left + sx * z, cr.top + (s.top + sy) * z],
         pageSize: [p.width * z, s.height * z],
