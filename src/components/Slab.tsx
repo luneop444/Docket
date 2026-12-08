@@ -57,7 +57,18 @@ export function SlabRow({
  * A big figure: $139.00, $30/hr. One colour throughout (Luna, 30 Nov: the dimmer cents weren't
  * needed). `split` and `dim` are kept so callers don't change; they no longer dim anything.
  */
-export function Figure({ text, style }: { text: string; split?: number; style: StyleProp<TextStyle>; dim?: string }) {
+export function Figure({
+  text,
+  style,
+  unit,
+}: {
+  text: string;
+  split?: number;
+  style: StyleProp<TextStyle>;
+  dim?: string;
+  /** A unit after the figure ("/hr") at half its size, on its baseline (Edward, 7 Dec: at full size the slash was the tallest mark on the card). */
+  unit?: string;
+}) {
   // Rolls when it changes, as Today's amount does (Edward, 6 Dec: the Claims total and a claim's
   // amount snapped to a new value after Mark paid, a scan or a fixed time).
   // Shrinks to fit its line, as iOS's adjustsFontSizeToFit does: on the web that prop did
@@ -74,8 +85,9 @@ export function Figure({ text, style }: { text: string; split?: number; style: S
   const pull = text.startsWith('$') ? -Math.round(size * k * 0.085) : 0;
   return (
     <View style={styles.figureBox} onLayout={(e) => setBox(Math.floor(e.nativeEvent.layout.width - pull))}>
-      <View style={[styles.figureRow, pull ? { marginLeft: pull } : null]} onLayout={(e) => setNatural(e.nativeEvent.layout.width / k)}>
+      <View style={[styles.figureRow, unit ? styles.figureUnitRow : null, pull ? { marginLeft: pull } : null]} onLayout={(e) => setNatural(e.nativeEvent.layout.width / k)}>
         <RollText text={text} style={fitted} />
+        {unit ? <Text style={[styles.figureUnit, { color: flat.color, fontSize: (size * k) / 2 }]}>{unit}</Text> : null}
       </View>
     </View>
   );
@@ -577,6 +589,8 @@ export function GlowCard({ children, tone = 'lit', style }: { children: ReactNod
 const styles = StyleSheet.create({
   figureBox: { alignSelf: 'stretch' },
   figureRow: { alignSelf: 'flex-start' },
+  figureUnitRow: { flexDirection: 'row', alignItems: 'baseline' },
+  figureUnit: { fontFamily: type.h2.fontFamily, letterSpacing: type.h2.letterSpacing },
   tabular: { fontVariant: ['tabular-nums'] },
   timesHead: { height: 32, marginBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   actionWrap: { marginTop: 20, alignItems: 'flex-start' },

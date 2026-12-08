@@ -13,7 +13,7 @@
  * After leaving, the timeline is all done, so the BOL button takes its place.
  */
 import type { Rules } from './detention';
-import { clock, dur, money, rateShort } from './format';
+import { clock, dur, money } from './format';
 import type { IslandStage, Stop } from './stop';
 import { dockTimeline, stopCalc } from './stop';
 
@@ -36,7 +36,7 @@ export interface Step {
 export type Seg = 'past' | 'upcoming';
 
 export interface IslandCopy {
-  /** Right side of the compact island, e.g. "58:00", "$10.50", "BOL". */
+  /** Right side of the compact island, e.g. "58:00", "$10", "BOL"; '' for none (free time over an hour). */
   compact: string;
   /** Lime (money adding up, or the next thing to do) or white. */
   compactLime: boolean;
@@ -47,7 +47,11 @@ export interface IslandCopy {
   /** The big number. */
   value: string;
   valueLime: boolean;
-  /** The one fact on the right, label over value, e.g. "Pay starts" / "4:00 PM". */
+  /**
+   * One fact beside the number, or '' for none: none at any stage now. The rate never changed
+   * what a driver does (Edward, 7 Dec: "do u even need the then $20/hr thing?"), and "Waited"
+   * after leaving read as a sum that didn't add up. Kept for a fact that earns its place.
+   */
   metaLabel: string;
   meta: string;
   /** Free time only: share of free time still left, 1 → 0, drawn as the bar. Otherwise null. */
@@ -74,12 +78,10 @@ export function islandCopy(
 ): IslandCopy | null {
   if (stage === 0) return null;
   const c = stopCalc(stop, now, rules);
-  const arrive = stop.arrive ?? now;
-  // Durations as "1h 52m": beside clock times like "Pay starts 2:12 PM", "1:52" read as a time
-  // of day (Edward, 7 Dec).
-  const waited = dur((stop.leave ?? now) - arrive);
   const owed = money(c.owed);
-  const rate = rateShort(rules.rate);
+  // The compact island in whole dollars, what's been earned so far: "$16.67" is 51pt and a
+  // compact side has 43 (Edward, 7 Dec). The cents are in the expanded view.
+  const owedWhole = `$${Math.floor(c.owed).toLocaleString('en-US')}`;
   const where = place.load ? `${place.name} · Load ${place.load}` : place.name;
   // Today's points, less the BOL (it has its own button once you leave). With the clock from
   // the appointment that's five: the latest four, so the earliest done one goes.
@@ -88,7 +90,8 @@ export function islandCopy(
   const steps: Step[] = events.map((e) => ({
     label: SHORT[e.title] ?? e.title,
     // Detention lit: how long so far (Today says "Now", with the running time under it).
-    time: e.icon === 'dollar' && e.state !== 'upcoming' ? dur(c.paidMin) : e.state === 'done' ? (e.time ?? '') : '',
+    // The lit point's figure is what shows: detention's running time, or when free time ends.
+    time: e.icon === 'dollar' && e.state !== 'upcoming' ? dur(c.paidMin) : (e.time ?? ''),
     // Once you've left, nothing is still happening: every point you passed is done.
     state: left && e.state === 'current' ? 'done' : e.state,
     icon: e.icon as StepIcon,
@@ -103,9 +106,11 @@ export function islandCopy(
       // phone does; the demo clock moves in whole minutes, so seconds stay :00.
       const left = timerText(leftMin);
       return {
-        compact: left, compactLime: false, title: 'Free time left',
+        // Only in the last hour: over an hour "1:58:00" is 55pt, past the 43 a compact side has,
+        // and a Live Activity can only count down live as h:mm:ss. The ring says it till then.
+        compact: leftMin <= 60 ? left : '', compactLime: false, title: 'Free time left',
         label: 'Free time left', value: left, valueLime: false,
-        metaLabel: 'Then', meta: rate,
+        metaLabel: '', meta: '',
         // Not checked in yet: the one thing to do, as on Today, in the island and on the lock
         // screen alike (they had a button on one and a timeline on the other).
         progress: Math.min(1, leftMin / span), action: stop.checkin == null ? 'I checked in' : null, ...tl,
@@ -115,11 +120,9 @@ export function islandCopy(
     case 2:
     case 3:
       return {
-        compact: owed, compactLime: true, title: stage === 2 ? 'Detention started' : 'Detention so far',
+        compact: owedWhole, compactLime: true, title: stage === 2 ? 'Detention started' : 'Detention so far',
         label: stage === 2 ? 'Detention started' : 'Detention so far', value: owed, valueLime: true,
-        // The rate, not "Waited": beside the timeline's Detention time, a second, longer duration
-        // made you work out which one is paid (Edward, 7 Dec). The rate is what the amount grows by.
-        metaLabel: 'Rate', meta: rate,
+        metaLabel: '', meta: '',
         progress: null, action: null, ...tl,
         line: where,
       };
@@ -127,9 +130,13 @@ export function islandCopy(
       return {
         // Short enough for iOS's 52pt compact side, and the same noun as the button. "Snap BOL"
         // didn't fit and said "snap" where the app says "add" (Edward, 7 Dec).
-        compact: 'BOL', compactLime: true, title: `You left ${place.short}`,
+        // White, as Today's "Add your BOL" button: lime is money, and the BOL isn't.
+        compact: 'BOL', compactLime: false, title: `You left ${place.short}`,
         label: 'Detention', value: owed, valueLime: true,
-        metaLabel: 'Waited', meta: waited,
+        // Nothing beside the amount (Edward, 7 Dec): "Waited 1h 48m" next to $16.00 at $20/hr
+        // read as a sum that didn't add up (the first hour was free), and your in and out times
+        // are on the BOL screen the button opens, where they're checked.
+        metaLabel: '', meta: '',
         progress: null, action: 'Add your BOL', ...tl,
         line: `Left ${clock(stop.leave ?? now)} · ${where}`,
       };
@@ -137,9 +144,9 @@ export function islandCopy(
       return {
         // Never in the island: iOS removes an ended Live Activity from it at once. The lock
         // screen keeps the card, which doesn't use this.
-        compact: owed, compactLime: true, title: 'Stop logged',
+        compact: owedWhole, compactLime: true, title: 'Stop logged',
         label: 'Stop logged', value: owed, valueLime: true,
-        metaLabel: 'Rate', meta: rate,
+        metaLabel: '', meta: '',
         progress: null, action: null, ...tl,
         line: 'Docket checks it against your settlement',
       };

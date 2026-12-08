@@ -673,16 +673,21 @@ function ActivityBody({ c, dark, lead, action }: { c: IslandCopy; dark: boolean;
       {/* One row of small text, then the one big number (Edward, 7 Dec: the fact on the right was
           its own label-over-number at a smaller size, two hierarchies side by side). The row is
           what sits beside the camera in the island. */}
+      {/* The label over its number, on one left edge (Edward, 7 Dec: the logo pushed the number
+          in and under the camera, and the rate sat alone in the far corner). In the island the
+          label is what sits beside the camera; the number starts below it. */}
       <View>
         <View style={styles.abodyRow}>
-          <Text numberOfLines={1} style={[type.bodyTiny, styles.abodyMain, { color: pal.sub }]}>{c.label}</Text>
-          <Text numberOfLines={1} style={[type.bodyTiny, { color: pal.sub }]}>
-            {c.metaLabel} <Text style={[styles.aMeta, { color: pal.ink }]}>{c.meta}</Text>
-          </Text>
-        </View>
-        <View style={styles.abodyValue}>
           {lead}
+          <Text numberOfLines={1} style={[type.bodyTiny, styles.abodyMain, { color: pal.sub }]}>{c.label}</Text>
+        </View>
+        <View style={[styles.abodyValue, dark && styles.belowCamera]}>
           <Text style={[type.numberM, styles.aValue, { color: lime ? color.signal : pal.ink }]}>{c.value}</Text>
+          {c.meta ? (
+            <Text numberOfLines={1} style={[type.body, { color: pal.sub }]}>
+              {c.metaLabel} <Text style={[styles.aMeta, { color: pal.ink }]}>{c.meta}</Text>
+            </Text>
+          ) : null}
         </View>
       </View>
       {/* The one thing to do, as Today's own button: a pill in the ink colour (lime is money). */}
@@ -795,7 +800,6 @@ function Island() {
               <ActivityBody
                 c={content}
                 dark
-                lead={<LogoMark height={30} />}
                 action={content.action ? { label: content.action, onPress: content.stg === 1 ? a.checkIn : () => router.push('/bol?go=1') } : undefined}
               />
             </Animated.View>
@@ -897,7 +901,7 @@ function LockScreen() {
             <ActivityBody
               c={content}
               dark={false}
-              lead={<LogoMark height={30} />}
+              lead={<LogoMark height={14} />}
               action={checkIn ? { label: 'I checked in', onPress: a.checkIn } : undefined}
             />
           </View>
@@ -1040,9 +1044,10 @@ const styles = StyleSheet.create({
   expText: { flex: 1, minWidth: 0, marginLeft: 12 },
   islandSub: { fontFamily: fontFamily.regular, fontSize: 13, color: protoColor.islandSub },
   abody: { flex: 1, gap: 10 },
-  abodyRow: { flexDirection: 'row', alignItems: 'baseline', gap: 12 },
+  abodyRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   abodyMain: { flex: 1, minWidth: 0 },
-  abodyValue: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 2 },
+  abodyValue: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, marginTop: 2 },
+  belowCamera: { marginTop: 8 },
   aValue: { fontVariant: ['tabular-nums'] },
   // The fact's value: the row's size, in ink and semibold, so it reads first in the row.
   aMeta: { fontFamily: fontFamily.semibold, fontVariant: ['tabular-nums'] },

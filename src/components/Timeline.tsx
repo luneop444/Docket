@@ -1,5 +1,5 @@
 import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
-import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
 import { useReduceMotion } from './stepMotion';
@@ -548,11 +548,14 @@ export interface RailPalette {
 }
 
 /**
- * A point's column: an equal share, but never narrower than its words (13pt, about 7 a letter,
- * and a gap). Equal columns ran "Checked in" into "Free time ends" (Edward, 7 Dec). The Live
- * Activity uses the same rule (DocketActivity, `c1`…`c4`).
+ * How far in from each end the first and last nodes sit: half their label's width, so the label
+ * ends at the edge, and never less than the node's own half. The nodes are evenly spaced between
+ * (Edward, 7 Dec: columns sized to their labels made the rails between nodes different lengths).
+ * The Live Activity can't measure text, so it's given these from the label lengths (`ends`).
  */
-export const sideColMin = (label: string, time: string) => Math.max(label.length, time.length) * 7 + 10;
+export const sideInset = (labelWidth: number) => Math.max(NODE_R, labelWidth / 2);
+/** Text widths at 13pt, about 7 a letter: only for the Live Activity, which can't measure. */
+export const sideEstimate = (label: string, time: string) => Math.max(label.length, time.length) * 7;
 
 /** The join's path turned on its side (x and y swapped, so each arc turns the other way): drawn
  * in an FY-wide, 30-tall box whose left edge is the node's centre, reaching right. */
@@ -595,11 +598,16 @@ export function SideTimeline({
   segs: ('past' | 'upcoming')[];
   pal: RailPalette;
 }) {
-  const rail = (seg: 'past' | 'upcoming' | undefined) => (
-    <View style={[styles.sideHalf, seg ? { backgroundColor: seg === 'past' ? pal.ink : pal.line } : null]} />
-  );
+  // Each point's words, measured: the first and last set how far in the end nodes sit, and each
+  // is centred under its node. Hidden until measured, so nothing is drawn in the wrong place.
+  const [wide, setWide] = useState<number[]>([]);
+  const measured = steps.every((_, i) => wide[i] != null);
+  const left = measured ? sideInset(wide[0]) : NODE_R;
+  const right = measured ? sideInset(wide[steps.length - 1]) : NODE_R;
+  const seen = (i: number, w: number) =>
+    setWide((old) => (Math.abs((old[i] ?? -1) - w) < 0.5 ? old : Object.assign([...old], { [i]: w })));
   return (
-    <View style={styles.side}>
+    <View style={[styles.side, { paddingLeft: left - NODE_R, paddingRight: right - NODE_R }, !measured && styles.unmeasured]}>
       {steps.map((st, i) => {
         const Glyph = GLYPH[st.icon];
         const lit = st.state !== 'upcoming';
@@ -608,9 +616,9 @@ export function SideTimeline({
         const after = segs[i];
         const ink = st.state === 'done' ? pal.bg : st.state === 'current' ? color.onSignal : pal.faint;
         return (
-          <View key={`${st.label}-${i}`} style={[styles.sideCol, { minWidth: sideColMin(st.label, st.time) }]}>
-            <View style={styles.sideRow}>
-              {rail(before)}
+          <Fragment key={`${st.label}-${i}`}>
+            {i > 0 ? <View style={[styles.sideRail, { backgroundColor: before === 'past' ? pal.ink : pal.line }]} /> : null}
+            <View style={styles.sidePoint}>
               <View style={styles.sideNode}>
                 {before === 'past' && st.state === 'current' ? (
                   <LinearGradient colors={[pal.ink, color.signal]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.sideLead} pointerEvents="none" />
@@ -626,13 +634,21 @@ export function SideTimeline({
                   <Glyph c={ink} size={15} box={16} />
                 </View>
               </View>
-              {rail(after)}
+              {/* Centred under the node at its own width, wider than the node's 30. */}
+              <View
+                onLayout={(e) => seen(i, e.nativeEvent.layout.width)}
+                style={[styles.sideText, { left: NODE_R - (wide[i] ?? 0) / 2 }]}
+              >
+                <Text numberOfLines={1} style={[type.bodyTiny, styles.sideLine, { color: lit ? pal.ink : pal.sub }]}>{st.label}</Text>
+                {/* Only the lit point's figure: it's the part that changes (where it stands, or
+                    what comes next). A done point's time never changes again, so a row of them
+                    made the island a feed (Edward, 7 Dec, after Meya Lab's Live Activity rules). */}
+                <Text numberOfLines={1} style={[type.bodyTiny, styles.sideLine, styles.sideTime, { color: pal.sub }]}>
+                  {st.state === 'current' ? st.time || ' ' : ' '}
+                </Text>
+              </View>
             </View>
-            <View style={styles.sideText}>
-              <Text numberOfLines={1} style={[type.bodyTiny, styles.sideLine, { color: lit ? pal.ink : pal.sub }]}>{st.label}</Text>
-              <Text numberOfLines={1} style={[type.bodyTiny, styles.sideLine, styles.sideTime, { color: pal.sub }]}>{st.time || ' '}</Text>
-            </View>
-          </View>
+          </Fragment>
         );
       })}
     </View>
@@ -706,16 +722,16 @@ const styles = StyleSheet.create({
   joinUp: { top: NODE_R - FY },
   flipY: { transform: [{ scaleY: -1 }] },
   flipX: { transform: [{ scaleX: -1 }] },
-  side: { flexDirection: 'row' },
-  sideCol: { flexGrow: 1, flexBasis: 0, alignItems: 'center' },
-  sideRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' },
-  sideHalf: { flex: 1, height: RAIL_W },
+  side: { flexDirection: 'row', alignItems: 'flex-start', height: 30 + 6 + 34 },
+  unmeasured: { opacity: 0 },
+  sidePoint: { width: 30 },
+  sideRail: { flex: 1, height: RAIL_W, marginTop: NODE_R - RAIL_W / 2 },
   sideNode: { width: 30, height: 30 },
   sideJoin: { position: 'absolute', top: 0, width: FY, height: 30 },
   sideJoinRight: { left: NODE_R },
   sideJoinLeft: { left: NODE_R - FY },
   sideLead: { position: 'absolute', top: NODE_R - RAIL_W / 2, left: -(J + LEAD), width: LEAD + 1, height: RAIL_W },
-  sideText: { alignSelf: 'stretch', alignItems: 'center', marginTop: 6 },
+  sideText: { position: 'absolute', top: 30 + 6, alignItems: 'center' },
   sideLine: { lineHeight: 17, textAlign: 'center' },
   sideTime: { fontVariant: ['tabular-nums'] },
   // Read by screen readers, not drawn (web only).

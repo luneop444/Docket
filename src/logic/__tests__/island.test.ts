@@ -13,10 +13,12 @@ describe('islandCopy (one job per stage)', () => {
   });
   it('1 · Free time: white countdown to pay, with a draining bar', () => {
     const c = islandCopy(1, stop({}), t(14, 2), defaultRules, place)!;
-    expect(c.compact).toBe('1:58:00');
+    // Over an hour left: no countdown (it wouldn't fit), the ring says it.
+    expect(c.compact).toBe('');
     expect(c.compactLime).toBe(false);
     expect(c.label).toBe('Free time left');
-    expect([c.metaLabel, c.meta]).toEqual(['Then', '$30/hr']);
+    // No rate: it never changes on a stop, so it changed nothing a driver does.
+    expect([c.metaLabel, c.meta]).toEqual(['', '']);
     expect(c.progress).toBeCloseTo(118 / 120);
     // Not checked in yet: the one thing to do, as on Today.
     expect(c.action).toBe('I checked in');
@@ -29,7 +31,8 @@ describe('islandCopy (one job per stage)', () => {
       // The clock starts at the appointment here: five points, so the latest four.
       ['Checked in', '1:55 PM', 'done', 'check'],
       ['Appt', '2:00 PM', 'done', 'clock'],
-      ['Free time ends', '', 'current', 'hourglass'],
+      // The lit point carries what comes next: when free time ends.
+      ['Free time ends', '4:00 PM', 'current', 'hourglass'],
       ['Detention', '', 'upcoming', 'dollar'],
     ]);
     // No part-filled lines: behind you or ahead (a later one filled before an earlier one).
@@ -43,7 +46,7 @@ describe('islandCopy (one job per stage)', () => {
   });
   it('2 · Detention started: $0.00 in lime, no bar', () => {
     const c = islandCopy(2, stop({}), t(16, 0), defaultRules, place)!;
-    expect(c.compact).toBe('$0.00');
+    expect(c.compact).toBe('$0');
     expect(c.compactLime).toBe(true);
     expect(c.label).toBe('Detention started');
     expect(c.progress).toBeNull();
@@ -51,8 +54,7 @@ describe('islandCopy (one job per stage)', () => {
   it('3 · Detention so far: $10.50, 21m of it paid', () => {
     const c = islandCopy(3, stop({}), t(16, 21), defaultRules, place)!;
     expect(c.value).toBe('$10.50');
-    // One duration on the card (the timeline's); the fact on the right is the rate.
-    expect([c.metaLabel, c.meta]).toEqual(['Rate', '$30/hr']);
+    expect([c.metaLabel, c.meta]).toEqual(['', '']);
     expect(c.line).toBe('Harbor Foods DC · Load 48262');
     // Never tapped "I checked in": as on Today, it waits after what's done, unlit, and Detention
     // is the lit point with its running time.
@@ -68,14 +70,15 @@ describe('islandCopy (one job per stage)', () => {
   it('4 · Left: the compact island and the button both ask for the BOL', () => {
     const c = islandCopy(4, stop({ phase: 'left', leave: t(16, 21) }), t(16, 21), defaultRules, place)!;
     expect(c.compact).toBe('BOL');
-    expect(c.compactLime).toBe(true);
+    expect(c.compactLime).toBe(false);
     expect(c.action).toBe('Add your BOL');
-    expect([c.metaLabel, c.meta]).toEqual(['Waited', '2h 33m']);
+    // Nothing beside the amount: "Waited" read as a sum that didn't add up.
+    expect([c.metaLabel, c.meta]).toEqual(['', '']);
     expect(c.line).toBe('Left 4:21 PM · Harbor Foods DC · Load 48262');
   });
   it('5 · Stop logged: $10.50, no typed check mark', () => {
     const c = islandCopy(5, stop({ phase: 'logged', leave: t(16, 21) }), t(16, 24), defaultRules, place)!;
-    expect(c.compact).toBe('$10.50');
+    expect(c.compact).toBe('$10');
     expect(c.action).toBeNull();
   });
 });

@@ -11,7 +11,7 @@ import { File, Paths } from 'expo-file-system';
 import { useEffect, useRef, useState } from 'react';
 
 import { islandCopy, type StepIcon } from '../logic/island';
-import { sideColMin } from './Timeline';
+import { sideEstimate, sideInset } from './Timeline';
 import { placeOf } from '../logic/state';
 import { stopCalc } from '../logic/stop';
 import { useStore } from '../state/AppStore';
@@ -90,8 +90,9 @@ export function LiveActivityBridge() {
         i1: SF[copy.steps[0].icon], i2: SF[copy.steps[1].icon], i3: SF[copy.steps[2].icon], i4: SF[copy.steps[3].icon],
         st1: copy.steps[0].state, st2: copy.steps[1].state, st3: copy.steps[2].state, st4: copy.steps[3].state,
         r1: copy.segs[0], r2: copy.segs[1], r3: copy.segs[2],
-        c1: sideColMin(copy.steps[0].label, copy.steps[0].time), c2: sideColMin(copy.steps[1].label, copy.steps[1].time),
-        c3: sideColMin(copy.steps[2].label, copy.steps[2].time), c4: sideColMin(copy.steps[3].label, copy.steps[3].time),
+        // How far in the end nodes sit (Timeline, sideInset), less the node's half.
+        pl: sideInset(sideEstimate(copy.steps[0].label, copy.steps[0].time)) - 15,
+        pr: sideInset(sideEstimate(copy.steps[3].label, copy.steps[3].time)) - 15,
       }
     : null;
   const key = props ? JSON.stringify(props) : '';

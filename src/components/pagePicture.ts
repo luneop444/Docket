@@ -48,33 +48,7 @@ function maxTexture(): number {
   return maxTex;
 }
 
-type Entry = { key: string; job: Promise<PagePicture | null>; done?: PagePicture | null; dirty?: boolean };
-const cache = new WeakMap<HTMLElement, Entry>();
-/**
- * Every element with a picture, so a change inside one marks its picture out of date wherever
- * you are (Edward, 7 Dec: a tab changed while you were on another, and its glass kept the old
- * page: the Scan settlement pill and the nav bar showed a lime glow that had moved). Text alone
- * doesn't count (a ticking figure barely changes what glass bends), nor anything marked
- * glassquiet (rolling figures' frames) or noglass (not in the picture).
- */
-const pictured = new Set<HTMLElement>();
-const quietChange = (t: Element | null) => !t || !!t.closest?.('[data-noglass="1"], [data-glassquiet="1"]');
-if (typeof window !== 'undefined' && typeof MutationObserver !== 'undefined') {
-  new MutationObserver((list) => {
-    for (const m of list) {
-      const t = (m.target.nodeType === 1 ? m.target : m.target.parentElement) as Element | null;
-      if (quietChange(t)) continue;
-      for (const el of pictured) {
-        if (!el.isConnected) {
-          pictured.delete(el);
-          continue;
-        }
-        const e = cache.get(el);
-        if (e && !e.dirty && el.contains(t)) e.dirty = true;
-      }
-    }
-  }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class'] });
-}
+const cache = new WeakMap<HTMLElement, { key: string; job: Promise<PagePicture | null>; done?: PagePicture | null }>();
 let lastScroll = 0;
 /** Until when a page is sliding in or out (AppStack): no picture is taken before then. */
 let movingUntil = 0;
@@ -150,11 +124,10 @@ export function pictureOf(el: HTMLElement, skip?: Element | null, mode: PictureM
   const scene: PictureMode = mode === true ? 'scene' : mode === false ? 'page' : mode;
   const key = keyOf(el);
   const had = cache.get(el);
-  if (had && had.key === key && !had.dirty) return had.job;
+  if (had && had.key === key) return had.job;
   const job = take(el, key, skip ?? null, scene);
-  const entry: Entry = { key, job };
+  const entry: { key: string; job: Promise<PagePicture | null>; done?: PagePicture | null } = { key, job };
   cache.set(el, entry);
-  pictured.add(el);
   void job.then((p) => (entry.done = p));
   // The picture this one replaces is let go once the new one is in: iPhone Safari counts a
   // canvas against its memory cap until it's sized to zero, not when it's dropped.
@@ -179,8 +152,7 @@ export function forget(el: HTMLElement) {
  */
 export function pictureNow(el: HTMLElement): PagePicture | null {
   const had = cache.get(el);
-  // Not one taken before something on that page changed (it would show what used to be there).
-  return had && had.key === keyOf(el) && !had.dirty ? (had.done ?? null) : null;
+  return had && had.key === keyOf(el) ? (had.done ?? null) : null;
 }
 
 /**
@@ -206,15 +178,16 @@ export function onChangedInPlace(el: HTMLElement, cb: () => void): () => void {
       entry.cbs.forEach((f) => f());
     };
     entry.mo = new MutationObserver((list) => {
-      const real = list.some((m) => !quietChange((m.target.nodeType === 1 ? m.target : m.target.parentElement) as Element | null));
+      const real = list.some((m) => {
+        const t = (m.target.nodeType === 1 ? m.target : m.target.parentElement) as Element | null;
+        return !t?.closest?.('[data-noglass="1"]');
+      });
       if (!real) return;
       // Wait for it to be still: a picture mid-animation is the same mistake.
       if (entry.timer) clearTimeout(entry.timer);
       entry.timer = window.setTimeout(fire, QUIET);
     });
-    // Not text: a stop's figures tick every minute (every second in the demo), and the page
-    // was never still long enough to be pictured again.
-    entry.mo.observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class'] });
+    entry.mo.observe(el, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['style', 'class'] });
     watchers.set(el, entry);
     w = entry;
   }

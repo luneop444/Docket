@@ -23,6 +23,7 @@ import { Capsule, Circle, HStack, Image, ProgressView, Rectangle, Spacer, Text, 
 import {
   activityBackgroundTint,
   font,
+  fixedSize,
   foregroundStyle,
   frame,
   lineLimit,
@@ -35,7 +36,7 @@ import {
 import { createLiveActivity } from 'expo-widgets';
 
 export interface DocketActivityProps {
-  /** Short text for the compact island when there is no timer, e.g. "$10.50", "BOL". */
+  /** The compact island's text: whole dollars ("$16"), "BOL", the countdown in free time's last hour, or '' for none. */
   compact: string;
   compactLime: boolean;
   /** Small label over the big number, e.g. "Free time left". */
@@ -68,11 +69,9 @@ export interface DocketActivityProps {
   st2: string;
   st3: string;
   st4: string;
-  /** Each point's column at least this wide (sideColMin): equal shares otherwise. */
-  c1: number;
-  c2: number;
-  c3: number;
-  c4: number;
+  /** How far in the first and last nodes sit past their own edge, so their labels end at the edges (Timeline, sideInset). */
+  pl: number;
+  pr: number;
   /** The rail after each of the first three points: 'past' (behind you) or 'upcoming'. */
   r1: string;
   r2: string;
@@ -139,12 +138,20 @@ function DocketActivity(p: DocketActivityProps) {
   const labelText = (
     <Text modifiers={[font({ size: 13, weight: 'medium' }), foregroundStyle(dim), lineLimit(1)]}>{p.label}</Text>
   );
-  // The fact, one line at the label's size (Edward, 7 Dec: as its own label over a 17pt number
-  // it was a second hierarchy beside the big one): "Then $20/hr", the value in white.
+  // The one fact, only once you've left ("Waited 1h 48m"): beside the number, on its line, at
+  // body size (Overlays, ActivityBody). Empty before that: the rate never changed what a driver did.
+  const hasMeta = p.meta !== '';
   const metaText = (
     <HStack spacing={4}>
-      <Text modifiers={[font({ size: 13, weight: 'medium' }), foregroundStyle(dim)]}>{p.metaLabel}</Text>
-      <Text modifiers={[font({ size: 13, weight: 'semibold' }), monospacedDigit(), foregroundStyle(white)]}>{p.meta}</Text>
+      <Text modifiers={[font({ size: 16 }), foregroundStyle(dim)]}>{p.metaLabel}</Text>
+      <Text modifiers={[font({ size: 16, weight: 'semibold' }), monospacedDigit(), foregroundStyle(white)]}>{p.meta}</Text>
+    </HStack>
+  );
+  const valueRow = (size: number) => (
+    <HStack alignment="firstTextBaseline" spacing={10}>
+      {value(size)}
+      <Spacer />
+      {hasMeta ? metaText : null}
     </HStack>
   );
 
@@ -159,63 +166,64 @@ function DocketActivity(p: DocketActivityProps) {
   const times = [p.t1, p.t2, p.t3, p.t4];
   const states = [p.st1, p.st2, p.st3, p.st4];
   const rails = [p.r1, p.r2, p.r3];
-  const mins = [p.c1, p.c2, p.c3, p.c4];
-  const rail = (r: string | undefined, lead: boolean) => {
-    if (!r) return <Rectangle modifiers={[frame({ maxWidth: 10000, minHeight: 4, maxHeight: 4 }), foregroundStyle('#00000000')]} />;
+  // Evenly spaced nodes with rails between them; each label centred under its node at its own
+  // width (fixed size in a 30 frame, so it spreads both ways).
+  const rail = (r: string, lead: boolean) => {
     const c = r === 'past' ? white : track;
-    if (!lead) return <Rectangle modifiers={[frame({ maxWidth: 10000, minHeight: 4, maxHeight: 4 }), foregroundStyle(c)]} />;
-    // The short lime lead into the lit point.
+    const bar = <Rectangle modifiers={[frame({ maxWidth: 10000, minHeight: 4, maxHeight: 4 }), foregroundStyle(c)]} />;
     return (
-      <HStack spacing={0}>
-        <Rectangle modifiers={[frame({ maxWidth: 10000, minHeight: 4, maxHeight: 4 }), foregroundStyle(c)]} />
-        <Rectangle
-          modifiers={[
-            frame({ width: 14, height: 4 }),
-            foregroundStyle({ type: 'linearGradient', colors: [white, lime], startPoint: { x: 0, y: 0.5 }, endPoint: { x: 1, y: 0.5 } }),
-          ]}
-        />
+      <HStack spacing={0} modifiers={[padding({ top: 13 })]}>
+        {bar}
+        {/* The short lime lead into the lit point. */}
+        {lead ? (
+          <Rectangle
+            modifiers={[
+              frame({ width: 14, height: 4 }),
+              foregroundStyle({ type: 'linearGradient', colors: [white, lime], startPoint: { x: 0, y: 0.5 }, endPoint: { x: 1, y: 0.5 } }),
+            ]}
+          />
+        ) : null}
       </HStack>
     );
   };
-  const step = (i: number) => {
+  const point = (i: number) => {
     const st = states[i];
     const lit = st !== 'upcoming';
     const fill = st === 'current' ? lime : white;
     const glyph = st === 'done' ? '#000000' : st === 'current' ? '#1C1C1C' : dim;
     return (
-      <VStack alignment="center" spacing={6} modifiers={[frame({ minWidth: mins[i], maxWidth: 10000 })]}>
-        <HStack spacing={0}>
-          {rail(rails[i - 1], st === 'current' && rails[i - 1] === 'past')}
-          <ZStack>
-            {lit ? (
-              <Circle modifiers={[frame({ width: 30, height: 30 }), foregroundStyle(fill)]} />
-            ) : (
-              <ZStack>
-                <Circle modifiers={[frame({ width: 30, height: 30 }), foregroundStyle(track)]} />
-                <Circle modifiers={[frame({ width: 28, height: 28 }), foregroundStyle('#000000')]} />
-              </ZStack>
-            )}
-            <Image systemName={icons[i] as 'mappin'} modifiers={[font({ size: 15, weight: 'medium' }), foregroundStyle(glyph)]} />
-          </ZStack>
-          {rail(rails[i], false)}
-        </HStack>
-        <VStack alignment="center" spacing={0}>
+      <VStack alignment="center" spacing={6} modifiers={[frame({ width: 30 })]}>
+        <ZStack>
+          {lit ? (
+            <Circle modifiers={[frame({ width: 30, height: 30 }), foregroundStyle(fill)]} />
+          ) : (
+            <ZStack>
+              <Circle modifiers={[frame({ width: 30, height: 30 }), foregroundStyle(track)]} />
+              <Circle modifiers={[frame({ width: 28, height: 28 }), foregroundStyle('#000000')]} />
+            </ZStack>
+          )}
+          <Image systemName={icons[i] as 'mappin'} modifiers={[font({ size: 15, weight: 'medium' }), foregroundStyle(glyph)]} />
+        </ZStack>
+        <VStack alignment="center" spacing={0} modifiers={[fixedSize()]}>
           <Text modifiers={[font({ size: 13 }), foregroundStyle(lit ? white : dim), lineLimit(1)]}>{labels[i]}</Text>
           {i === 3 && liveDetention && st === 'current' ? (
             timer(13, dim)
           ) : (
-            <Text modifiers={[font({ size: 13 }), monospacedDigit(), foregroundStyle(dim), lineLimit(1)]}>{times[i] || ' '}</Text>
+            <Text modifiers={[font({ size: 13 }), monospacedDigit(), foregroundStyle(dim), lineLimit(1)]}>{st === 'current' ? times[i] || ' ' : ' '}</Text>
           )}
         </VStack>
       </VStack>
     );
   };
   const timeline = (
-    <HStack spacing={0}>
-      {step(0)}
-      {step(1)}
-      {step(2)}
-      {step(3)}
+    <HStack alignment="top" spacing={0} modifiers={[padding({ leading: p.pl, trailing: p.pr })]}>
+      {point(0)}
+      {rail(rails[0], states[1] === 'current' && rails[0] === 'past')}
+      {point(1)}
+      {rail(rails[1], states[2] === 'current' && rails[1] === 'past')}
+      {point(2)}
+      {rail(rails[2], states[3] === 'current' && rails[2] === 'past')}
+      {point(3)}
     </HStack>
   );
   const main = p.action ? (
@@ -239,23 +247,22 @@ function DocketActivity(p: DocketActivityProps) {
   return {
     banner: (
       <VStack alignment="leading" spacing={12} modifiers={[padding({ all: 14 }), activityBackgroundTint('#1C1C1C')]}>
+        {/* The label over its number on one edge; the logo small, beside the label. */}
         <VStack alignment="leading" spacing={2}>
-          <HStack spacing={12}>
+          <HStack spacing={6}>
+            {logo(14)}
             {labelText}
-            <Spacer />
-            {metaText}
           </HStack>
-          <HStack spacing={10}>
-            {logo(30)}
-            {value(30)}
-          </HStack>
+          {valueRow(32)}
         </VStack>
         {bottom}
       </VStack>
     ),
     // Free time: a draining ring says how much is left at a glance. After that, the logo.
     compactLeading: free ? drain('circular', [frame({ width: 18, height: 18 })]) : logo(20),
-    compactTrailing: timed ? (
+    // Free time: the live countdown, only in its last hour (the app sends '' before that: over
+    // an hour it doesn't fit). Otherwise the app's text: whole dollars, or "BOL".
+    compactTrailing: free && timed && p.compact !== '' ? (
       timer(14, accent)
     ) : (
       <Text modifiers={[font({ size: 14, weight: 'semibold' }), monospacedDigit(), foregroundStyle(accent)]}>
@@ -263,13 +270,12 @@ function DocketActivity(p: DocketActivityProps) {
       </Text>
     ),
     minimal: free ? drain('circular', [frame({ width: 18, height: 18 })]) : logo(20),
-    // Beside the camera, one row of small text: the label left, the fact right. The big number
-    // under it, then the timeline (or the BOL button).
+    // Beside the camera, only the label. The number starts under the camera, then the
+    // timeline (or the button).
     expandedLeading: <VStack alignment="leading" modifiers={[padding({ leading: 8, top: 4 })]}>{labelText}</VStack>,
-    expandedTrailing: <VStack alignment="trailing" modifiers={[padding({ trailing: 8, top: 4 })]}>{metaText}</VStack>,
     expandedBottom: (
       <VStack alignment="leading" spacing={8} modifiers={[padding({ horizontal: 6, bottom: 4 })]}>
-        {value(28)}
+        {valueRow(32)}
         {main}
       </VStack>
     ),
