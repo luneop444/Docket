@@ -44,7 +44,7 @@ import { SYSTEM_SPRING_RN } from './spring';
 import { LogoMark } from './Logo';
 import { SystemAlert } from './SystemAlert';
 import { askAlwaysOnce } from '../state/askLocation';
-import { GlassTuneCtx, NO_TUNE, type GlassTune } from './backdrop';
+import { GlassTuneCtx, NO_TUNE, ON_DARK_TINT, type GlassTune } from './backdrop';
 import { LiquidGroup, LiquidPill } from './LiquidGlass';
 import { useReduceMotion } from './stepMotion';
 import { BreakWheel, TimePill, TimesEditor, TimeWheel, WheelUnder } from './TimesEditor';
@@ -81,7 +81,7 @@ function useEnter(duration: number) {
  * 24pt blur, 40% black) is for glass floating over content that scrolls under it; on the X of an
  * iOS 26 sheet, measured on his reference, the sheet is the same tone right up to the glass.
  */
-const IN_SHEET: GlassTune = { ...NO_TUNE, lift: '0 0 0 transparent' };
+const IN_SHEET: GlassTune = { ...NO_TUNE, ...ON_DARK_TINT, lift: '0 0 0 transparent' };
 
 /**
  * Every sheet's top, as iOS draws it (Edward, 5 Dec, from the Claude app's own sheet): the grabber,

@@ -1,4 +1,5 @@
 import { createContext, type RefObject } from 'react';
+import { isDark } from '../theme/tokens';
 
 /**
  * What glass on a screen bends when it isn't over a scrolling page: the photo behind the
@@ -38,6 +39,8 @@ export interface GlassTune {
   tintRgb?: [number, number, number];
   /** The rims, a CSS inset shadow. Unset keeps the system's. */
   rim?: string;
+  /** Light caught inside the glass (a CSS background over the lens, under the rims). Unset: none. */
+  shine?: string;
 }
 export interface GlassLook {
   ink: string;
@@ -45,6 +48,16 @@ export interface GlassLook {
   max: number;
 }
 export const NO_TUNE: GlassTune = { bend: 1, bezel: null, split: 1, tint: null, lift: null, rimShade: null, adapt: null, frost: null };
+/**
+ * Glass that sits on a dark card or sheet and never moves over other content (Scan settlement,
+ * Edit, the sheet's X): white at 12% in the dark, the nav's own selected-tab lens. The bar's 70%
+ * grey over a dark card came out as the card's grey again (measured 43 on a 37 card, at any
+ * strength from 35% to 70%), so the pill read as a flat grey button, not glass (Edward, 7 Dec).
+ * Glass that floats over moving content (the bar, header pills, toasts, the scanner's pills) keeps
+ * the 70%: a lit card can pass under it, and 12% white over lime leaves white text at about 1.2:1.
+ * Light mode is unchanged.
+ */
+export const ON_DARK_TINT: Partial<Pick<GlassTune, 'tint' | 'tintRgb'>> = isDark ? { tint: 0.12, tintRgb: [1, 1, 1] } : {};
 /**
  * The scan pages' glass, against the system's: all the same. They were turned down (bend 0.85,
  * splay 0.6, frost 0.5pt, depth 0.8) while the scanner's glass was bending a wrong picture of

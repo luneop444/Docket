@@ -10,7 +10,7 @@ import Svg, { Path as SvgPath } from 'react-native-svg';
 import { SQUIRCLE_RATIO, squircleExtent } from '../logic/squircle';
 import { tick } from '../logic/haptics';
 import { useReduceMotion } from './stepMotion';
-import { GlassTuneCtx, NO_TUNE } from './backdrop';
+import { GlassTuneCtx, NO_TUNE, ON_DARK_TINT } from './backdrop';
 import { LiquidGroup, LiquidPill } from './LiquidGlass';
 import { Tappable } from './Tappable';
 import { MARK_W } from './CompanyMark';
@@ -110,21 +110,22 @@ export const slabGap: ViewStyle = { gap: 10 };
  * the creator's highlight, not Uber's UI. Every row has the same text grid: the title, then one short line with
  * the figure on its right, then (optionally) one quieter line. No line wraps.
  */
-const RAIL = 76;
+/** The drawn art's tile (ClaimArt and the like). */
+const THUMB = 48;
 
 /**
  * Rows after the first draw a hairline over themselves, starting where the text starts, as iOS
  * lists with a picture on each row do (Messages, Contacts) and as the app's own text lists do
  * (ListCard) (Edward, 6 Dec, from Claude's settings list).
  */
-const RailPos = createContext(0);
+const RailPos = createContext({ i: 0, n: 1 });
 
 export function RailList({ children }: { children: ReactNode }) {
   const items = Children.toArray(children).filter(isValidElement);
   return (
     <View style={styles.rail}>
       {items.map((child, i) => (
-        <RailPos.Provider key={child.key ?? i} value={i}>
+        <RailPos.Provider key={child.key ?? i} value={{ i, n: items.length }}>
           {child}
         </RailPos.Provider>
       ))}
@@ -167,16 +168,19 @@ export function RailRow({
   // "tap Sysco" works for Voice Control and VoiceOver reads what's on screen; anything more goes
   // in the hint. It read the figure before the line, out of the row's order.
   const label = accessibilityLabel ?? [title, line, meta, figure].filter(Boolean).join(', ');
-  const i = useContext(RailPos);
+  const { i, n } = useContext(RailPos);
+  // The card's 6pt top and bottom breathing room lives in the end rows, not the card, so a row's
+  // lime wash reaches the card's edge (Edward, 7 Dec: a dark strip showed round the lit row).
+  const ends = { paddingTop: i === 0 ? 14 : 8, paddingBottom: i === n - 1 ? 14 : 8, minHeight: 84 + (i === 0 ? 6 : 0) + (i === n - 1 ? 6 : 0) };
   return (
-    <Tappable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={accessibilityHint} onPress={onPress} give={1} opens style={styles.railRow}>
+    <Tappable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={accessibilityHint} onPress={onPress} give={1} opens style={[styles.railRow, ends]}>
       {/* On the lime wash the words flip to ink (Tappable: "flip the content to ink while lit"):
           white on lime read as nothing (Edward, 7 Dec). The art keeps its own tile. */}
       {({ lit }) => {
         const ink = lit ? color.onSignal : null;
         return (
           <>
-          {i > 0 ? <View style={[styles.railLine, { left: plate ? 20 + MARK_W + 10 : RAIL + 10 }]} pointerEvents="none" /> : null}
+          {i > 0 ? <View style={[styles.railLine, { left: plate ? 20 + MARK_W + 10 : 20 + THUMB + 14 }]} pointerEvents="none" /> : null}
           <View style={plate ? styles.thumbPlate : styles.thumb}>{pic}</View>
           <View style={styles.body}>
             {/* Names and dates can take a second line; cut short, "J.B. Hunt …" or "Load 482…" loses
@@ -185,13 +189,15 @@ export function RailRow({
                 the weight and the name is regular, as in the pay chart's legend; without one, the
                 name is the row's one bold. */}
             <Text numberOfLines={2} style={[figure ? type.body : type.bodyStrong, { color: ink ?? color.ink }]}>{title}</Text>
+            {line ? (
             <Text
               numberOfLines={1}
               style={[type.bodySmall, { color: ink ?? (lineTone === 'flag' ? color.flag : lineTone === 'lime' ? color.signal : lineTone === 'ink' ? color.ink : color.sub) }]}
             >
-              {line ?? ''}
+              {line}
             </Text>
-            {meta ? <Text numberOfLines={2} style={[type.bodyTiny, { color: ink ?? color.sub }]}>{meta}</Text> : null}
+            ) : null}
+            {meta ? <Text numberOfLines={2} style={[type.bodySmall, { color: ink ?? color.sub }]}>{meta}</Text> : null}
           </View>
           {/* The figure is its own right-hand column, centred on the row (Luna, 1 Dec): on the status
               line it crowded the words next to it ("By customer $7.25–30/hr"). The text column gives
@@ -242,7 +248,7 @@ export function AmountCard({
   action?: { label: string; icon: (c: string) => ReactNode; onPress: () => void; strong?: boolean };
 }) {
   return (
-    <GlowCard tone={lit ? 'lit' : 'plain'} style={[lit ? styles.litAmount : styles.plainAmount, action && styles.withAction]}>
+    <GlowCard tone={lit ? 'lit' : 'plain'} fill={action && !action.strong ? 0.35 : undefined} style={[lit ? styles.litAmount : styles.plainAmount, action && styles.withAction]}>
       <View accessible accessibilityLabel={`${label}, ${amount}${basis ? `. ${basis}` : ''}`}>
         {/* The status moves when it changes (Mark paid: "Owed to you · Sent" to a lime "Paid in
             full"), the same drift as a rolling digit, so the moment is seen (Edward, 6 Dec). */}
@@ -293,7 +299,7 @@ function CardAction({ label, icon, onPress, strong }: { label: string; icon: (c:
         {w ? (
           <View style={styles.actionGlass} pointerEvents="none" {...NO_PICTURE}>
             {/* The app's glass, untuned: the same LiquidPill as the tab bar and header pills. */}
-            <GlassTuneCtx.Provider value={NO_TUNE}>
+            <GlassTuneCtx.Provider value={CARD_GLASS}>
               <LiquidGroup>
                 <LiquidPill w={w} h={ACTION_H} />
               </LiquidGroup>
@@ -331,7 +337,22 @@ export function TimesHead({ label = 'Your times', onEdit }: { label?: string; /*
 }
 
 /** Glass on a card: the sheet X's (no lift), since it sits on the card, not floating over it. */
-const ON_CARD = { ...NO_TUNE, lift: '0 0 0 transparent' };
+const ON_CARD = { ...NO_TUNE, ...ON_DARK_TINT, lift: '0 0 0 transparent' };
+/** Scan settlement's glass: on the card, the same clear glass as Edit (glassLook ON_DARK_TINT). */
+/**
+ * Scan settlement's glass, matched to Edward's reference (7 Dec, a play pill floating in the foot of a
+ * lit screen), measured off it: almost no tint (inside reads the backdrop, ~+5) and a light rim all
+ * round. No highlights in the ends and no shadow under it (Edward, 8 Dec). The card's light rises behind it (AmountCard: fill from 35%,
+ * three times as strong), since clear glass over a near-black card shows nothing. The label measures
+ * 4.8–7.1:1 over it (white on the reference's orange is about 3:1).
+ */
+const CARD_GLASS = {
+  ...NO_TUNE,
+  tint: 0.05,
+  tintRgb: [1, 1, 1] as [number, number, number],
+  rim: 'inset 0 1px 0 rgba(255,255,255,0.35), inset 0 0 0 1px rgba(255,255,255,0.25)',
+  lift: '0 0 0 transparent',
+};
 
 /**
  * The Edit pill: liquid glass, as the sheets' X is (Edward, 6 Dec: it was a flat grey pill). The
@@ -589,10 +610,10 @@ function menuPath(dx: number, w: number, h: number, r: number) {
   ].join(' ');
 }
 
-export function GlowCard({ children, tone = 'lit', style }: { children: ReactNode; tone?: 'lit' | 'plain' | 'paid'; style?: StyleProp<ViewStyle> }) {
+export function GlowCard({ children, tone = 'lit', style, fill }: { children: ReactNode; tone?: 'lit' | 'plain' | 'paid'; style?: StyleProp<ViewStyle>; fill?: number }) {
   return (
     <View style={[styles.glow, tone === 'lit' && paidGlow?.card, tone === 'paid' && styles.paid, style]}>
-      {tone === 'lit' ? <EdgeLight at={0.55} to={1} small /> : null}
+      {tone === 'lit' ? <EdgeLight at={0.55} to={1} small fill={fill} /> : null}
       {children}
     </View>
   );
@@ -655,12 +676,14 @@ const styles = StyleSheet.create({
   plainAmount: { paddingBottom: 20 },
   glow: { padding: 20, paddingBottom: 30, borderRadius: 32, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab },
   paid: { backgroundColor: color.signal, paddingBottom: 20 },
-  rail: { borderRadius: 24, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab, paddingVertical: 6 },
+  rail: { borderRadius: 32, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab },
   // 20 in on the right, as every card's content is (it was 14, so the chevrons sat 6pt right of
   // the "Your company" card's above them, Edward, 3 Dec).
   railRow: { flexDirection: 'row', alignItems: 'center', minHeight: 84, paddingRight: 20, paddingVertical: 8, gap: 10 },
   thumbPlate: { paddingLeft: 20 },
   railLine: { position: 'absolute', top: 0, right: 20, height: 1, backgroundColor: color.line },
-  thumb: { width: RAIL, alignItems: 'center', justifyContent: 'center' },
+  // Drawn art starts 20 in, the edge every card's words and pills start on: centred in a 76 column
+  // it sat 6pt left of the total card's label and pill right above it (measured, 7 Dec).
+  thumb: { paddingLeft: 20, marginRight: 4, alignItems: 'center', justifyContent: 'center' },
   money: { fontVariant: ['tabular-nums'], fontSize: 17, flexShrink: 0, textAlign: 'right' },
 });

@@ -54,7 +54,7 @@ export type GlowSpec = {
   hotFrom: number;
 };
 
-export function EdgeLight({ at, to, small, tone = 'lime', rim = true }: { at: number; to?: number; small?: boolean; tone?: 'lime' | 'flag'; rim?: boolean }) {
+export function EdgeLight({ at, to, small, tone = 'lime', rim = true, fill }: { at: number; to?: number; small?: boolean; tone?: 'lime' | 'flag'; rim?: boolean; /** Where the fill starts rising, if not the usual 60% down. */ fill?: number }) {
   const g = tone === 'flag' ? flagGlow : paidGlow;
   if (!g) return null;
   const a = Math.round(at * 100);
@@ -67,7 +67,7 @@ export function EdgeLight({ at, to, small, tone = 'lime', rim = true }: { at: nu
   const hotFade = `linear-gradient(to bottom, transparent ${hotFrom}%, black 100%)`;
   if (web) {
     return (
-      <Glow g={g} at={at} rim={rim} spec={{ edge: small ? g.edgeSmall : g.edge, a, b, hot, hotFrom }}>
+      <Glow g={g} at={at} rim={rim} fill={fill} spec={{ edge: small ? g.edgeSmall : g.edge, a, b, hot, hotFrom }}>
       <View
         pointerEvents="none"
         style={[
@@ -88,7 +88,7 @@ export function EdgeLight({ at, to, small, tone = 'lime', rim = true }: { at: nu
     );
   }
   return (
-    <Glow g={g} at={at} rim={rim}>
+    <Glow g={g} at={at} rim={rim} fill={fill}>
       <PhoneLight at={a / 100} to={b / 100} shadow={small ? g.edgeSmall : g.edge} />
       {hot ? <PhoneLight at={hotFrom / 100} to={1} shadow={hot} /> : null}
     </Glow>
@@ -108,12 +108,14 @@ function Glow({
   g,
   at,
   rim,
+  fill,
   spec,
   children,
 }: {
   g: NonNullable<typeof flagGlow>;
   at: number;
   rim: boolean;
+  fill?: number;
   /** Web: the light's recipe for the page picture. */
   spec?: Omit<GlowSpec, 'fill' | 'stops' | 'rim'>;
   children: ReactNode;
@@ -121,11 +123,14 @@ function Glow({
   // Toned down (Edward, 1 Dec: "not THAT much glow, don't let it be distracting or unreadable"):
   // the fill starts lower and stays faint where text sits, and only the last strip, the card's
   // bottom padding, gets bright.
-  const from = Math.max(at, 0.6);
+  const from = fill ?? Math.max(at, 0.6);
   const p = (t: number) => from + (1 - from) * t;
   const c = (o: number) => `rgba(${g.rgb},${o})`;
   const colors = WHITE_FILL
-    ? [c(0), c(0.04), c(0.1), c(0.26), `rgba(${toWhite(g.rgb, 0.2)},0.5)`, `rgba(${toWhite(g.rgb, 0.6)},0.88)`]
+    ? // A light that sits behind glass (Scan settlement): three times the fill, so the glass has it to show.
+      fill != null
+      ? [c(0), c(0.12), c(0.3), c(0.6), `rgba(${toWhite(g.rgb, 0.2)},0.6)`, `rgba(${toWhite(g.rgb, 0.6)},0.88)`]
+      : [c(0), c(0.04), c(0.1), c(0.26), `rgba(${toWhite(g.rgb, 0.2)},0.5)`, `rgba(${toWhite(g.rgb, 0.6)},0.88)`]
     : [c(0), c(0.04), c(0.1), c(0.26), c(0.45)];
   const locations = WHITE_FILL ? [from, p(0.4), p(0.7), p(0.86), p(0.95), 1] : [from, p(0.4), p(0.7), p(0.92), 1];
   return (
