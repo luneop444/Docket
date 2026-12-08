@@ -48,10 +48,9 @@ export interface IslandCopy {
   value: string;
   valueLime: boolean;
   /**
-   * One fact beside the number, or '' for none. Only once you've left: how long the stop was,
-   * with the timeline gone, to check the amount against. The rate was here in free time and
-   * detention, but it never changes on a stop and the growing amount already shows it, so it
-   * didn't change what a driver does (Edward, 7 Dec: "do u even need the then $20/hr thing?").
+   * One fact beside the number, or '' for none: none at any stage now. The rate never changed
+   * what a driver does (Edward, 7 Dec: "do u even need the then $20/hr thing?"), and "Waited"
+   * after leaving read as a sum that didn't add up. Kept for a fact that earns its place.
    */
   metaLabel: string;
   meta: string;
@@ -63,8 +62,6 @@ export interface IslandCopy {
   steps: Step[];
   /** The three lines between them. */
   segs: Seg[];
-  /** Review only: your in and out times, once you've left. */
-  span?: string;
   /** Bottom line: where, and the rate when it matters. */
   line: string;
 }
@@ -81,10 +78,6 @@ export function islandCopy(
 ): IslandCopy | null {
   if (stage === 0) return null;
   const c = stopCalc(stop, now, rules);
-  const arrive = stop.arrive ?? now;
-  // Durations as "1h 52m": beside clock times like "Pay starts 2:12 PM", "1:52" read as a time
-  // of day (Edward, 7 Dec).
-  const waited = dur((stop.leave ?? now) - arrive);
   const owed = money(c.owed);
   const where = place.load ? `${place.name} · Load ${place.load}` : place.name;
   // Today's points, less the BOL (it has its own button once you leave). With the clock from
@@ -94,7 +87,8 @@ export function islandCopy(
   const steps: Step[] = events.map((e) => ({
     label: SHORT[e.title] ?? e.title,
     // Detention lit: how long so far (Today says "Now", with the running time under it).
-    time: e.icon === 'dollar' && e.state !== 'upcoming' ? dur(c.paidMin) : e.state === 'done' ? (e.time ?? '') : '',
+    // The lit point's figure is what shows: detention's running time, or when free time ends.
+    time: e.icon === 'dollar' && e.state !== 'upcoming' ? dur(c.paidMin) : (e.time ?? ''),
     // Once you've left, nothing is still happening: every point you passed is done.
     state: left && e.state === 'current' ? 'done' : e.state,
     icon: e.icon as StepIcon,
@@ -132,9 +126,11 @@ export function islandCopy(
         // Short enough for iOS's 52pt compact side, and the same noun as the button. "Snap BOL"
         // didn't fit and said "snap" where the app says "add" (Edward, 7 Dec).
         compact: 'BOL', compactLime: true, title: `You left ${place.short}`,
-        span: `${clock(arrive)} – ${clock(stop.leave ?? now)}`,
         label: 'Detention', value: owed, valueLime: true,
-        metaLabel: 'Waited', meta: waited,
+        // Nothing beside the amount (Edward, 7 Dec): "Waited 1h 48m" next to $16.00 at $20/hr
+        // read as a sum that didn't add up (the first hour was free), and your in and out times
+        // are on the BOL screen the button opens, where they're checked.
+        metaLabel: '', meta: '',
         progress: null, action: 'Add your BOL', ...tl,
         line: `Left ${clock(stop.leave ?? now)} · ${where}`,
       };

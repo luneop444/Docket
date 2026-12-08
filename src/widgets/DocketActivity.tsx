@@ -209,7 +209,7 @@ function DocketActivity(p: DocketActivityProps) {
           {i === 3 && liveDetention && st === 'current' ? (
             timer(13, dim)
           ) : (
-            <Text modifiers={[font({ size: 13 }), monospacedDigit(), foregroundStyle(dim), lineLimit(1)]}>{times[i] || ' '}</Text>
+            <Text modifiers={[font({ size: 13 }), monospacedDigit(), foregroundStyle(dim), lineLimit(1)]}>{st === 'current' ? times[i] || ' ' : ' '}</Text>
           )}
         </VStack>
       </VStack>

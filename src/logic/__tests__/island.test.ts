@@ -30,7 +30,8 @@ describe('islandCopy (one job per stage)', () => {
       // The clock starts at the appointment here: five points, so the latest four.
       ['Checked in', '1:55 PM', 'done', 'check'],
       ['Appt', '2:00 PM', 'done', 'clock'],
-      ['Free time ends', '', 'current', 'hourglass'],
+      // The lit point carries what comes next: when free time ends.
+      ['Free time ends', '4:00 PM', 'current', 'hourglass'],
       ['Detention', '', 'upcoming', 'dollar'],
     ]);
     // No part-filled lines: behind you or ahead (a later one filled before an earlier one).
@@ -70,7 +71,8 @@ describe('islandCopy (one job per stage)', () => {
     expect(c.compact).toBe('BOL');
     expect(c.compactLime).toBe(true);
     expect(c.action).toBe('Add your BOL');
-    expect([c.metaLabel, c.meta]).toEqual(['Waited', '2h 33m']);
+    // Nothing beside the amount: "Waited" read as a sum that didn't add up.
+    expect([c.metaLabel, c.meta]).toEqual(['', '']);
     expect(c.line).toBe('Left 4:21 PM · Harbor Foods DC · Load 48262');
   });
   it('5 · Stop logged: $10.50, no typed check mark', () => {

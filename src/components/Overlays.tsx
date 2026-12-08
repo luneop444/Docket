@@ -662,10 +662,6 @@ const themePal = (): RailPalette => ({ ink: color.ink, sub: color.sub, faint: co
  * number, one fact on the right, then the timeline (or, once you've left, the BOL button);
  * the lock card adds where underneath. `dark` is the island (always black); otherwise it takes the lock card's colors.
  */
-/** Review only (?fact=row): where "Waited" goes once you've left. */
-const FACT_AT: string =
-  (typeof window !== 'undefined' && !!window.location && new URLSearchParams(window.location.search).get('fact')) || 'number';
-
 function ActivityBody({ c, dark, lead, action }: { c: IslandCopy; dark: boolean; lead?: ReactNode; action?: { label: string; onPress?: () => void } }) {
   const pal = dark ? ISLAND_PAL : themePal();
   // Lime on the lock card too when it's dark, as the island and DocketActivity's banner draw it
@@ -684,21 +680,13 @@ function ActivityBody({ c, dark, lead, action }: { c: IslandCopy; dark: boolean;
         <View style={styles.abodyRow}>
           {lead}
           <Text numberOfLines={1} style={[type.bodyTiny, styles.abodyMain, { color: pal.sub }]}>{c.label}</Text>
-          {c.meta && FACT_AT === 'row' ? (
-            <Text numberOfLines={1} style={[type.bodyTiny, { color: pal.sub }]}>
-              {c.metaLabel} <Text style={[styles.aMeta, { color: pal.ink }]}>{c.meta}</Text>
-            </Text>
-          ) : null}
         </View>
         <View style={[styles.abodyValue, dark && styles.belowCamera]}>
           <Text style={[type.numberM, styles.aValue, { color: lime ? color.signal : pal.ink }]}>{c.value}</Text>
-          {c.meta && FACT_AT === 'number' ? (
+          {c.meta ? (
             <Text numberOfLines={1} style={[type.body, { color: pal.sub }]}>
               {c.metaLabel} <Text style={[styles.aMeta, { color: pal.ink }]}>{c.meta}</Text>
             </Text>
-          ) : null}
-          {c.span && FACT_AT === 'times' ? (
-            <Text numberOfLines={1} style={[type.body, styles.aMeta, { color: pal.ink }]}>{c.span}</Text>
           ) : null}
         </View>
       </View>

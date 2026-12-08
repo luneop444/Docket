@@ -640,7 +640,12 @@ export function SideTimeline({
                 style={[styles.sideText, { left: NODE_R - (wide[i] ?? 0) / 2 }]}
               >
                 <Text numberOfLines={1} style={[type.bodyTiny, styles.sideLine, { color: lit ? pal.ink : pal.sub }]}>{st.label}</Text>
-                <Text numberOfLines={1} style={[type.bodyTiny, styles.sideLine, styles.sideTime, { color: pal.sub }]}>{st.time || ' '}</Text>
+                {/* Only the lit point's figure: it's the part that changes (where it stands, or
+                    what comes next). A done point's time never changes again, so a row of them
+                    made the island a feed (Edward, 7 Dec, after Meya Lab's Live Activity rules). */}
+                <Text numberOfLines={1} style={[type.bodyTiny, styles.sideLine, styles.sideTime, { color: pal.sub }]}>
+                  {st.state === 'current' ? st.time || ' ' : ' '}
+                </Text>
               </View>
             </View>
           </Fragment>
