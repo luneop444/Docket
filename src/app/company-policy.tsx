@@ -358,10 +358,11 @@ function Over({
   return (
     <View>
       <View style={styles.chartHead}>
-        {/* A card header as the app's others ("Your times", "Claim sheet"): a short label at
-            15 semibold, not a 13pt sentence the pill outweighed (Edward, 7 Dec). The wait in
-            white: it's what the line through the dots marks. */}
-        <Text numberOfLines={1} style={[type.labelSmall, styles.flex, { color: color.sub }]}>
+        {/* A short label with its value, not a 13pt sentence (Edward, 7 Dec). Regular: the label
+            is grey and the wait white, so colour already sets them apart, and bold measured no
+            help against the pill (it stays the heavier either way). The wait is what the line
+            through the dots marks. */}
+        <Text numberOfLines={1} style={[type.body, styles.flex, { color: color.sub }]}>
           {example ? 'Example wait ' : 'Your usual wait '}
           <Text style={{ color: color.ink }}>{durShort(Math.round(wait))}</Text>
         </Text>
