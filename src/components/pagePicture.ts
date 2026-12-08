@@ -349,6 +349,11 @@ async function take(el: HTMLElement, key: string, skip: Element | null, scene: P
   // collected unless it's sized to zero, and iPhone Safari caps all of a page's canvases together.
   release([shot]);
   lastFailure = '';
+  // Debug only (?glass=debug): keep the pictures where a test can read them back.
+  if (typeof window !== 'undefined' && window.location?.search.includes('glass=debug')) {
+    const w2 = window as unknown as { __pics?: { el: HTMLElement; slices: Slice[]; scale: number }[] };
+    (w2.__pics ??= []).push({ el, slices, scale });
+  }
   return { el, scale, width: w, slices };
 }
 
