@@ -92,6 +92,11 @@ const LOGO_SCALE = 84 / 74;
 /** Review only (?card=a|b|c|d): layouts of the Your company card. */
 const CARD = (typeof window !== 'undefined' && !!window.location && new URLSearchParams(window.location.search).get('card')) || 'a';
 const MID = CARD !== 'a';
+/** Review only (?txt=a|b|c): the text under the logo. */
+const TXT = (typeof window !== 'undefined' && !!window.location && new URLSearchParams(window.location.search).get('txt')) || 'a';
+const EVEN = TXT !== 'a';
+const LABEL_GAP = Number((typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('lg')) ?? 0) || 0;
+const DETAIL_GAP = Number((typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('dg')) ?? 0) || 0;
 const SMALL = CARD === 'c' || CARD === 'd';
 
 const SORTS: { key: CompanySort; label: string }[] = [
@@ -267,9 +272,9 @@ export default function Companies() {
         {/* Label, number, detail, as the app's other big-number cards ("Still owed to you",
             the amount, "1 open claim"). "Your company" was in the line under the rate, mixed in
             with the rules (Edward, 7 Dec). The rate is the number, so the line is only the rest. */}
-        <T v="bodySmall" c={color.sub}>Your company</T>
-        <Figure text={rate} split={rate.length - 3} style={[type.numberL, styles.tileFigure]} />
-        <Gap h={4} />
+        <T v="bodySmall" c={color.sub} style={EVEN ? { marginBottom: LABEL_GAP } : undefined}>Your company</T>
+        <Figure text={TXT === 'c' ? rateWord : rate} unit={TXT === 'c' ? '/hr' : undefined} style={[type.numberL, styles.tileFigure]} />
+        <Gap h={EVEN ? DETAIL_GAP : 4} />
         <T v="bodySmall" c={color.sub}>{rulesLine}</T>
       </Tappable>
 
@@ -325,6 +330,9 @@ const styles = StyleSheet.create({
   // Stand-in for a logo: the h2 face at 22, so it sits at a plate's height and shrinks to fit.
   wordmark: { ...type.h2, fontSize: 22, lineHeight: 28, flexShrink: 1 },
   tileTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 40 },
+  // The unit at half the rate's size (h2, 24 to 48), on its baseline: at full size the slash was
+  // the tallest mark on the card (Edward, 7 Dec).
+  unit: { fontFamily: type.h2.fontFamily, fontSize: type.h2.fontSize, letterSpacing: type.h2.letterSpacing, color: color.ink },
   tileFigure: { color: color.ink, fontVariant: ['tabular-nums'] },
   // The same field as every field on the page itself (amount, phone, the company picker's search):
   // solid graphite with no edge at rest, a 2pt ring on focus.
