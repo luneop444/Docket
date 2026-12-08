@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Image, Linking, Platform, StyleSheet, TextInput, View } from 'react-native';
 import { LOGOS } from '../../components/carrierLogos';
 import { PageHead, Screen } from '../../components/Chrome';
@@ -98,6 +98,71 @@ const EVEN = TXT !== 'a';
 const LABEL_GAP = Number((typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('lg')) ?? 0) || 0;
 const DETAIL_GAP = Number((typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('dg')) ?? 0) || 0;
 const SMALL = CARD === 'c' || CARD === 'd';
+
+/** Review only: structurally different layouts of the Your company card (?txt=d|e|f). */
+function MoreLayouts({ kind, plate, rateWord, freeText, from }: { kind: string; plate: (k: number) => ReactNode; rateWord: string; freeText: string; from: string }) {
+  const chevMid = (
+    <View pointerEvents="none" style={{ position: 'absolute', right: 0, top: 0, bottom: 0, justifyContent: 'center' }}>
+      <ChevronRight size={24} c={color.ink} />
+    </View>
+  );
+  if (kind === 'd') {
+    // The rules beside the rate, in the room on its right.
+    return (
+      <View>
+        <View style={styles.tileTop}>
+          {plate(0.75)}
+          <ChevronRight size={24} c={color.ink} />
+        </View>
+        <Gap h={18} />
+        <T v="bodySmall" c={color.sub} style={{ marginBottom: 5 }}>Your company</T>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+          <Figure text={rateWord} unit="/hr" style={[type.numberL, styles.tileFigure]} />
+          <View style={{ alignItems: 'flex-end', marginBottom: 2 }}>
+            <T v="bodySmall" c={color.ink}>{freeText}</T>
+            <T v="bodySmall" c={color.sub}>{`from ${from}`}</T>
+          </View>
+        </View>
+      </View>
+    );
+  }
+  if (kind === 'e') {
+    // Two figures, the two things that set what you're paid: the rate, and the free time.
+    const [n, u] = freeText.split(' ')[0].match(/^(\d+)(\D.*)$/)?.slice(1) ?? [freeText, ''];
+    return (
+      <View>
+        <View style={styles.tileTop}>
+          {plate(0.75)}
+        </View>
+        <Gap h={18} />
+        <View style={{ flexDirection: 'row', gap: 32, paddingRight: 32 }}>
+          <View>
+            <T v="bodySmall" c={color.sub} style={{ marginBottom: 5 }}>Rate</T>
+            <Figure text={rateWord} unit="/hr" style={[type.numberL, styles.tileFigure]} />
+          </View>
+          <View>
+            <T v="bodySmall" c={color.sub} style={{ marginBottom: 5 }}>{`Free from ${from}`}</T>
+            <Figure text={n} unit={u} style={[type.numberL, styles.tileFigure]} />
+          </View>
+          {chevMid}
+        </View>
+      </View>
+    );
+  }
+  // f: the logo as the label's mark, so the card is one block: label, number, detail.
+  return (
+    <View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+        {plate(0.5)}
+        <T v="bodySmall" c={color.sub}>Your company</T>
+      </View>
+      <Figure text={rateWord} unit="/hr" style={[type.numberL, styles.tileFigure]} />
+      <Gap h={2} />
+      <T v="bodySmall" c={color.sub}>{`${freeText} from ${from}`}</T>
+      {chevMid}
+    </View>
+  );
+}
 
 const SORTS: { key: CompanySort; label: string }[] = [
   { key: 'rate', label: 'Top rate' },
@@ -238,6 +303,18 @@ export default function Companies() {
         style={[styles.tile, paidGlow?.card, CARD === 'd' && { paddingBottom: 24 }]}
       >
         <EdgeLight at={0.55} to={1} small />
+        {TXT === 'd' || TXT === 'e' || TXT === 'f' ? (
+          <MoreLayouts kind={TXT} plate={(k: number) => (logo ? (
+            <View style={[styles.plate, logo.plate === 'dark' && styles.markDark, k < 0.7 && { paddingHorizontal: 7, paddingVertical: 4, borderRadius: 9 }]}>
+              <Image
+                source={logo.src}
+                style={{ width: logo.w * LOGO_SCALE * k, height: logo.h * LOGO_SCALE * k, transform: [{ translateX: (logo.nudge ?? 0) * LOGO_SCALE * k }] }}
+                resizeMode="contain"
+                accessibilityIgnoresInvertColors
+              />
+            </View>
+          ) : null)} rateWord={rateWord} freeText={freeText} from={s.rules.start === 'appt' ? 'appointment' : 'arrival'} />
+        ) : (<>
         <View style={styles.tileTop}>
           {logo ? (
             <View style={[styles.plate, logo.plate === 'dark' && styles.markDark]}>
@@ -276,6 +353,7 @@ export default function Companies() {
         <Figure text={TXT === 'c' ? rateWord : rate} unit={TXT === 'c' ? '/hr' : undefined} style={[type.numberL, styles.tileFigure]} />
         <Gap h={EVEN ? DETAIL_GAP : 4} />
         <T v="bodySmall" c={color.sub}>{rulesLine}</T>
+        </>)}
       </Tappable>
 
       <Gap h={32} />
