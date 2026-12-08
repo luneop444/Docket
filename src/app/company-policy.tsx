@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Linking, Platform, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { BackBar, PageTitle, Screen } from '../components/Chrome';
 import { CompanyMark } from '../components/CompanyMark';
 import { GlassMenu } from '../components/Slab';
@@ -201,11 +201,6 @@ function Big({ text, unit, tone }: { text: string; unit?: string; tone?: 'up' | 
 const payFor = (rate: number, free: number, m: number) => (rate * Math.max(0, m - free)) / 60;
 /** With no stops logged, the comparison is for an example wait, and says so. */
 const EXAMPLE_WAIT = 180;
-/**
- * The chart's hours in the app's own style: SVG text doesn't take the app font, so unset it fell
- * back to a serif (Edward, 3 Dec).
- */
-const AXIS = type.bodyTiny;
 /** Your line: the dim unit grey, 3.1:1 on the card (lines need 3:1), well apart from their white. */
 const MINE = color.unit;
 const web = Platform.OS === 'web';
@@ -219,9 +214,10 @@ function crossing(r1: number, f1: number, r2: number, f2: number): number | null
   return t > Math.max(f1, f2) ? t : null;
 }
 
-/** The chart's two weights: its lines and rings, and its frame (grid, baseline, your wait). */
+/** The chart's weights: its lines, and the drop line at your wait; and the dots on it. */
 const STROKE = 2.5;
 const HAIR = 1;
+const DOT = 5;
 const GROW_MS = 1400;
 const RING_MS = 200;
 
@@ -329,26 +325,18 @@ function Over({
   const cross = crossing(rate, free, myRate, myFree);
   // Long enough for the marked wait, both free times running out, and a crossing nearby.
   const need = Math.max(4, Math.ceil(Math.max(wait * 1.5, Math.max(free, myFree) + 120, cross != null && cross < 600 ? cross + 60 : 0) / 60));
-  // An hour label every hour, two, three... so there are at most six: a long usual wait (11h)
-  // crowded 0h to 17h into one line. The axis runs to a whole step, so the last label is its end.
-  const tick = [1, 2, 3, 4, 6, 8, 12].find((t) => need / t <= 5) ?? 24;
-  const hrs = Math.ceil(need / tick) * tick;
-  const span = hrs * 60;
+  const span = need * 60;
   // Both lines, or one alone (Edward, 6 Dec: to see each exactly).
   // Alone, the scale fits that line, so its gridlines read it closely.
   const [view, setView] = useState<'both' | 'theirs' | 'mine'>('both');
   const showTheirs = view !== 'mine';
   const showMine = view !== 'theirs';
-  // Dollar gridlines on the right (reference: Edward's "My Budget" chart, 6 Dec): a scale to read
-  // the lines against. A round step so there are 2 or 3 lines under the higher line's end; the
-  // lines keep the full height, so the scale never squashes them.
+  // No scale (Edward, 7 Dec, a cleaner reference): the amounts that matter, at your wait, are in
+  // the table under the chart, and a scale only repeated them. The top fits the lines shown.
   const top = Math.max(showTheirs ? payFor(rate, free, span) : 0, showMine ? payFor(myRate, myFree, span) : 0);
-  const step = [2, 5, 10, 20, 25, 50, 100, 200, 250, 500].find((v) => top / v < 4) ?? 1000;
-  const grid = Array.from({ length: Math.floor(top / step) }, (_, i) => (i + 1) * step);
-  const gutter = 8 + 9 * money0(grid[grid.length - 1] ?? top).length;
-  const plot = W - gutter;
+  const plot = W;
   const x = (m: number) => (m / span) * plot;
-  const y = (v: number) => H - 28 - (v / top) * (H - 40);
+  const y = (v: number) => H - STROKE - (v / top) * (H - 16);
   const line = (r: number, f: number) => `M0 ${y(0)} L${x(f)} ${y(0)} L${x(span)} ${y(payFor(r, f, span))}`;
   // Their line fades to the baseline in its own colour; yours stays a bare line, so the two
   // don't muddy each other where they cross.
@@ -383,56 +371,45 @@ function Over({
         accessible
         accessibilityLabel={`For ${waitWords}: ${[showTheirs && `${name} pays ${money0(theirs)}`, showMine && `${yours} pays you ${money0(mine)}`].filter(Boolean).join(', ')}.`}
         onLayout={(e) => setW(Math.floor(e.nativeEvent.layout.width))}
-        style={{ height: H }}
+        // To the card's edges: pay keeps growing past the hours shown, so the lines run off it.
+        style={[styles.bleed, { height: H }]}
       >
         {W ? (
-          <>
-            {/* The frame (grid, scale, hours, your wait) is there from the start; the lines draw
-                in over it from 0h (Edward, 7 Dec: the opening of his Pinterest reference). */}
-            <Svg width={W} height={H} style={StyleSheet.absoluteFill}>
-              {grid.map((v) => (
-                <Line key={v} x1={0} y1={y(v)} x2={plot} y2={y(v)} stroke={color.line} strokeWidth={HAIR} />
-              ))}
-              <Line x1={0} y1={y(0)} x2={plot} y2={y(0)} stroke={color.line} strokeWidth={HAIR} />
-              {grid.map((v) => (
-                <SvgText key={v} x={W} y={y(v) + 4} fill={color.sub} fontFamily={AXIS.fontFamily} fontSize={AXIS.fontSize} textAnchor="end">
-                  {money0(v)}
-                </SvgText>
-              ))}
-              {Array.from({ length: hrs / tick + 1 }, (_, i) => i * tick).map((h) => (
-                <SvgText key={h} x={x(h * 60)} y={H - 6} fill={color.sub} fontFamily={AXIS.fontFamily} fontSize={AXIS.fontSize} textAnchor={h === 0 ? 'start' : h === hrs ? 'end' : 'middle'}>
-                  {`${h}h`}
-                </SvgText>
-              ))}
-              {/* Your usual wait: a dashed rule from the top to the baseline, at the grid's weight. */}
-              <Line x1={x(wait)} y1={y(top)} x2={x(wait)} y2={y(0)} stroke={color.sub} strokeWidth={HAIR} strokeDasharray="4 4" />
+          // The lines draw in from 0h once the page lands; the dots and their drop lines come in
+          // as they reach your wait (Edward, 7 Dec: the opening of his Pinterest reference).
+          <Grow width={W} at={x(wait) / W} rings={
+            <Svg width={W} height={H}>
+              <Defs>
+                <LinearGradient id="drop" x1="0" y1={y(Math.max(showTheirs ? theirs : 0, showMine ? mine : 0))} x2="0" y2={H} gradientUnits="userSpaceOnUse">
+                  <Stop offset="0" stopColor={color.sub} stopOpacity={0.7} />
+                  <Stop offset="1" stopColor={color.sub} stopOpacity={0} />
+                </LinearGradient>
+              </Defs>
+              {/* Your usual wait: a line dropping from the higher dot, fading out toward the bottom. */}
+              <Rect x={x(wait) - HAIR / 2} y={y(Math.max(showTheirs ? theirs : 0, showMine ? mine : 0))} width={HAIR} height={H - y(Math.max(showTheirs ? theirs : 0, showMine ? mine : 0))} fill="url(#drop)" />
+              {showMine ? <Circle cx={x(wait)} cy={y(mine)} r={DOT} fill={mineC} /> : null}
+              {showTheirs ? <Circle cx={x(wait)} cy={y(theirs)} r={DOT} fill={theirC} /> : null}
             </Svg>
-            <Grow width={plot + STROKE} at={x(wait) / (plot + STROKE)} rings={
-              <Svg width={W} height={H}>
-                {showMine ? <Circle cx={x(wait)} cy={y(mine)} r={5.5} fill={color.slab} stroke={mineC} strokeWidth={STROKE} /> : null}
-                {showTheirs ? <Circle cx={x(wait)} cy={y(theirs)} r={5.5} fill={color.slab} stroke={theirC} strokeWidth={STROKE} /> : null}
-              </Svg>
-            }>
-              <Svg width={W} height={H}>
-                <Defs>
-                  <LinearGradient id="theirFill" x1="0" y1={y(top)} x2="0" y2={y(0)} gradientUnits="userSpaceOnUse">
-                    <Stop offset="0" stopColor={theirC} stopOpacity={best ? 0.34 : 0.14} />
-                    <Stop offset="1" stopColor={theirC} stopOpacity={0} />
-                  </LinearGradient>
-                  <LinearGradient id="mineFill" x1="0" y1={y(top)} x2="0" y2={y(0)} gradientUnits="userSpaceOnUse">
-                    <Stop offset="0" stopColor={mineC} stopOpacity={0.3} />
-                    <Stop offset="1" stopColor={mineC} stopOpacity={0} />
-                  </LinearGradient>
-                </Defs>
-                {/* Your line gets its own fill only when it's alone; together they'd muddy where they cross. */}
-                {showTheirs ? <Path d={area(rate, free)} fill="url(#theirFill)" /> : <Path d={area(myRate, myFree)} fill="url(#mineFill)" />}
-                {/* Both solid, one weight (Edward, 7 Dec: mixed weights and the dashes read as
-                    slop). Told apart by brightness, not hue alone: lime or white against grey. */}
-                {showMine ? <Path d={line(myRate, myFree)} stroke={mineC} strokeWidth={STROKE} fill="none" strokeLinejoin="round" strokeLinecap="round" /> : null}
-                {showTheirs ? <Path d={line(rate, free)} stroke={theirC} strokeWidth={STROKE} fill="none" strokeLinejoin="round" strokeLinecap="round" /> : null}
-              </Svg>
-            </Grow>
-          </>
+          }>
+            <Svg width={W} height={H}>
+              <Defs>
+                <LinearGradient id="theirFill" x1="0" y1={y(top)} x2="0" y2={y(0)} gradientUnits="userSpaceOnUse">
+                  <Stop offset="0" stopColor={theirC} stopOpacity={best ? 0.34 : 0.14} />
+                  <Stop offset="1" stopColor={theirC} stopOpacity={0} />
+                </LinearGradient>
+                <LinearGradient id="mineFill" x1="0" y1={y(top)} x2="0" y2={y(0)} gradientUnits="userSpaceOnUse">
+                  <Stop offset="0" stopColor={mineC} stopOpacity={0.3} />
+                  <Stop offset="1" stopColor={mineC} stopOpacity={0} />
+                </LinearGradient>
+              </Defs>
+              {/* Your line gets its own fill only when it's alone; together they'd muddy where they cross. */}
+              {showTheirs ? <Path d={area(rate, free)} fill="url(#theirFill)" /> : <Path d={area(myRate, myFree)} fill="url(#mineFill)" />}
+              {/* Both solid, one weight (Edward, 7 Dec: mixed weights and the dashes read as
+                  slop). Told apart by brightness, not hue alone: lime or white against grey. */}
+              {showMine ? <Path d={line(myRate, myFree)} stroke={mineC} strokeWidth={STROKE} fill="none" strokeLinejoin="round" strokeLinecap="round" /> : null}
+              {showTheirs ? <Path d={line(rate, free)} stroke={theirC} strokeWidth={STROKE} fill="none" strokeLinejoin="round" strokeLinecap="round" /> : null}
+            </Svg>
+          </Grow>
         ) : null}
       </View>
       <Gap h={14} />
@@ -513,6 +490,7 @@ const styles = StyleSheet.create({
   legend: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   amount: { fontVariant: ['tabular-nums'] },
   off: { opacity: 0.4 },
+  bleed: { marginHorizontal: -20 },
   growWindow: { position: 'absolute', left: 0, top: 0, bottom: 0, overflow: 'hidden' },
   hidden: { opacity: 0 },
   growIn: {
