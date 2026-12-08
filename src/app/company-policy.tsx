@@ -203,8 +203,6 @@ const payFor = (rate: number, free: number, m: number) => (rate * Math.max(0, m 
 const EXAMPLE_WAIT = 180;
 /** Your line: the dim unit grey, 3.1:1 on the card (lines need 3:1), well apart from their white. */
 const MINE = color.unit;
-/** Review only (?head=a|b|c|d). */
-const HEAD = (typeof window !== 'undefined' && !!window.location && new URLSearchParams(window.location.search).get('head')) || 'a';
 const web = Platform.OS === 'web';
 /** "$90" */
 const money0 = (v: number) => `$${Math.round(v).toLocaleString('en-US')}`;
@@ -360,18 +358,13 @@ function Over({
   return (
     <View>
       <View style={styles.chartHead}>
-        {HEAD === 'b' ? (
-          <Text numberOfLines={1} style={[type.labelSmall, styles.flex, { color: color.sub }]}>{example ? `Pay for an example ${durShort(Math.round(wait))} wait` : `Pay for your usual wait, ${durShort(Math.round(wait))}`}</Text>
-        ) : HEAD === 'c' ? (
-          <Text numberOfLines={1} style={[type.labelSmall, styles.flex, { color: color.sub }]}>
-            {example ? 'Example wait ' : 'Your usual wait '}
-            <Text style={{ color: color.ink }}>{durShort(Math.round(wait))}</Text>
-          </Text>
-        ) : HEAD === 'd' ? (
-          <Text numberOfLines={1} style={[type.labelSmall, styles.flex, { color: color.sub }]}>{`Pay at ${durShort(Math.round(wait))}`}</Text>
-        ) : (
-          <T v="bodyTiny" style={styles.flex}>{example ? `Pay for an example ${durShort(Math.round(wait))} wait` : `Pay for your usual wait, ${durShort(Math.round(wait))}`}</T>
-        )}
+        {/* A card header as the app's others ("Your times", "Claim sheet"): a short label at
+            15 semibold, not a 13pt sentence the pill outweighed (Edward, 7 Dec). The wait in
+            white: it's what the line through the dots marks. */}
+        <Text numberOfLines={1} style={[type.labelSmall, styles.flex, { color: color.sub }]}>
+          {example ? 'Example wait ' : 'Your usual wait '}
+          <Text style={{ color: color.ink }}>{durShort(Math.round(wait))}</Text>
+        </Text>
         {/* A menu, top right: every view listed when open, nothing more on the card when shut. */}
         <GlassMenu
           name="Lines on the chart"
