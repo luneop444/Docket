@@ -36,7 +36,7 @@ import {
 import { createLiveActivity } from 'expo-widgets';
 
 export interface DocketActivityProps {
-  /** Short text for the compact island when there is no timer, e.g. "$10.50", "BOL". */
+  /** The compact island's text: whole dollars ("$16"), "BOL", the countdown in free time's last hour, or '' for none. */
   compact: string;
   compactLime: boolean;
   /** Small label over the big number, e.g. "Free time left". */
@@ -260,7 +260,9 @@ function DocketActivity(p: DocketActivityProps) {
     ),
     // Free time: a draining ring says how much is left at a glance. After that, the logo.
     compactLeading: free ? drain('circular', [frame({ width: 18, height: 18 })]) : logo(20),
-    compactTrailing: timed ? (
+    // Free time: the live countdown, only in its last hour (the app sends '' before that: over
+    // an hour it doesn't fit). Otherwise the app's text: whole dollars, or "BOL".
+    compactTrailing: free && timed && p.compact !== '' ? (
       timer(14, accent)
     ) : (
       <Text modifiers={[font({ size: 14, weight: 'semibold' }), monospacedDigit(), foregroundStyle(accent)]}>
@@ -268,8 +270,8 @@ function DocketActivity(p: DocketActivityProps) {
       </Text>
     ),
     minimal: free ? drain('circular', [frame({ width: 18, height: 18 })]) : logo(20),
-    // Beside the camera, only the label. The number starts under the camera, with "Waited"
-    // on its line once you've left, then the timeline (or the button).
+    // Beside the camera, only the label. The number starts under the camera, then the
+    // timeline (or the button).
     expandedLeading: <VStack alignment="leading" modifiers={[padding({ leading: 8, top: 4 })]}>{labelText}</VStack>,
     expandedBottom: (
       <VStack alignment="leading" spacing={8} modifiers={[padding({ horizontal: 6, bottom: 4 })]}>

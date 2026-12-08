@@ -36,7 +36,7 @@ export interface Step {
 export type Seg = 'past' | 'upcoming';
 
 export interface IslandCopy {
-  /** Right side of the compact island, e.g. "58:00", "$10.50", "BOL". */
+  /** Right side of the compact island, e.g. "58:00", "$10", "BOL"; '' for none (free time over an hour). */
   compact: string;
   /** Lime (money adding up, or the next thing to do) or white. */
   compactLime: boolean;
@@ -79,6 +79,9 @@ export function islandCopy(
   if (stage === 0) return null;
   const c = stopCalc(stop, now, rules);
   const owed = money(c.owed);
+  // The compact island in whole dollars, what's been earned so far: "$16.67" is 51pt and a
+  // compact side has 43 (Edward, 7 Dec). The cents are in the expanded view.
+  const owedWhole = `$${Math.floor(c.owed).toLocaleString('en-US')}`;
   const where = place.load ? `${place.name} · Load ${place.load}` : place.name;
   // Today's points, less the BOL (it has its own button once you leave). With the clock from
   // the appointment that's five: the latest four, so the earliest done one goes.
@@ -103,7 +106,9 @@ export function islandCopy(
       // phone does; the demo clock moves in whole minutes, so seconds stay :00.
       const left = timerText(leftMin);
       return {
-        compact: left, compactLime: false, title: 'Free time left',
+        // Only in the last hour: over an hour "1:58:00" is 55pt, past the 43 a compact side has,
+        // and a Live Activity can only count down live as h:mm:ss. The ring says it till then.
+        compact: leftMin <= 60 ? left : '', compactLime: false, title: 'Free time left',
         label: 'Free time left', value: left, valueLime: false,
         metaLabel: '', meta: '',
         // Not checked in yet: the one thing to do, as on Today, in the island and on the lock
@@ -115,7 +120,7 @@ export function islandCopy(
     case 2:
     case 3:
       return {
-        compact: owed, compactLime: true, title: stage === 2 ? 'Detention started' : 'Detention so far',
+        compact: owedWhole, compactLime: true, title: stage === 2 ? 'Detention started' : 'Detention so far',
         label: stage === 2 ? 'Detention started' : 'Detention so far', value: owed, valueLime: true,
         metaLabel: '', meta: '',
         progress: null, action: null, ...tl,
@@ -125,7 +130,8 @@ export function islandCopy(
       return {
         // Short enough for iOS's 52pt compact side, and the same noun as the button. "Snap BOL"
         // didn't fit and said "snap" where the app says "add" (Edward, 7 Dec).
-        compact: 'BOL', compactLime: true, title: `You left ${place.short}`,
+        // White, as Today's "Add your BOL" button: lime is money, and the BOL isn't.
+        compact: 'BOL', compactLime: false, title: `You left ${place.short}`,
         label: 'Detention', value: owed, valueLime: true,
         // Nothing beside the amount (Edward, 7 Dec): "Waited 1h 48m" next to $16.00 at $20/hr
         // read as a sum that didn't add up (the first hour was free), and your in and out times
@@ -138,7 +144,7 @@ export function islandCopy(
       return {
         // Never in the island: iOS removes an ended Live Activity from it at once. The lock
         // screen keeps the card, which doesn't use this.
-        compact: owed, compactLime: true, title: 'Stop logged',
+        compact: owedWhole, compactLime: true, title: 'Stop logged',
         label: 'Stop logged', value: owed, valueLime: true,
         metaLabel: '', meta: '',
         progress: null, action: null, ...tl,

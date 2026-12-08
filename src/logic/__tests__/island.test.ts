@@ -13,7 +13,8 @@ describe('islandCopy (one job per stage)', () => {
   });
   it('1 · Free time: white countdown to pay, with a draining bar', () => {
     const c = islandCopy(1, stop({}), t(14, 2), defaultRules, place)!;
-    expect(c.compact).toBe('1:58:00');
+    // Over an hour left: no countdown (it wouldn't fit), the ring says it.
+    expect(c.compact).toBe('');
     expect(c.compactLime).toBe(false);
     expect(c.label).toBe('Free time left');
     // No rate: it never changes on a stop, so it changed nothing a driver does.
@@ -45,7 +46,7 @@ describe('islandCopy (one job per stage)', () => {
   });
   it('2 · Detention started: $0.00 in lime, no bar', () => {
     const c = islandCopy(2, stop({}), t(16, 0), defaultRules, place)!;
-    expect(c.compact).toBe('$0.00');
+    expect(c.compact).toBe('$0');
     expect(c.compactLime).toBe(true);
     expect(c.label).toBe('Detention started');
     expect(c.progress).toBeNull();
@@ -69,7 +70,7 @@ describe('islandCopy (one job per stage)', () => {
   it('4 · Left: the compact island and the button both ask for the BOL', () => {
     const c = islandCopy(4, stop({ phase: 'left', leave: t(16, 21) }), t(16, 21), defaultRules, place)!;
     expect(c.compact).toBe('BOL');
-    expect(c.compactLime).toBe(true);
+    expect(c.compactLime).toBe(false);
     expect(c.action).toBe('Add your BOL');
     // Nothing beside the amount: "Waited" read as a sum that didn't add up.
     expect([c.metaLabel, c.meta]).toEqual(['', '']);
@@ -77,7 +78,7 @@ describe('islandCopy (one job per stage)', () => {
   });
   it('5 · Stop logged: $10.50, no typed check mark', () => {
     const c = islandCopy(5, stop({ phase: 'logged', leave: t(16, 21) }), t(16, 24), defaultRules, place)!;
-    expect(c.compact).toBe('$10.50');
+    expect(c.compact).toBe('$10');
     expect(c.action).toBeNull();
   });
 });
