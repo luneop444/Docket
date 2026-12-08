@@ -359,6 +359,21 @@ async function take(el: HTMLElement, key: string, skip: Element | null, scene: P
           }
           // Every light in the copy loses its CSS layers, ours or not: drawn by html2canvas they come
           // out as a block. Ours get their painted light back; any other is left unlit.
+          // Inset shadows (a card's 1px rim, a pill's rims) came out as a fill over the whole box in
+          // Edward's Chrome: the dark Claims card pictured as a 79 grey, not its 28, and the clear
+          // glass over it read as a pale grey pill (7 Dec). They're hairlines; the picture leaves them out.
+          const croot = doc.querySelector<HTMLElement>(`[${rootMark}]`);
+          if (croot && view) {
+            let n = 0;
+            for (const x of [croot, ...Array.from(croot.querySelectorAll<HTMLElement>('*'))]) {
+              const bs = view.getComputedStyle(x).boxShadow;
+              if (bs && bs !== 'none' && bs.includes('inset')) {
+                x.style.boxShadow = 'none';
+                n++;
+              }
+            }
+            diag.insets = n;
+          }
           diag.root = !!doc.querySelector(`[${rootMark}]`);
           diag.lights = lights.map((l) => !!l.url);
           diag.copies = [];
