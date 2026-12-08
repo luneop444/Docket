@@ -23,6 +23,7 @@ import { Capsule, Circle, HStack, Image, ProgressView, Rectangle, Spacer, Text, 
 import {
   activityBackgroundTint,
   font,
+  fixedSize,
   foregroundStyle,
   frame,
   lineLimit,
@@ -68,11 +69,9 @@ export interface DocketActivityProps {
   st2: string;
   st3: string;
   st4: string;
-  /** Each point's column at least this wide (sideColMin): equal shares otherwise. */
-  c1: number;
-  c2: number;
-  c3: number;
-  c4: number;
+  /** How far in the first and last nodes sit past their own edge, so their labels end at the edges (Timeline, sideInset). */
+  pl: number;
+  pr: number;
   /** The rail after each of the first three points: 'past' (behind you) or 'upcoming'. */
   r1: string;
   r2: string;
@@ -167,47 +166,45 @@ function DocketActivity(p: DocketActivityProps) {
   const times = [p.t1, p.t2, p.t3, p.t4];
   const states = [p.st1, p.st2, p.st3, p.st4];
   const rails = [p.r1, p.r2, p.r3];
-  const mins = [p.c1, p.c2, p.c3, p.c4];
-  const rail = (r: string | undefined, lead: boolean) => {
-    if (!r) return <Rectangle modifiers={[frame({ maxWidth: 10000, minHeight: 4, maxHeight: 4 }), foregroundStyle('#00000000')]} />;
+  // Evenly spaced nodes with rails between them; each label centred under its node at its own
+  // width (fixed size in a 30 frame, so it spreads both ways).
+  const rail = (r: string, lead: boolean) => {
     const c = r === 'past' ? white : track;
-    if (!lead) return <Rectangle modifiers={[frame({ maxWidth: 10000, minHeight: 4, maxHeight: 4 }), foregroundStyle(c)]} />;
-    // The short lime lead into the lit point.
+    const bar = <Rectangle modifiers={[frame({ maxWidth: 10000, minHeight: 4, maxHeight: 4 }), foregroundStyle(c)]} />;
     return (
-      <HStack spacing={0}>
-        <Rectangle modifiers={[frame({ maxWidth: 10000, minHeight: 4, maxHeight: 4 }), foregroundStyle(c)]} />
-        <Rectangle
-          modifiers={[
-            frame({ width: 14, height: 4 }),
-            foregroundStyle({ type: 'linearGradient', colors: [white, lime], startPoint: { x: 0, y: 0.5 }, endPoint: { x: 1, y: 0.5 } }),
-          ]}
-        />
+      <HStack spacing={0} modifiers={[padding({ top: 13 })]}>
+        {bar}
+        {/* The short lime lead into the lit point. */}
+        {lead ? (
+          <Rectangle
+            modifiers={[
+              frame({ width: 14, height: 4 }),
+              foregroundStyle({ type: 'linearGradient', colors: [white, lime], startPoint: { x: 0, y: 0.5 }, endPoint: { x: 1, y: 0.5 } }),
+            ]}
+          />
+        ) : null}
       </HStack>
     );
   };
-  const step = (i: number) => {
+  const point = (i: number) => {
     const st = states[i];
     const lit = st !== 'upcoming';
     const fill = st === 'current' ? lime : white;
     const glyph = st === 'done' ? '#000000' : st === 'current' ? '#1C1C1C' : dim;
     return (
-      <VStack alignment="center" spacing={6} modifiers={[frame({ minWidth: mins[i], maxWidth: 10000 })]}>
-        <HStack spacing={0}>
-          {rail(rails[i - 1], st === 'current' && rails[i - 1] === 'past')}
-          <ZStack>
-            {lit ? (
-              <Circle modifiers={[frame({ width: 30, height: 30 }), foregroundStyle(fill)]} />
-            ) : (
-              <ZStack>
-                <Circle modifiers={[frame({ width: 30, height: 30 }), foregroundStyle(track)]} />
-                <Circle modifiers={[frame({ width: 28, height: 28 }), foregroundStyle('#000000')]} />
-              </ZStack>
-            )}
-            <Image systemName={icons[i] as 'mappin'} modifiers={[font({ size: 15, weight: 'medium' }), foregroundStyle(glyph)]} />
-          </ZStack>
-          {rail(rails[i], false)}
-        </HStack>
-        <VStack alignment="center" spacing={0}>
+      <VStack alignment="center" spacing={6} modifiers={[frame({ width: 30 })]}>
+        <ZStack>
+          {lit ? (
+            <Circle modifiers={[frame({ width: 30, height: 30 }), foregroundStyle(fill)]} />
+          ) : (
+            <ZStack>
+              <Circle modifiers={[frame({ width: 30, height: 30 }), foregroundStyle(track)]} />
+              <Circle modifiers={[frame({ width: 28, height: 28 }), foregroundStyle('#000000')]} />
+            </ZStack>
+          )}
+          <Image systemName={icons[i] as 'mappin'} modifiers={[font({ size: 15, weight: 'medium' }), foregroundStyle(glyph)]} />
+        </ZStack>
+        <VStack alignment="center" spacing={0} modifiers={[fixedSize()]}>
           <Text modifiers={[font({ size: 13 }), foregroundStyle(lit ? white : dim), lineLimit(1)]}>{labels[i]}</Text>
           {i === 3 && liveDetention && st === 'current' ? (
             timer(13, dim)
@@ -219,11 +216,14 @@ function DocketActivity(p: DocketActivityProps) {
     );
   };
   const timeline = (
-    <HStack spacing={0}>
-      {step(0)}
-      {step(1)}
-      {step(2)}
-      {step(3)}
+    <HStack alignment="top" spacing={0} modifiers={[padding({ leading: p.pl, trailing: p.pr })]}>
+      {point(0)}
+      {rail(rails[0], states[1] === 'current' && rails[0] === 'past')}
+      {point(1)}
+      {rail(rails[1], states[2] === 'current' && rails[1] === 'past')}
+      {point(2)}
+      {rail(rails[2], states[3] === 'current' && rails[2] === 'past')}
+      {point(3)}
     </HStack>
   );
   const main = p.action ? (

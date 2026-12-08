@@ -663,8 +663,8 @@ const themePal = (): RailPalette => ({ ink: color.ink, sub: color.sub, faint: co
  * the lock card adds where underneath. `dark` is the island (always black); otherwise it takes the lock card's colors.
  */
 /** Review only (?fact=row): where "Waited" goes once you've left. */
-const FACT_AT: 'number' | 'row' =
-  typeof window !== 'undefined' && !!window.location && new URLSearchParams(window.location.search).get('fact') === 'row' ? 'row' : 'number';
+const FACT_AT: string =
+  (typeof window !== 'undefined' && !!window.location && new URLSearchParams(window.location.search).get('fact')) || 'number';
 
 function ActivityBody({ c, dark, lead, action }: { c: IslandCopy; dark: boolean; lead?: ReactNode; action?: { label: string; onPress?: () => void } }) {
   const pal = dark ? ISLAND_PAL : themePal();
@@ -696,6 +696,9 @@ function ActivityBody({ c, dark, lead, action }: { c: IslandCopy; dark: boolean;
             <Text numberOfLines={1} style={[type.body, { color: pal.sub }]}>
               {c.metaLabel} <Text style={[styles.aMeta, { color: pal.ink }]}>{c.meta}</Text>
             </Text>
+          ) : null}
+          {c.span && FACT_AT === 'times' ? (
+            <Text numberOfLines={1} style={[type.body, styles.aMeta, { color: pal.ink }]}>{c.span}</Text>
           ) : null}
         </View>
       </View>

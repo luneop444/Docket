@@ -63,6 +63,8 @@ export interface IslandCopy {
   steps: Step[];
   /** The three lines between them. */
   segs: Seg[];
+  /** Review only: your in and out times, once you've left. */
+  span?: string;
   /** Bottom line: where, and the rate when it matters. */
   line: string;
 }
@@ -130,6 +132,7 @@ export function islandCopy(
         // Short enough for iOS's 52pt compact side, and the same noun as the button. "Snap BOL"
         // didn't fit and said "snap" where the app says "add" (Edward, 7 Dec).
         compact: 'BOL', compactLime: true, title: `You left ${place.short}`,
+        span: `${clock(arrive)} – ${clock(stop.leave ?? now)}`,
         label: 'Detention', value: owed, valueLime: true,
         metaLabel: 'Waited', meta: waited,
         progress: null, action: 'Add your BOL', ...tl,
