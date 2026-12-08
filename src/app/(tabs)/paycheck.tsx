@@ -84,7 +84,10 @@ export default function Claims() {
             amount={money(owed)}
             basis={
               open.length
-                ? `${open.length} open claim${open.length > 1 ? 's' : ''}${oldest > 1 ? ` · oldest ${oldest} days` : ''}`
+                ? // One claim: its row is right under the total, so "1 open claim" only counted it (Edward, 7 Dec).
+                  open.length === 1
+                  ? oldest > 1 ? `Open ${oldest} days` : undefined
+                  : `${open.length} open claims${oldest > 1 ? ` · oldest ${oldest} days` : ''}`
                 : 'Every claim is paid.'
             }
             // Always lit (Edward, 6 Dec: keep the glow): owed is money earned, and nothing owed means
@@ -103,7 +106,7 @@ export default function Claims() {
           <Gap h={24} />
           <T v="bodyStrong" accessibilityRole="header" aria-level={2}>Needs you</T>
           <Gap h={8} />
-          {mine.length ? <RailList>{mine.map((c) => <ClaimRow key={c.id} c={c} lit={fresh.has(c.id)} twin={twins.has(c.id)} />)}</RailList> : null}
+          {mine.length ? <RailList>{mine.map((c) => <ClaimRow key={c.id} c={c} lit={fresh.has(c.id)} twin={twins.has(c.id)} solo={open.length === 1} />)}</RailList> : null}
           {toFix.length ? (
             <>
               {mine.length ? <Gap h={12} /> : null}
@@ -127,7 +130,7 @@ export default function Claims() {
             <T v="bodyStrong" accessibilityRole="header" aria-level={2}>Waiting on pay</T>
           </View>
           <Gap h={8} />
-          <RailList>{waiting.map((c) => <ClaimRow key={c.id} c={c} lit={fresh.has(c.id)} twin={twins.has(c.id)} />)}</RailList>
+          <RailList>{waiting.map((c) => <ClaimRow key={c.id} c={c} lit={fresh.has(c.id)} twin={twins.has(c.id)} solo={open.length === 1} />)}</RailList>
           {/* The settlement check sits with the claims it checks: one scan of the weekly statement
               marks each of these paid or short, instead of opening them one by one. */}
         </>
@@ -149,7 +152,7 @@ export default function Claims() {
  * you, grey is waiting on them, lime is paid), the place with the amount on its right, where it
  * stands in a few words, and the day. What to do next lives on the claim, not here.
  */
-function ClaimRow({ c, lit, twin }: { c: Claim; lit?: boolean; twin?: boolean }) {
+function ClaimRow({ c, lit, twin, solo }: { c: Claim; lit?: boolean; twin?: boolean; solo?: boolean }) {
   const w = stageWords(c);
   const no = loadNo(c.load);
   const amount = money(c.stage === 'paid' ? c.owed : c.left);
@@ -159,11 +162,14 @@ function ClaimRow({ c, lit, twin }: { c: Claim; lit?: boolean; twin?: boolean })
       <RailRow
       art={<ClaimArt stage={c.stage} />}
       title={c.load.name}
-      figure={amount}
+      // The only open claim: its amount is the total right above it, so the row doesn't say it again.
+      figure={solo ? undefined : amount}
       // The amount stays white like the total: red money reads as money lost. The stage line
       // (and the sheet's badge) already say it needs you.
       // "Paid $20.00" alone, in red, read as good news: say it's short.
-      line={c.stage === 'short' && c.paid > 0 ? `Short · paid ${money(c.paid)}` : w.chip}
+      // A plain "Sent" only repeated the group's heading (Waiting on pay); a later date or another
+      // stage still says something, so it stays.
+      line={c.stage === 'short' && c.paid > 0 ? `Short · paid ${money(c.paid)}` : w.chip === 'Sent' ? undefined : w.chip}
       // Paid in lime, like its tile: lime is money that came in (Edward, 7 Dec).
       lineTone={flag ? 'flag' : c.stage === 'paid' ? 'lime' : undefined}
       // When another claim has the same place, day and load, the time is what tells them apart
