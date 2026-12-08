@@ -18,19 +18,22 @@ describe('islandCopy (one job per stage)', () => {
     expect(c.label).toBe('Free time left');
     expect([c.metaLabel, c.meta]).toEqual(['Then', '$30/hr']);
     expect(c.progress).toBeCloseTo(118 / 120);
-    expect(c.action).toBeNull();
+    // Not checked in yet: the one thing to do, as on Today.
+    expect(c.action).toBe('I checked in');
     expect(c.line).toBe('Harbor Foods DC · Load 48262');
   });
-  it('1 · the sideways timeline: arrived done, free time filling, detention next', () => {
+  it("1 · the sideways timeline is Today's: one point lit, the rail behind you up to it", () => {
     const c = islandCopy(1, stop({ checkin: t(13, 55) }), t(15, 0), defaultRules, place)!;
-    expect(c.steps.map((x) => [x.label, x.time, x.state])).toEqual([
-      ['Arrived', '1:48 PM', 'done'],
-      ['Checked in', '1:55 PM', 'done'],
-      ['Pay starts', '4:00 PM', 'next'],
-      ['Detention', '', 'next'],
+    expect(c.action).toBeNull();
+    expect(c.steps.map((x) => [x.label, x.time, x.state, x.icon])).toEqual([
+      // The clock starts at the appointment here: five points, so the latest four.
+      ['Checked in', '1:55 PM', 'done', 'check'],
+      ['Appt', '2:00 PM', 'done', 'clock'],
+      ['Free time ends', '', 'current', 'hourglass'],
+      ['Detention', '', 'upcoming', 'dollar'],
     ]);
-    expect(c.segs[1].fill).toBeCloseTo(0.5);
-    expect(c.segs[2]).toEqual({ fill: 0, lime: true });
+    // No part-filled lines: behind you or ahead (a later one filled before an earlier one).
+    expect(c.segs).toEqual(['past', 'past', 'upcoming']);
   });
   it('1 · under an hour, the countdown reads as iOS draws it', () => {
     expect(islandCopy(1, stop({}), t(15, 2), defaultRules, place)!.compact).toBe('58:00');
@@ -51,9 +54,16 @@ describe('islandCopy (one job per stage)', () => {
     // One duration on the card (the timeline's); the fact on the right is the rate.
     expect([c.metaLabel, c.meta]).toEqual(['Rate', '$30/hr']);
     expect(c.line).toBe('Harbor Foods DC · Load 48262');
-    // Never tapped "I checked in": skipped, not missing. Detention is now, with its running time.
-    expect(c.steps[1].state).toBe('skipped');
-    expect([c.steps[3].time, c.steps[3].state]).toEqual(['21m', 'now']);
+    // Never tapped "I checked in": as on Today, it waits after what's done, unlit, and Detention
+    // is the lit point with its running time.
+    expect(c.steps.map((x) => [x.label, x.state])).toEqual([
+      ['Appt', 'done'],
+      ['Free time ends', 'done'],
+      ['Checked in', 'upcoming'],
+      ['Detention', 'current'],
+    ]);
+    expect(c.steps[3].time).toBe('21m');
+    expect(c.segs).toEqual(['past', 'past', 'past']);
   });
   it('4 · Left: the compact island and the button both ask for the BOL', () => {
     const c = islandCopy(4, stop({ phase: 'left', leave: t(16, 21) }), t(16, 21), defaultRules, place)!;

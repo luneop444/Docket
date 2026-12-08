@@ -15,21 +15,25 @@
 import type { Rules } from './detention';
 import { clock, dur, money, rateShort } from './format';
 import type { IslandStage, Stop } from './stop';
-import { stopCalc } from './stop';
+import { dockTimeline, stopCalc } from './stop';
 
-/** One point on the sideways timeline. `skipped`: checked in was never tapped, and that's fine. */
-export type StepState = 'done' | 'now' | 'next' | 'skipped';
+/**
+ * One point on the sideways timeline: the same points, states and order as Today's timeline
+ * (dockTimeline), so the island never says something Today doesn't (Edward, 7 Dec: the island
+ * had its own rules, lit only Detention and filled its lines part way, so a later line could fill
+ * before an earlier one).
+ */
+export type StepState = 'done' | 'current' | 'upcoming';
+export type StepIcon = 'pin' | 'clock' | 'check' | 'hourglass' | 'dollar';
 export interface Step {
   label: string;
-  /** "1:12 PM", a running duration for detention, or '' for not yet. */
+  /** "1:12 PM", the running detention for the lit Detention point, or '' for not yet. */
   time: string;
   state: StepState;
+  icon: StepIcon;
 }
-/** The line between two steps: how far along (0–1), and lime for paid time. */
-export interface Seg {
-  fill: number;
-  lime: boolean;
-}
+/** The line after each point but the last: behind you, or ahead. */
+export type Seg = 'past' | 'upcoming';
 
 export interface IslandCopy {
   /** Right side of the compact island, e.g. "58:00", "$10.50", "BOL". */
@@ -50,13 +54,16 @@ export interface IslandCopy {
   progress: number | null;
   /** A button-like call to action under the numbers, or null. Shown instead of the timeline. */
   action: string | null;
-  /** Arrived, Checked in, Free time ends, Detention. */
+  /** Four points, as Today has them: Arrived, Checked in, Free time ends, Detention. */
   steps: Step[];
   /** The three lines between them. */
   segs: Seg[];
   /** Bottom line: where, and the rate when it matters. */
   line: string;
 }
+
+/** The points' titles, short enough for a quarter of the island. */
+const SHORT: Record<string, string> = { 'Arrived at gate': 'Arrived', 'Appointment time': 'Appt' };
 
 export function islandCopy(
   stage: IslandStage,
@@ -74,20 +81,19 @@ export function islandCopy(
   const owed = money(c.owed);
   const rate = rateShort(rules.rate);
   const where = place.load ? `${place.name} · Load ${place.load}` : place.name;
-  const paid = stage >= 2;
-  const checked = stop.checkin != null;
-  const freeUsed = Math.min(1, Math.max(0, now - c.start) / Math.max(1, c.freeEnd - c.start));
-  const steps: Step[] = [
-    { label: 'Arrived', time: clock(arrive), state: 'done' },
-    { label: 'Checked in', time: checked ? clock(stop.checkin!) : '', state: checked ? 'done' : paid ? 'skipped' : 'next' },
-    { label: 'Pay starts', time: clock(c.freeEnd), state: paid ? 'done' : 'next' },
-    { label: 'Detention', time: paid ? dur(c.paidMin) : '', state: stage >= 4 ? 'done' : paid ? 'now' : 'next' },
-  ];
-  const segs: Seg[] = [
-    { fill: checked || paid ? 1 : 0, lime: false },
-    { fill: paid ? 1 : freeUsed, lime: false },
-    { fill: paid ? 1 : 0, lime: true },
-  ];
+  // Today's points, less the BOL (it has its own button once you leave). With the clock from
+  // the appointment that's five: the latest four, so the earliest done one goes.
+  const events = dockTimeline(stop, now, rules).filter((e) => e.icon !== 'doc').slice(-4);
+  const left = stage >= 4;
+  const steps: Step[] = events.map((e) => ({
+    label: SHORT[e.title] ?? e.title,
+    // Detention lit: how long so far (Today says "Now", with the running time under it).
+    time: e.icon === 'dollar' && e.state !== 'upcoming' ? dur(c.paidMin) : e.state === 'done' ? (e.time ?? '') : '',
+    // Once you've left, nothing is still happening: every point you passed is done.
+    state: left && e.state === 'current' ? 'done' : e.state,
+    icon: e.icon as StepIcon,
+  }));
+  const segs: Seg[] = events.slice(0, -1).map((e) => (left || e.segment === 'past' ? 'past' : 'upcoming'));
   const tl = { steps, segs };
   switch (stage) {
     case 1: {
@@ -100,7 +106,9 @@ export function islandCopy(
         compact: left, compactLime: false, title: 'Free time left',
         label: 'Free time left', value: left, valueLime: false,
         metaLabel: 'Then', meta: rate,
-        progress: Math.min(1, leftMin / span), action: null, ...tl,
+        // Not checked in yet: the one thing to do, as on Today, in the island and on the lock
+        // screen alike (they had a button on one and a timeline on the other).
+        progress: Math.min(1, leftMin / span), action: stop.checkin == null ? 'I checked in' : null, ...tl,
         line: where,
       };
     }

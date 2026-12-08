@@ -19,7 +19,7 @@
  * starts, so the island keeps ticking with the app closed. Both are 0 when the timer should
  * not show (the demo clock, which runs a minute per second, and the end stages).
  */
-import { Capsule, Circle, HStack, Image, ProgressView, Spacer, Text, VStack, ZStack } from '@expo/ui/swift-ui';
+import { Capsule, Circle, HStack, Image, ProgressView, Rectangle, Spacer, Text, VStack, ZStack } from '@expo/ui/swift-ui';
 import {
   activityBackgroundTint,
   font,
@@ -55,15 +55,28 @@ export interface DocketActivityProps {
   t2: string;
   t3: string;
   t4: string;
-  /** Timeline states: 'done' | 'now' | 'next' | 'skipped'. */
+  /** Timeline points as Today has them: labels, SF Symbol names, and 'done' | 'current' | 'upcoming'. */
+  l1: string;
+  l2: string;
+  l3: string;
+  l4: string;
+  i1: string;
+  i2: string;
+  i3: string;
+  i4: string;
   st1: string;
   st2: string;
   st3: string;
   st4: string;
-  /** How full each line between steps is, 0–1 (f3 is the lime, paid one). */
-  f1: number;
-  f2: number;
-  f3: number;
+  /** Each point's column at least this wide (sideColMin): equal shares otherwise. */
+  c1: number;
+  c2: number;
+  c3: number;
+  c4: number;
+  /** The rail after each of the first three points: 'past' (behind you) or 'upcoming'. */
+  r1: string;
+  r2: string;
+  r3: string;
   /** Epoch ms free time ends (live timer), or 0 for none. */
   until: number;
   /** Epoch ms free time started, for the draining bar and ring, or 0. */
@@ -135,55 +148,65 @@ function DocketActivity(p: DocketActivityProps) {
     </HStack>
   );
 
-  // The timeline. Each step is a column with its dot centered; the line between two dots is the
-  // right half of one column and the left half of the next.
+  // The timeline: Today's, turned on its side (Edward, 7 Dec), as the app draws it in Overlays
+  // (SideTimeline). One lit point in lime; the 4pt rail white behind you, grey ahead; 30pt nodes
+  // with the same symbols. Each point is a column; the rail between two is the right half of one
+  // and the left half of the next. The fillets where the rail meets a node are paths, which a
+  // Live Activity can't draw from here, so on the phone the rail meets the node square.
   const track = '#3A3A3C';
-  const icons = ['mappin', 'checkmark', 'hourglass', 'dollarsign'] as const;
-  const labels = ['Arrived', 'Checked in', 'Pay starts', 'Detention'];
+  const labels = [p.l1, p.l2, p.l3, p.l4];
+  const icons = [p.i1, p.i2, p.i3, p.i4];
   const times = [p.t1, p.t2, p.t3, p.t4];
   const states = [p.st1, p.st2, p.st3, p.st4];
-  const fills = [p.f1, p.f2, p.f3];
-  const halfLine = (seg: number, second: boolean) => {
-    if (seg < 0 || seg > 2) return <Capsule modifiers={[frame({ maxWidth: 10000, minHeight: 3, maxHeight: 3 }), foregroundStyle('#00000000')]} />;
-    const color = seg === 2 ? lime : white;
-    // Free time's line fills live from the real clock: first half, then second half.
-    if (seg === 1 && live && free) {
-      const mid = p.from + (p.until - p.from) / 2;
-      return (
-        <ProgressView
-          timerInterval={second ? { lower: new Date(mid), upper: new Date(p.until) } : { lower: new Date(p.from), upper: new Date(mid) }}
-          countsDown={false}
-          modifiers={[progressViewStyle('linear'), tint(color), frame({ maxWidth: 10000 })]}
+  const rails = [p.r1, p.r2, p.r3];
+  const mins = [p.c1, p.c2, p.c3, p.c4];
+  const rail = (r: string | undefined, lead: boolean) => {
+    if (!r) return <Rectangle modifiers={[frame({ maxWidth: 10000, minHeight: 4, maxHeight: 4 }), foregroundStyle('#00000000')]} />;
+    const c = r === 'past' ? white : track;
+    if (!lead) return <Rectangle modifiers={[frame({ maxWidth: 10000, minHeight: 4, maxHeight: 4 }), foregroundStyle(c)]} />;
+    // The short lime lead into the lit point.
+    return (
+      <HStack spacing={0}>
+        <Rectangle modifiers={[frame({ maxWidth: 10000, minHeight: 4, maxHeight: 4 }), foregroundStyle(c)]} />
+        <Rectangle
+          modifiers={[
+            frame({ width: 14, height: 4 }),
+            foregroundStyle({ type: 'linearGradient', colors: [white, lime], startPoint: { x: 0, y: 0.5 }, endPoint: { x: 1, y: 0.5 } }),
+          ]}
         />
-      );
-    }
-    const f = Math.min(1, Math.max(0, second ? fills[seg] * 2 - 1 : fills[seg] * 2));
-    return <ProgressView value={f} modifiers={[progressViewStyle('linear'), tint(color), frame({ maxWidth: 10000 })]} />;
+      </HStack>
+    );
   };
   const step = (i: number) => {
     const st = states[i];
-    const paid = i === 3 && (st === 'now' || st === 'done');
-    const on = paid || st === 'done';
-    const dotColor = paid ? lime : on ? white : track;
-    const glyph = on ? (paid ? '#1C1C1C' : '#000000') : dim;
+    const lit = st !== 'upcoming';
+    const fill = st === 'current' ? lime : white;
+    const glyph = st === 'done' ? '#000000' : st === 'current' ? '#1C1C1C' : dim;
     return (
-      <VStack alignment="center" spacing={3} modifiers={[frame({ maxWidth: 10000 })]}>
+      <VStack alignment="center" spacing={6} modifiers={[frame({ minWidth: mins[i], maxWidth: 10000 })]}>
         <HStack spacing={0}>
-          {halfLine(i - 1, true)}
+          {rail(rails[i - 1], st === 'current' && rails[i - 1] === 'past')}
           <ZStack>
-            <Circle modifiers={[frame({ width: 24, height: 24 }), foregroundStyle(dotColor)]} />
-            <Image systemName={icons[i]} modifiers={[font({ size: 12, weight: 'bold' }), foregroundStyle(glyph)]} />
+            {lit ? (
+              <Circle modifiers={[frame({ width: 30, height: 30 }), foregroundStyle(fill)]} />
+            ) : (
+              <ZStack>
+                <Circle modifiers={[frame({ width: 30, height: 30 }), foregroundStyle(track)]} />
+                <Circle modifiers={[frame({ width: 28, height: 28 }), foregroundStyle('#000000')]} />
+              </ZStack>
+            )}
+            <Image systemName={icons[i] as 'mappin'} modifiers={[font({ size: 15, weight: 'medium' }), foregroundStyle(glyph)]} />
           </ZStack>
-          {halfLine(i, false)}
+          {rail(rails[i], false)}
         </HStack>
-        <Text modifiers={[font({ size: 13, weight: 'medium' }), foregroundStyle(on ? white : dim), lineLimit(1)]}>{labels[i]}</Text>
-        {i === 3 && liveDetention ? (
-          timer(13, lime)
-        ) : (
-          <Text modifiers={[font({ size: 13 }), monospacedDigit(), foregroundStyle(st === 'now' ? lime : dim), lineLimit(1)]}>
-            {times[i] || (st === 'skipped' ? 'Not tapped' : ' ')}
-          </Text>
-        )}
+        <VStack alignment="center" spacing={0}>
+          <Text modifiers={[font({ size: 13 }), foregroundStyle(lit ? white : dim), lineLimit(1)]}>{labels[i]}</Text>
+          {i === 3 && liveDetention && st === 'current' ? (
+            timer(13, dim)
+          ) : (
+            <Text modifiers={[font({ size: 13 }), monospacedDigit(), foregroundStyle(dim), lineLimit(1)]}>{times[i] || ' '}</Text>
+          )}
+        </VStack>
       </VStack>
     );
   };
@@ -197,8 +220,9 @@ function DocketActivity(p: DocketActivityProps) {
   );
   const main = p.action ? (
     <ZStack>
-      <Capsule modifiers={[frame({ maxWidth: 10000, minHeight: 40, maxHeight: 40 }), foregroundStyle(lime)]} />
-      <Text modifiers={[font({ size: 15, weight: 'semibold' }), foregroundStyle('#1C1C1C')]}>{p.action}</Text>
+      {/* Today's own button (Button, small): a 46 white pill, 15 semibold black. Lime is money. */}
+      <Capsule modifiers={[frame({ maxWidth: 10000, minHeight: 46, maxHeight: 46 }), foregroundStyle(white)]} />
+      <Text modifiers={[font({ size: 15, weight: 'semibold' }), foregroundStyle('#000000')]}>{p.action}</Text>
     </ZStack>
   ) : (
     timeline

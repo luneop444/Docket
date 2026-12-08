@@ -29,7 +29,7 @@ import { clock, clockBare, dur, durShort, rateShort } from '../logic/format';
 import { TODAY_LABEL } from '../logic/sampleData';
 import { headerDate } from '../logic/history';
 import { placeOf } from '../logic/state';
-import { islandCopy, type IslandCopy, type Seg, type StepState } from '../logic/island';
+import { islandCopy, type IslandCopy } from '../logic/island';
 import { applyFix, apptOf, orderDraft, stopCalc, stopTime, type FixDraft, type Stop } from '../logic/stop';
 import { tick } from '../logic/haptics';
 import { useStore, type MessageStep } from '../state/AppStore';
@@ -38,7 +38,8 @@ import Svg, { Circle } from 'react-native-svg';
 import { Tappable } from './Tappable';
 import { BandScrollView } from './BandScrollView';
 import { useFramed, useInsets, useIslandStage } from './Chrome';
-import { CheckIcon, CloseIcon, DollarIcon, HourglassIcon, PinIcon, ShareIcon } from './Icons';
+import { CloseIcon, ShareIcon } from './Icons';
+import { SideTimeline, type RailPalette } from './Timeline';
 import { SYSTEM_SPRING_RN } from './spring';
 import { LogoMark } from './Logo';
 import { SystemAlert } from './SystemAlert';
@@ -635,9 +636,6 @@ const SIDE_EDGE = 9;
 /** The ring and logo, as DocketActivity draws them (18 and 20). */
 const LEAD = 20;
 
-/** Lime as a fill behind dark text: the same in both themes. */
-const LIME = '#D4F54C';
-const ON_LIME = '#1C1C1C';
 
 /** Free time draining, as a ring: the compact island's lead while pay hasn't started. */
 function Ring({ left, size = 20 }: { left: number; size?: number }) {
@@ -655,71 +653,21 @@ function Ring({ left, size = 20 }: { left: number; size?: number }) {
   );
 }
 
-const STEP_ICONS = [PinIcon, CheckIcon, HourglassIcon, DollarIcon];
-
-/**
- * The stop's timeline, sideways (Edward, 2 Dec): the same four points as the Today card, each a
- * column with its dot centered, so a line between two dots is the right half of one column and
- * the left half of the next. White line: free time. Lime: paid.
- */
-function Timeline({ c, dark }: { c: IslandCopy; dark: boolean }) {
-  const ink = dark ? colorDark.ink : color.ink;
-  const sub = dark ? colorDark.sub : color.sub;
-  const track = dark ? '#3A3A3C' : color.raise2;
-  const half = (seg: Seg | undefined, second: boolean) => {
-    if (!seg) return <View style={styles.tlHalf} />;
-    const f = Math.min(1, Math.max(0, second ? seg.fill * 2 - 1 : seg.fill * 2));
-    return (
-      <View style={[styles.tlHalf, { backgroundColor: track }]}>
-        <View style={{ width: `${f * 100}%`, height: '100%', backgroundColor: seg.lime ? LIME : ink }} />
-      </View>
-    );
-  };
-  const dot = (state: StepState, i: number) => {
-    const Icon = STEP_ICONS[i];
-    const lime = i === 3 && (state === 'now' || state === 'done');
-    const fill = lime ? LIME : state === 'done' ? ink : 'transparent';
-    const edge = state === 'next' || state === 'skipped' ? track : fill;
-    const glyph = lime ? ON_LIME : state === 'done' ? (dark ? '#000000' : color.bg) : sub;
-    return (
-      <View style={[styles.tlDot, { backgroundColor: fill, borderColor: edge }]}>
-        <Icon c={glyph} size={13} />
-      </View>
-    );
-  };
-  return (
-    <View style={styles.tl}>
-      {c.steps.map((st, i) => (
-        <View key={st.label} style={styles.tlCol}>
-          <View style={styles.tlRow}>
-            {half(c.segs[i - 1], true)}
-            {dot(st.state, i)}
-            {half(c.segs[i], false)}
-          </View>
-          <Text numberOfLines={1} style={[styles.tlLabel, { color: st.state === 'next' || st.state === 'skipped' ? sub : ink }]}>
-            {st.label}
-          </Text>
-          <Text numberOfLines={1} style={[styles.tlTime, { color: st.state === 'now' ? LIME : sub }]}>
-            {st.time || (st.state === 'skipped' ? 'Not tapped' : ' ')}
-          </Text>
-        </View>
-      ))}
-    </View>
-  );
-}
+/** The timeline's colours: the island is black whatever the theme; the lock card takes the theme. */
+const ISLAND_PAL: RailPalette = { ink: colorDark.ink, sub: colorDark.sub, faint: 'rgba(255,255,255,0.55)', line: '#3A3A3C', bg: '#000000' };
+const themePal = (): RailPalette => ({ ink: color.ink, sub: color.sub, faint: color.faint, line: color.line, bg: color.slab });
 
 /**
  * The expanded island and the lock screen card share this shape: a small label over the big
  * number, one fact on the right, then the timeline (or, once you've left, the BOL button);
  * the lock card adds where underneath. `dark` is the island (always black); otherwise it takes the lock card's colors.
  */
-function ActivityBody({ c, dark, lead, action }: { c: IslandCopy; dark: boolean; lead?: ReactNode; action?: { label: string; onPress: () => void } }) {
-  const ink = dark ? colorDark.ink : color.ink;
-  const sub = dark ? colorDark.sub : color.sub;
+function ActivityBody({ c, dark, lead, action }: { c: IslandCopy; dark: boolean; lead?: ReactNode; action?: { label: string; onPress?: () => void } }) {
+  const pal = dark ? ISLAND_PAL : themePal();
   // Lime on the lock card too when it's dark, as the island and DocketActivity's banner draw it
   // (Edward, 7 Dec: white there, lime in the island). Lime on a light card fails contrast.
   const lime = c.valueLime && (dark || isDark);
-  const act = action ?? (c.action ? { label: c.action, onPress: undefined } : null);
+  const act = action ?? (c.action ? { label: c.action } : null);
   return (
     <View style={styles.abody}>
       {/* One row of small text, then the one big number (Edward, 7 Dec: the fact on the right was
@@ -727,32 +675,31 @@ function ActivityBody({ c, dark, lead, action }: { c: IslandCopy; dark: boolean;
           what sits beside the camera in the island. */}
       <View>
         <View style={styles.abodyRow}>
-          <Text numberOfLines={1} style={[styles.aLabel, styles.abodyMain, { color: sub }]}>{c.label}</Text>
-          <Text numberOfLines={1} style={[styles.aLabel, { color: sub }]}>
-            {c.metaLabel} <Text style={[styles.aMeta, { color: ink }]}>{c.meta}</Text>
+          <Text numberOfLines={1} style={[type.bodyTiny, styles.abodyMain, { color: pal.sub }]}>{c.label}</Text>
+          <Text numberOfLines={1} style={[type.bodyTiny, { color: pal.sub }]}>
+            {c.metaLabel} <Text style={[styles.aMeta, { color: pal.ink }]}>{c.meta}</Text>
           </Text>
         </View>
         <View style={styles.abodyValue}>
           {lead}
-          <Text style={[type.numberM, styles.aValue, { color: lime ? LIME : ink }]}>{c.value}</Text>
+          <Text style={[type.numberM, styles.aValue, { color: lime ? color.signal : pal.ink }]}>{c.value}</Text>
         </View>
       </View>
+      {/* The one thing to do, as Today's own button: a pill in the ink colour (lime is money). */}
       {act ? (
-        act.onPress ? (
-          <Pressable onPress={act.onPress} accessibilityRole="button" style={({ pressed }) => [styles.aAction, pressed && { opacity: 0.8 }]}>
-            <Text style={styles.aActionText}>{act.label}</Text>
-          </Pressable>
-        ) : (
-          <View style={styles.aAction}>
-            <Text style={styles.aActionText}>{act.label}</Text>
-          </View>
-        )
+        <Button
+          label={act.label}
+          small
+          onPress={act.onPress}
+          style={{ backgroundColor: pal.ink }}
+          labelColor={dark ? ISLAND_PAL.bg : color.bg}
+        />
       ) : (
-        <Timeline c={c} dark={dark} />
+        <SideTimeline steps={c.steps} segs={c.segs} pal={pal} />
       )}
       {/* The island is glanced at in the cab: where you are goes, so the timeline can be read.
           The lock screen card has the room and keeps it. */}
-      {dark ? null : <Text numberOfLines={1} style={[styles.aLine, { color: sub }]}>{c.line}</Text>}
+      {dark ? null : <Text numberOfLines={1} style={[type.bodyTiny, styles.aLine, { color: pal.sub }]}>{c.line}</Text>}
     </View>
   );
 }
@@ -839,13 +786,18 @@ function Island() {
               <Text
                 numberOfLines={1}
                 onLayout={(e) => setTrailW(Math.ceil(e.nativeEvent.layout.width))}
-                style={[styles.islandVal, { color: content.compactLime ? LIME : colorDark.ink }]}
+                style={[styles.islandVal, { color: content.compactLime ? color.signal : colorDark.ink }]}
               >
                 {content.compact}
               </Text>
             </Animated.View>
             <Animated.View style={[styles.exp, { opacity: showExp }]}>
-              <ActivityBody c={content} dark />
+              <ActivityBody
+                c={content}
+                dark
+                lead={<LogoMark height={30} />}
+                action={content.action ? { label: content.action, onPress: content.stg === 1 ? a.checkIn : () => router.push('/bol?go=1') } : undefined}
+              />
             </Animated.View>
           </>
         ) : null}
@@ -1091,20 +1043,10 @@ const styles = StyleSheet.create({
   abodyRow: { flexDirection: 'row', alignItems: 'baseline', gap: 12 },
   abodyMain: { flex: 1, minWidth: 0 },
   abodyValue: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 2 },
-  aLabel: { fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 16 },
   aValue: { fontVariant: ['tabular-nums'] },
   // The fact's value: the row's size, in ink and semibold, so it reads first in the row.
   aMeta: { fontFamily: fontFamily.semibold, fontVariant: ['tabular-nums'] },
-  tl: { flexDirection: 'row', marginHorizontal: -6 },
-  tlCol: { flex: 1, alignItems: 'center', gap: 3 },
-  tlRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' },
-  tlHalf: { flex: 1, height: 3, overflow: 'hidden' },
-  tlDot: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  tlLabel: { fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 16, marginTop: 3 },
-  tlTime: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 16, fontVariant: ['tabular-nums'] },
-  aAction: { height: 40, borderRadius: 20, borderCurve: 'continuous', backgroundColor: LIME, alignItems: 'center', justifyContent: 'center' },
-  aActionText: { fontFamily: fontFamily.semibold, fontSize: 15, color: ON_LIME },
-  aLine: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 16, marginTop: 'auto' },
+  aLine: { marginTop: 'auto' },
   lock: { flex: 1, alignItems: 'center', paddingTop: 70, paddingHorizontal: 16, zIndex: 55 },
   lockDate: { fontFamily: fontFamily.semibold, fontSize: 21, color: color.bg },
   lockClock: {

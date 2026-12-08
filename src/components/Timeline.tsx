@@ -536,6 +536,109 @@ export function Timeline({
   );
 }
 
+/* ---------- Sideways: the Live Activity's timeline ---------- */
+
+/** A palette for the sideways timeline: the island is always dark, the lock card takes the theme. */
+export interface RailPalette {
+  ink: string;
+  sub: string;
+  faint: string;
+  line: string;
+  bg: string;
+}
+
+/**
+ * A point's column: an equal share, but never narrower than its words (13pt, about 7 a letter,
+ * and a gap). Equal columns ran "Checked in" into "Free time ends" (Edward, 7 Dec). The Live
+ * Activity uses the same rule (DocketActivity, `c1`…`c4`).
+ */
+export const sideColMin = (label: string, time: string) => Math.max(label.length, time.length) * 7 + 10;
+
+/** The join's path turned on its side (x and y swapped, so each arc turns the other way): drawn
+ * in an FY-wide, 30-tall box whose left edge is the node's centre, reaching right. */
+const JOIN_PATH_SIDE = (() => {
+  const c = NODE_R, w = RAIL_W / 2;
+  return [
+    `M ${r2(TY)} ${r2(c - TX)}`,
+    `A ${F} ${F} 0 0 0 ${r2(FY)} ${r2(c - w)}`,
+    `L ${r2(FY)} ${r2(c + w)}`,
+    `A ${F} ${F} 0 0 0 ${r2(TY)} ${r2(c + TX)}`,
+    `L ${r2(TY - 6)} ${r2(c + TX)} L ${r2(TY - 6)} ${r2(c - TX)} Z`,
+  ].join(' ');
+})();
+
+function SideJoin({ fill, left }: { fill: string; left?: boolean }) {
+  return (
+    <View pointerEvents="none" style={[styles.sideJoin, left ? styles.sideJoinLeft : styles.sideJoinRight]}>
+      <Svg width={FY} height={30} viewBox={`0 0 ${r2(FY)} 30`} style={left ? styles.flipX : undefined}>
+        <Path d={JOIN_PATH_SIDE} fill={fill} />
+      </Svg>
+    </View>
+  );
+}
+
+/**
+ * The stop's points sideways, for the Dynamic Island and the lock screen (Edward, 7 Dec: "what
+ * happened to the liquid timeline?"). Today's timeline turned on its side, piece for piece: the
+ * same 30 nodes and symbols, one lit point in lime, the 4 rail black behind you and the line
+ * colour ahead, flowing into each node it reaches through the same fillets, with the same short
+ * lime lead into the lit point. Each point is a column; the rail between two is the right half of
+ * one and the left half of the next. Labels may run wider than their column: "Free time ends"
+ * sits between two short ones.
+ */
+export function SideTimeline({
+  steps,
+  segs,
+  pal,
+}: {
+  steps: { label: string; time: string; state: EventState; icon: EventIcon }[];
+  segs: ('past' | 'upcoming')[];
+  pal: RailPalette;
+}) {
+  const rail = (seg: 'past' | 'upcoming' | undefined) => (
+    <View style={[styles.sideHalf, seg ? { backgroundColor: seg === 'past' ? pal.ink : pal.line } : null]} />
+  );
+  return (
+    <View style={styles.side}>
+      {steps.map((st, i) => {
+        const Glyph = GLYPH[st.icon];
+        const lit = st.state !== 'upcoming';
+        const fill = st.state === 'current' ? color.signal : pal.ink;
+        const before = segs[i - 1];
+        const after = segs[i];
+        const ink = st.state === 'done' ? pal.bg : st.state === 'current' ? color.onSignal : pal.faint;
+        return (
+          <View key={`${st.label}-${i}`} style={[styles.sideCol, { minWidth: sideColMin(st.label, st.time) }]}>
+            <View style={styles.sideRow}>
+              {rail(before)}
+              <View style={styles.sideNode}>
+                {before === 'past' && st.state === 'current' ? (
+                  <LinearGradient colors={[pal.ink, color.signal]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.sideLead} pointerEvents="none" />
+                ) : null}
+                {before === 'past' && lit ? <SideJoin fill={fill} left /> : null}
+                {after === 'past' && lit ? <SideJoin fill={fill} /> : null}
+                <View
+                  style={[
+                    styles.node,
+                    st.state === 'upcoming' ? { backgroundColor: pal.bg, borderWidth: 1, borderColor: pal.line } : { backgroundColor: fill },
+                  ]}
+                >
+                  <Glyph c={ink} size={15} box={16} />
+                </View>
+              </View>
+              {rail(after)}
+            </View>
+            <View style={styles.sideText}>
+              <Text numberOfLines={1} style={[type.bodyTiny, styles.sideLine, { color: lit ? pal.ink : pal.sub }]}>{st.label}</Text>
+              <Text numberOfLines={1} style={[type.bodyTiny, styles.sideLine, styles.sideTime, { color: pal.sub }]}>{st.time || ' '}</Text>
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   card: {
     ...flat,
@@ -602,6 +705,19 @@ const styles = StyleSheet.create({
   joinDown: { top: NODE_R },
   joinUp: { top: NODE_R - FY },
   flipY: { transform: [{ scaleY: -1 }] },
+  flipX: { transform: [{ scaleX: -1 }] },
+  side: { flexDirection: 'row' },
+  sideCol: { flexGrow: 1, flexBasis: 0, alignItems: 'center' },
+  sideRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' },
+  sideHalf: { flex: 1, height: RAIL_W },
+  sideNode: { width: 30, height: 30 },
+  sideJoin: { position: 'absolute', top: 0, width: FY, height: 30 },
+  sideJoinRight: { left: NODE_R },
+  sideJoinLeft: { left: NODE_R - FY },
+  sideLead: { position: 'absolute', top: NODE_R - RAIL_W / 2, left: -(J + LEAD), width: LEAD + 1, height: RAIL_W },
+  sideText: { alignSelf: 'stretch', alignItems: 'center', marginTop: 6 },
+  sideLine: { lineHeight: 17, textAlign: 'center' },
+  sideTime: { fontVariant: ['tabular-nums'] },
   // Read by screen readers, not drawn (web only).
   srOnly: {
     position: 'absolute',
