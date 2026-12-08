@@ -149,6 +149,20 @@ function MoreLayouts({ kind, plate, rateWord, freeText, from }: { kind: string; 
       </View>
     );
   }
+  if (kind === 'k') {
+    // Who, as one group (the logo and what it is to you), then the terms as another.
+    return (
+      <View>
+        <View style={{ alignSelf: 'flex-start' }}>{plate(0.75)}</View>
+        <T v="bodySmall" c={color.sub} style={{ marginTop: 6 }}>Your company</T>
+        <Gap h={16} />
+        <Figure text={rateWord} unit="/hr" style={[type.numberL, styles.tileFigure]} />
+        <Gap h={2} />
+        <T v="bodySmall" c={color.sub}>{`${freeText} from ${from}`}</T>
+        {chevMid}
+      </View>
+    );
+  }
   if (kind === 'g') {
     // Centred, as Today's hero: label, figure, detail on one axis; the logo above.
     return (
@@ -365,7 +379,7 @@ export default function Companies() {
         style={[styles.tile, paidGlow?.card, CARD === 'd' && { paddingBottom: 24 }]}
       >
         <EdgeLight at={0.55} to={1} small />
-        {'defghij'.includes(TXT) ? (
+        {'defghijk'.includes(TXT) ? (
           <MoreLayouts kind={TXT} plate={(k: number) => (logo ? (
             <View style={[styles.plate, logo.plate === 'dark' && styles.markDark, k < 0.7 && { paddingHorizontal: 7, paddingVertical: 4, borderRadius: 9 }]}>
               <Image
