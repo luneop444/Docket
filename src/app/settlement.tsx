@@ -14,6 +14,7 @@ import {
   checkEvents,
   followUpText,
   settlementDue,
+  toCheck,
   shortDate,
   stageWords,
   totalEvents,
@@ -60,8 +61,8 @@ export default function Settlement() {
   const [amt, setAmt] = useState('');
   const [result, setResult] = useState<Result | null>(freshAnswer);
   const now = useNow();
-  // Today asks once a settlement is due; opened from Claims, any open claim can be checked.
-  const open = claims.filter((c) => c.stage !== 'paid' && !c.demo);
+  // Today asks once a settlement is due; opened from Claims, any sent claim still owed can be checked.
+  const open = toCheck(claims).filter((c) => !c.demo);
   const due = settlementDue(claims, now) ?? (open.length ? { label: shortDate(now), claims: open } : null);
   const back = () => (router.canGoBack() ? router.back() : router.navigate('/today'));
 
@@ -125,7 +126,7 @@ export default function Settlement() {
       <Screen header={<BackBar fallback="Today" onPress={back} />}>
         <T v="h2">Nothing to check</T>
         <Gap h={8} />
-        <T v="bodySmall">Every claim is paid or was checked on a recent settlement.</T>
+        <T v="bodySmall">Every sent claim is paid or was checked recently.</T>
       </Screen>
     );
   }

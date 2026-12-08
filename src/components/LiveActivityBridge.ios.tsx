@@ -10,7 +10,8 @@ import { Asset } from 'expo-asset';
 import { File, Paths } from 'expo-file-system';
 import { useEffect, useRef, useState } from 'react';
 
-import { islandCopy } from '../logic/island';
+import { islandCopy, type StepIcon } from '../logic/island';
+import { sideColMin } from './Timeline';
 import { placeOf } from '../logic/state';
 import { stopCalc } from '../logic/stop';
 import { useStore } from '../state/AppStore';
@@ -55,6 +56,9 @@ async function shareLogo(): Promise<string> {
   }
 }
 
+/** The timeline's symbols by name, as the app's own (Icons: mappin, clock, checkmark, hourglass, dollarsign). */
+const SF: Record<StepIcon, string> = { pin: 'mappin', clock: 'clock', check: 'checkmark', hourglass: 'hourglass', dollar: 'dollarsign' };
+
 export function LiveActivityBridge() {
   const { s } = useStore();
   const stage = useIslandStage();
@@ -82,8 +86,12 @@ export function LiveActivityBridge() {
         progress: copy.progress ?? -1, action: copy.action ?? '', line: copy.line, until, from, mark,
         // The timeline, flat: widget props can't be mapped over in SwiftUI.
         t1: copy.steps[0].time, t2: copy.steps[1].time, t3: copy.steps[2].time, t4: copy.steps[3].time,
+        l1: copy.steps[0].label, l2: copy.steps[1].label, l3: copy.steps[2].label, l4: copy.steps[3].label,
+        i1: SF[copy.steps[0].icon], i2: SF[copy.steps[1].icon], i3: SF[copy.steps[2].icon], i4: SF[copy.steps[3].icon],
         st1: copy.steps[0].state, st2: copy.steps[1].state, st3: copy.steps[2].state, st4: copy.steps[3].state,
-        f1: copy.segs[0].fill, f2: copy.segs[1].fill, f3: copy.segs[2].fill,
+        r1: copy.segs[0], r2: copy.segs[1], r3: copy.segs[2],
+        c1: sideColMin(copy.steps[0].label, copy.steps[0].time), c2: sideColMin(copy.steps[1].label, copy.steps[1].time),
+        c3: sideColMin(copy.steps[2].label, copy.steps[2].time), c4: sideColMin(copy.steps[3].label, copy.steps[3].time),
       }
     : null;
   const key = props ? JSON.stringify(props) : '';

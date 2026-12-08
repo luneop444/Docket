@@ -6,7 +6,7 @@ import { AmountCard, RailList, RailRow } from '../../components/Slab';
 import { ClaimArt } from '../../components/Thumbs';
 import { Card, Gap, T } from '../../components/ui';
 import { CameraIcon } from '../../components/Icons';
-import { isOpen, needsYou, stageWords, type Claim } from '../../logic/claims';
+import { isOpen, needsYou, stageWords, toCheck, type Claim } from '../../logic/claims';
 import { clock, dur, money } from '../../logic/format';
 import { tooLong } from '../../logic/history';
 import { loadNo } from '../../logic/sampleData';
@@ -58,7 +58,7 @@ export default function Claims() {
   // Claims sharing a place, a day and a load number with another: only the time tells them apart.
   const same = (c: Claim, d: Claim) => d.id !== c.id && d.load.name === c.load.name && d.day === c.day && loadNo(d.load) === loadNo(c.load);
   // Claims a settlement can check: sent ones, not yet fully paid.
-  const checkable = claims.some((c) => c.stage !== 'paid' && c.stage !== 'unsent' && !c.demo);
+  const checkable = toCheck(claims).some((c) => !c.demo);
   const twins = new Set(claims.filter((c) => claims.some((d) => same(c, d))).map((c) => c.id));
   const oldest = open.length ? Math.max(...open.map((c) => Math.floor((now - c.day) / 864e5))) : 0;
 

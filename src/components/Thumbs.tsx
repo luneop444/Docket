@@ -12,7 +12,7 @@ import type { ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import type { Stage } from '../logic/claims';
 import { art, color } from '../theme/tokens';
-import { CheckIcon, EyeSlashIcon, HandTapIcon, HourglassIcon, KeyboardIcon, LocationIcon, MailIcon, MinusIcon, PersonIcon, ShareIcon } from './Icons';
+import { CameraIcon, CheckIcon, EyeSlashIcon, HandTapIcon, HourglassIcon, KeyboardIcon, LocationIcon, MailIcon, MinusIcon, PersonIcon, ShareIcon } from './Icons';
 
 const HIDDEN =
   Platform.OS === 'web'
@@ -74,17 +74,28 @@ export function ClaimArt({ stage, size = 48 }: ArtProps & { stage: Stage }) {
 // doesn't become a column of lime blocks louder than the one claim to send.
 const STAGE_TILE: Record<CueTone, string> = { flag: color.flag, lime: color.slab2, wait: color.slab2, light: color.slab2 };
 const STAGE_INK: Record<CueTone, string> = { flag: color.onFlag, lime: color.signal, wait: color.ink, light: color.ink };
+// Every symbol at medium, the weight share, envelope and camera already had (Edward, 7 Dec): mixed
+// bold, medium and regular read as tiles from different sets.
 const STAGE_ICON: Record<Stage, (c: string, z: number) => ReactNode> = {
   unsent: (c, z) => <ShareIcon c={c} size={z} />,
-  waiting: (c, z) => <HourglassIcon c={c} size={z} />,
-  short: (c, z) => <MinusIcon c={c} size={z} />,
-  asked: (c, z) => <PersonIcon c={c} size={z} />,
-  askedShort: (c, z) => <MinusIcon c={c} size={z} />,
+  waiting: (c, z) => <HourglassIcon c={c} size={z} w="medium" />,
+  short: (c, z) => <MinusIcon c={c} size={z} w="medium" />,
+  asked: (c, z) => <PersonIcon c={c} size={z} w="medium" />,
+  askedShort: (c, z) => <MinusIcon c={c} size={z} w="medium" />,
   payroll: (c, z) => <MailIcon c={c} size={z} />,
-  paid: (c, z) => <CheckIcon c={c} size={z} />,
+  paid: (c, z) => <CheckIcon c={c} size={z} w="medium" />,
 };
 
 /* ---------- how Docket notices stops, and who you drive for: one symbol each, no badge ---------- */
+
+/** Settlement day: the scan to do, red like every row that needs you, drawn as the claim tiles. */
+export function SettleArt({ size = 48 }: ArtProps) {
+  return (
+    <View {...HIDDEN} style={[styles.tile, { width: size, height: size, borderRadius: Math.round(size * 0.29), backgroundColor: color.flag }]}>
+      <CameraIcon c={color.onFlag} size={Math.round(size * 0.46)} />
+    </View>
+  );
+}
 
 export type TruckCue = 'ping' | 'tap' | 'own' | 'hidden';
 

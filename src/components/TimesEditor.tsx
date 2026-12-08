@@ -12,7 +12,8 @@ import { useInsets } from './Chrome';
 import { settled, SYSTEM_SPRING_RN, stepSpring, type SpringState } from './spring';
 import { useReduceMotion } from './stepMotion';
 import { Tappable } from './Tappable';
-import { TimelineEventRow } from './Timeline';
+import { RAIL_W, TimelineEventRow } from './Timeline';
+import { PlusIcon } from './Icons';
 import { Button, Gap } from './ui';
 import { GlassEditPill } from './Slab';
 
@@ -51,7 +52,8 @@ const sheetOf = (W: number, H: number, top: number) => {
 const CX = SHEET_INSET + 20;
 // The foot: its buttons (46) and 16 of air above them. (Its note, "Your location's times stay
 // on record", went: Done's toast says it. Edward, 3 Dec.)
-const FOOT_H = 46 + 16;
+/** The foot: Done (56), 4, Not a stop (44), with 16 above it clear of the list. */
+const FOOT_H = 56 + 4 + 44 + 16;
 /** The title row starts 20 in from the sheet's top, as its sides are; Done sits at its top. */
 const HEAD_IN = 20;
 
@@ -176,13 +178,59 @@ export function TimesEditor({ from }: { from: Rect }) {
   );
 
   const rows: ReactNode[] = [];
+  // Where a break goes (Edward, 7 Dec): just above the step that's running now, as a break you
+  // add is one you've taken up to now, in free time or in detention. Docket keeps only its
+  // length, so where it sits changes nothing but how it reads. It sat before the last event,
+  // which in free time put it after "Free time ends", in time that hadn't happened.
+  const brkAt = (() => {
+    const i = events.findIndex((e) => e.state !== 'done');
+    return i < 0 ? events.length : i;
+  })();
+  const hasBrk = draft.brk > 0;
+  const railBefore = brkAt > 0 ? events[brkAt - 1].segment : 'none';
+  // The liquid rail (Timeline.tsx): each row needs to know whether the rail above it is behind
+  // you. Under a break it is: the break is behind you.
+  const aboveOf = (i: number) => i > 0 && (i === brkAt && hasBrk ? true : events[i - 1].segment === 'past');
+  const breakRow = hasBrk ? (
+    <View key="brk">
+      <TimelineEventRow
+        title="Off-duty break"
+        detail={s.rules.breaksCount ? 'Still counts toward your wait' : 'Taken off your wait'}
+        state="done"
+        segment={brkAt < events.length ? 'past' : 'none'}
+        icon="clock"
+        trailing={slide(pill('brk', dur(draft.brk), 'Off-duty break'))}
+        above={railBefore === 'past'}
+      />
+      <WheelUnder shown={open === 'brk'} segment={brkAt < events.length ? 'past' : 'none'}>
+        <BreakWheel value={draft.brk} onChange={(m) => setDraft({ ...draft, brk: m })} onSet={() => setOpen(null)} />
+      </WheelUnder>
+    </View>
+  ) : (
+    <AddBreak
+      key="add-brk"
+      rail={railBefore}
+      onPress={() => {
+        tick();
+        setSure(false);
+        setDraft({ ...draft, brk: 30 });
+        setOpen('brk');
+      }}
+    />
+  );
   events.forEach((e, i) => {
     const key = e.title;
+    if (i === brkAt) rows.push(breakRow);
     if (e.icon === 'pin') {
       const moved = draft.arrive !== st.arrive;
       rows.push(
         <View key={key}>
-          <TimelineEventRow {...e} detail={moved ? said(origArrive) : e.detail} trailing={slide(pill('arrive', at(draft.arrive), 'Arrived'))} />
+          <TimelineEventRow
+            {...e}
+            detail={moved ? said(origArrive) : e.detail}
+            trailing={slide(pill('arrive', at(draft.arrive), 'Arrived'))}
+            above={aboveOf(i)}
+          />
           <WheelUnder shown={open === 'arrive'} segment={e.segment}>
             <TimeWheel
               value={draft.arrive}
@@ -198,7 +246,11 @@ export function TimesEditor({ from }: { from: Rect }) {
     } else if (e.icon === 'check' && draft.checkin != null) {
       rows.push(
         <View key={key}>
-          <TimelineEventRow {...e} trailing={slide(pill('checkin', at(draft.checkin), 'Checked in'))} />
+          <TimelineEventRow
+            {...e}
+            trailing={slide(pill('checkin', at(draft.checkin), 'Checked in'))}
+            above={aboveOf(i)}
+          />
           <WheelUnder shown={open === 'checkin'} segment={e.segment}>
             <TimeWheel
               value={draft.checkin}
@@ -214,30 +266,13 @@ export function TimesEditor({ from }: { from: Rect }) {
     } else if (e.icon === 'hourglass') {
       const moved = Math.round(c.freeEnd) !== Math.round(was.freeEnd);
       // The card's own wording, so nothing swaps as it grows; the time turns lime when it moves.
-      rows.push(<TimelineEventRow key={key} {...e} trailing={plainTime(e, moved)} />);
+      rows.push(<TimelineEventRow key={key} {...e} trailing={plainTime(e, moved)} above={aboveOf(i)} />);
     } else {
       // Not checked in yet: no "I checked in" button in here, that stays on Today.
-      rows.push(<TimelineEventRow key={key} {...e} action={undefined} trailing={plainTime(e)} />);
-    }
-    // An off-duty break, once there is one, sits after the last thing that happened.
-    if (draft.brk > 0 && i === events.length - 2) {
-      rows.push(
-        <View key="brk">
-          <TimelineEventRow
-            title="Off-duty break"
-            detail={s.rules.breaksCount ? 'Still counts toward your wait' : 'Taken off your wait'}
-            state="done"
-            segment="upcoming"
-            icon="clock"
-            trailing={slide(pill('brk', dur(draft.brk), 'Off-duty break'))}
-          />
-          <WheelUnder shown={open === 'brk'} segment="upcoming">
-            <BreakWheel value={draft.brk} onChange={(m) => setDraft({ ...draft, brk: m })} onSet={() => setOpen(null)} />
-          </WheelUnder>
-        </View>,
-      );
+      rows.push(<TimelineEventRow key={key} {...e} action={undefined} trailing={plainTime(e)} above={aboveOf(i)} />);
     }
   });
+  if (brkAt === events.length) rows.push(breakRow);
 
   // How it grows (Edward, 3 Dec: still choppy on the phone). Growing its real size re-laid out every
   // row each frame; a clip-path window and a live blur made Safari re-blur the whole screen each
@@ -371,13 +406,12 @@ export function TimesEditor({ from }: { from: Rect }) {
           <GlassEditPill />
         </Animated.View>
 
-        {/* Full screen: the title, Done, and what your change does. */}
+        {/* Full screen: the title, and what your change does. Done is at the foot. */}
         <Animated.View style={[styles.fullHead, { top: headTop, opacity: fullHead }]} pointerEvents={box ? 'box-none' : 'none'}>
           <View style={styles.titleRow}>
             <Text style={[type.h2, { color: color.ink }]} accessibilityRole="header">
               Your times
             </Text>
-            <Button label="Done" small style={styles.done} onPress={() => close(true)} />
           </View>
           <Gap h={6} />
           <Text style={[type.bodySmall, { color: color.sub }]} accessibilityLiveRegion="polite">
@@ -396,27 +430,17 @@ export function TimesEditor({ from }: { from: Rect }) {
           </ScrollView>
         </Animated.View>
 
-        {/* The other fixes the old sheet held: a break, or a stop that isn't one. */}
         <Animated.View style={[styles.foot, { paddingBottom: footPad, opacity: late }]} pointerEvents={box ? 'box-none' : 'none'}>
+          {/* Done at the foot, a full-width pill, as Docket's other main actions are ("Save
+              rules", "Add your BOL"), with the rare way out under it as text ("Skip the BOL" sits
+              the same way): Edward, 7 Dec. It was a small pill at the top right, the one place in
+              the app a main action sat there, over a half-empty screen. */}
+          <Button label="Done" onPress={() => close(true)} />
+          <Gap h={4} />
           <View style={styles.pair}>
-            {draft.brk > 0 ? null : (
-              <Button
-                label="Add a break"
-                variant="quiet"
-                small
-                style={styles.flex}
-                onPress={() => {
-                  setSure(false);
-                  setDraft({ ...draft, brk: 30 });
-                  setOpen('brk');
-                }}
-              />
-            )}
             <Button
               label={sure ? 'Tap again to cancel' : 'Not a stop'}
-              variant="quiet"
-              small
-              style={styles.flex}
+              variant="text"
               labelColor={color.flagInk}
               onPress={() => {
                 if (!sure) {
@@ -464,6 +488,26 @@ const UNDER_H = DRUM_H;
  * unfolds: the room under the row opens (the rows below glide down), and the wheel comes down
  * out of the pill and fades in; closing runs back, a little quicker (Edward, 3 Dec).
  */
+/**
+ * Add a break, in the timeline where the break will go (Edward, 7 Dec): a small open node on
+ * the rail with a plus, and the words. Not a pill: it has no container, so no lime press (his
+ * rule); it gives a little under the finger. Tapping it puts the break in its place with its
+ * wheel open.
+ */
+function AddBreak({ rail, onPress }: { rail: 'past' | 'upcoming' | 'none'; onPress: () => void }) {
+  return (
+    <Tappable accessibilityRole="button" accessibilityLabel="Add a break" onPress={onPress} highlight="none" style={styles.addRow}>
+      <View style={styles.addRail}>
+        {rail === 'none' ? null : <View style={[styles.addLine, { backgroundColor: rail === 'past' ? color.ink : color.line }]} />}
+        <View style={styles.addNode}>
+          <PlusIcon c={color.ink} size={10} />
+        </View>
+      </View>
+      <Text style={[type.labelSmall, { color: color.ink }]}>Add a break</Text>
+    </Tappable>
+  );
+}
+
 export function WheelUnder({ shown, segment, rail = true, children }: { shown: boolean; segment: 'past' | 'upcoming' | 'none'; rail?: boolean; children: ReactNode }) {
   const reduce = useReduceMotion();
   const [mounted, setMounted] = useState(shown);
@@ -668,13 +712,27 @@ const styles = StyleSheet.create({
   restHead: { position: 'absolute', height: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   fullHead: { position: 'absolute', left: CX, right: CX },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 46 },
-  done: { width: 'auto', paddingHorizontal: 24, alignSelf: 'flex-start' },
   delta: { color: color.signal, fontFamily: type.labelSmall.fontFamily },
   body: { position: 'absolute', left: CX, right: CX, bottom: 0 },
   // 6 of room above the first row: its pill sits 3 above the row and the list clipped its top.
   list: { paddingTop: 6, paddingBottom: 16 },
   foot: { position: 'absolute', left: CX, right: CX, bottom: 0 },
-  pair: { flexDirection: 'row', gap: 8 },
+  pair: { flexDirection: 'row', justifyContent: 'center' },
+  // The add-a-break row: 44 tall (a touch target), its node centred on the rail, 12 to the words
+  // as every row's text sits from its node.
+  addRow: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 44, marginTop: -8, marginBottom: 12 },
+  addRail: { width: 30, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
+  addLine: { position: 'absolute', top: -12, bottom: -12, width: RAIL_W },
+  addNode: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: color.bg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   // Right edge on the 20 margin with Done; the pill reaches 12 left into the gap by the text.
   pill: { height: 34, paddingHorizontal: 12, marginLeft: -12, borderRadius: 17, justifyContent: 'center', alignItems: 'center' },
   pillBg: { borderRadius: 17, backgroundColor: color.slab2 },
@@ -690,7 +748,7 @@ const styles = StyleSheet.create({
   underContentStart: { opacity: 0 },
   under: { flexDirection: 'row', gap: 12, height: UNDER_H },
   underRail: { width: 30, alignItems: 'center' },
-  underLine: { flex: 1, width: 3 },
+  underLine: { flex: 1, width: RAIL_W },
   wheel: { height: DRUM_H },
   wheels: { flexDirection: 'row', height: '100%' },
 });

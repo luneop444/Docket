@@ -1,6 +1,6 @@
 import { AmountCard, RailList, RailRow, TimesHead } from '../../components/Slab';
-import { ClaimArt } from '../../components/Thumbs';
-import { needsYou, stageWords } from '../../logic/claims';
+import { ClaimArt, SettleArt } from '../../components/Thumbs';
+import { needsYou, settlementDue, stageWords } from '../../logic/claims';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { Fragment, useEffect, useRef } from 'react';
 import { Animated, Platform, StyleSheet, Text, View, type ViewInstance } from 'react-native';
@@ -22,6 +22,7 @@ import { useSendClaim } from '../../state/useSendClaim';
 import { askLocationOnce, turnOnLocation } from '../../state/askLocation';
 import { currentClaimId } from '../../state/currentClaim';
 import { useClaims } from '../../state/useClaims';
+import { useNow } from '../../state/useNow';
 import { color, type } from '../../theme/tokens';
 import { NOT_A_STOP, Tappable } from '../../components/Tappable';
 import { timesShown } from '../../components/TimesEditor';
@@ -80,18 +81,35 @@ export default function Today() {
  */
 function TodaySoFar() {
   const claims = useClaims();
+  const now = useNow();
   const day = new Date();
   day.setHours(0, 0, 0, 0);
   const fix = claims.filter((c) => c.day === day.getTime() && needsYou(c));
-  if (!fix.length) return null;
+  // Settlement day: on the phone it's a notification (settlementReminder) and the Claims badge.
+  // The web has no notifications, so the badge said "1" with nothing saying why (Edward, 7 Dec).
+  const settle = Platform.OS === 'web' ? settlementDue(claims, now) : null;
+  if (!fix.length && !settle) return null;
+  const owed = settle ? settle.claims.reduce((t, c) => t + c.left, 0) : 0;
   return (
     <View>
-      {fix.length ? (
+      {fix.length || settle ? (
         <>
           <Gap h={40} />
           <T v="bodyStrong">Needs you</T>
           <Gap h={8} />
           <RailList>
+            {settle ? (
+              <RailRow
+                art={<SettleArt />}
+                title="Settlement day"
+                figure={money(owed)}
+                line="Check you were paid"
+                lineTone="flag"
+                meta={settle.claims.length === 1 ? '1 claim' : `${settle.claims.length} claims`}
+                accessibilityHint="Scans your settlement"
+                onPress={() => router.push('/settlement?go=scan')}
+              />
+            ) : null}
             {fix.map((c) => (
               <RailRow
                 key={c.id}
@@ -122,7 +140,14 @@ const watching = (s: { location: string | null; rules: { start: string } }) =>
 function Current() {
   const { s } = useStore();
   const phase = s.stop.phase;
-  if (phase === 'idle') return <NoStop />;
+  // Between stops, what needs you sits under whichever no-stop state shows.
+  if (phase === 'idle')
+    return (
+      <View>
+        <NoStop />
+        <TodaySoFar />
+      </View>
+    );
   if (phase === 'arriving') return <Parked />;
   if (phase === 'dock') return <AtTheDock />;
   return <AtStop />;
@@ -155,7 +180,6 @@ function NoStop() {
           <T v="h2">Watching for your next stop</T>
           <Gap h={6} />
           <T v="bodySmall" c={color.sub}>When you park, Docket asks if you’re loading.</T>
-          <TodaySoFar />
         </View>
       );
     }

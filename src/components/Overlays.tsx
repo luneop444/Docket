@@ -29,25 +29,26 @@ import { clock, clockBare, dur, durShort, rateShort } from '../logic/format';
 import { TODAY_LABEL } from '../logic/sampleData';
 import { headerDate } from '../logic/history';
 import { placeOf } from '../logic/state';
-import { islandCopy, type IslandCopy, type Seg, type StepState } from '../logic/island';
+import { islandCopy, type IslandCopy } from '../logic/island';
 import { applyFix, apptOf, orderDraft, stopCalc, stopTime, type FixDraft, type Stop } from '../logic/stop';
 import { tick } from '../logic/haptics';
 import { useStore, type MessageStep } from '../state/AppStore';
-import { color, colorDark, fontFamily, flat, protoColor, radius, type } from '../theme/tokens';
+import { color, colorDark, fontFamily, flat, isDark, protoColor, radius, type } from '../theme/tokens';
 import Svg, { Circle } from 'react-native-svg';
 import { Tappable } from './Tappable';
 import { BandScrollView } from './BandScrollView';
 import { useFramed, useInsets, useIslandStage } from './Chrome';
-import { CheckIcon, CloseIcon, DollarIcon, HourglassIcon, PinIcon, ShareIcon } from './Icons';
+import { CloseIcon, ShareIcon } from './Icons';
+import { SideTimeline, type RailPalette } from './Timeline';
 import { SYSTEM_SPRING_RN } from './spring';
-import { AppIcon, LogoMark } from './Logo';
+import { LogoMark } from './Logo';
 import { SystemAlert } from './SystemAlert';
 import { askAlwaysOnce } from '../state/askLocation';
 import { GlassTuneCtx, NO_TUNE, type GlassTune } from './backdrop';
 import { LiquidGroup, LiquidPill } from './LiquidGlass';
 import { useReduceMotion } from './stepMotion';
 import { BreakWheel, TimePill, TimesEditor, TimeWheel, WheelUnder } from './TimesEditor';
-import { Button, Gap, noFocusRing, press, Row, T } from './ui';
+import { Button, Gap, noFocusRing, press, T } from './ui';
 
 /* =========================================================
    Sheets
@@ -178,7 +179,7 @@ export function SheetShell({
         <Animated.View
           ref={sheetRef}
           accessibilityViewIsModal
-          {...(native ? null : ({ role: 'dialog', 'aria-modal': true, 'aria-label': title } as object))}
+          {...(native ? null : ({ role: 'dialog', 'aria-modal': true, 'aria-label': title, dataSet: { glassbackdrop: '1' } } as object))}
           onLayout={(e) => setH(e.nativeEvent.layout.height)}
           style={[
             styles.sheet,
@@ -617,17 +618,24 @@ function useIslandContent() {
 const OPEN_APP_SHOWS_ACTIVITY =
   typeof window !== 'undefined' && !!window.location && new URLSearchParams(window.location.search).has('island');
 
+/**
+ * Apple's sizes for a 393pt-wide iPhone (HIG, Live Activities, Specifications): each compact
+ * side at most 52.33 wide, expanded 371 wide and 84–160 tall. The compact island was a fixed 250
+ * and covered the clock and signal (Edward, 7 Dec); iOS sizes it to its content, as
+ * narrow as it can be, with both sides the same width so it stays balanced.
+ */
 const ISLAND = {
   idle: { w: 126, h: 37, r: 19 },
-  live: { w: 250, h: 37, r: 19 },
-  // Under iOS's 160pt cap for an expanded Live Activity, near enough.
-  expanded: { w: 369, h: 160, r: 44 },
-  expandedAction: { w: 369, h: 136, r: 44 },
+  live: { w: 126 + 2 * 52.33, h: 37, r: 19 },
+  expanded: { w: 371, h: 160, r: 44 },
+  expandedAction: { w: 371, h: 136, r: 44 },
 };
+const SIDE_MAX = 52.33;
+/** From the island's edge to the content, concentric with its 19 corner. */
+const SIDE_EDGE = 9;
+/** The ring and logo, as DocketActivity draws them (18 and 20). */
+const LEAD = 20;
 
-/** Lime as a fill behind dark text: the same in both themes. */
-const LIME = '#D4F54C';
-const ON_LIME = '#1C1C1C';
 
 /** Free time draining, as a ring: the compact island's lead while pay hasn't started. */
 function Ring({ left, size = 20 }: { left: number; size?: number }) {
@@ -645,89 +653,53 @@ function Ring({ left, size = 20 }: { left: number; size?: number }) {
   );
 }
 
-const STEP_ICONS = [PinIcon, CheckIcon, HourglassIcon, DollarIcon];
-
-/**
- * The stop's timeline, sideways (Edward, 2 Dec): the same four points as the Today card, each a
- * column with its dot centered, so a line between two dots is the right half of one column and
- * the left half of the next. White line: free time. Lime: paid.
- */
-function Timeline({ c, dark }: { c: IslandCopy; dark: boolean }) {
-  const ink = dark ? colorDark.ink : color.ink;
-  const sub = dark ? colorDark.sub : color.sub;
-  const track = dark ? '#3A3A3C' : color.raise2;
-  const half = (seg: Seg | undefined, second: boolean) => {
-    if (!seg) return <View style={styles.tlHalf} />;
-    const f = Math.min(1, Math.max(0, second ? seg.fill * 2 - 1 : seg.fill * 2));
-    return (
-      <View style={[styles.tlHalf, { backgroundColor: track }]}>
-        <View style={{ width: `${f * 100}%`, height: '100%', backgroundColor: seg.lime ? LIME : ink }} />
-      </View>
-    );
-  };
-  const dot = (state: StepState, i: number) => {
-    const Icon = STEP_ICONS[i];
-    const lime = i === 3 && (state === 'now' || state === 'done');
-    const fill = lime ? LIME : state === 'done' ? ink : 'transparent';
-    const edge = state === 'next' || state === 'skipped' ? track : fill;
-    const glyph = lime ? ON_LIME : state === 'done' ? (dark ? '#000000' : color.bg) : sub;
-    return (
-      <View style={[styles.tlDot, { backgroundColor: fill, borderColor: edge }]}>
-        <Icon c={glyph} size={13} />
-      </View>
-    );
-  };
-  return (
-    <View style={styles.tl}>
-      {c.steps.map((st, i) => (
-        <View key={st.label} style={styles.tlCol}>
-          <View style={styles.tlRow}>
-            {half(c.segs[i - 1], true)}
-            {dot(st.state, i)}
-            {half(c.segs[i], false)}
-          </View>
-          <Text numberOfLines={1} style={[styles.tlLabel, { color: st.state === 'next' || st.state === 'skipped' ? sub : ink }]}>
-            {st.label}
-          </Text>
-          <Text numberOfLines={1} style={[styles.tlTime, { color: st.state === 'now' ? LIME : sub }]}>
-            {st.time || (st.state === 'skipped' ? 'Not tapped' : ' ')}
-          </Text>
-        </View>
-      ))}
-    </View>
-  );
-}
+/** The timeline's colours: the island is black whatever the theme; the lock card takes the theme. */
+const ISLAND_PAL: RailPalette = { ink: colorDark.ink, sub: colorDark.sub, faint: 'rgba(255,255,255,0.55)', line: '#3A3A3C', bg: '#000000' };
+const themePal = (): RailPalette => ({ ink: color.ink, sub: color.sub, faint: color.faint, line: color.line, bg: color.slab });
 
 /**
  * The expanded island and the lock screen card share this shape: a small label over the big
  * number, one fact on the right, then the timeline (or, once you've left, the BOL button);
  * the lock card adds where underneath. `dark` is the island (always black); otherwise it takes the lock card's colors.
  */
-function ActivityBody({ c, dark }: { c: IslandCopy; dark: boolean }) {
-  const ink = dark ? colorDark.ink : color.ink;
-  const sub = dark ? colorDark.sub : color.sub;
+function ActivityBody({ c, dark, lead, action }: { c: IslandCopy; dark: boolean; lead?: ReactNode; action?: { label: string; onPress?: () => void } }) {
+  const pal = dark ? ISLAND_PAL : themePal();
+  // Lime on the lock card too when it's dark, as the island and DocketActivity's banner draw it
+  // (Edward, 7 Dec: white there, lime in the island). Lime on a light card fails contrast.
+  const lime = c.valueLime && (dark || isDark);
+  const act = action ?? (c.action ? { label: c.action } : null);
   return (
     <View style={styles.abody}>
-      <View style={styles.abodyTop}>
-        <View style={styles.abodyMain}>
-          <Text numberOfLines={1} style={[styles.aLabel, { color: sub }]}>{c.label}</Text>
-          <Text style={[type.numberM, styles.aValue, { color: c.valueLime && dark ? LIME : ink }]}>{c.value}</Text>
+      {/* One row of small text, then the one big number (Edward, 7 Dec: the fact on the right was
+          its own label-over-number at a smaller size, two hierarchies side by side). The row is
+          what sits beside the camera in the island. */}
+      <View>
+        <View style={styles.abodyRow}>
+          <Text numberOfLines={1} style={[type.bodyTiny, styles.abodyMain, { color: pal.sub }]}>{c.label}</Text>
+          <Text numberOfLines={1} style={[type.bodyTiny, { color: pal.sub }]}>
+            {c.metaLabel} <Text style={[styles.aMeta, { color: pal.ink }]}>{c.meta}</Text>
+          </Text>
         </View>
-        <View style={styles.abodyMeta}>
-          <Text style={[styles.aLabel, { color: sub }]}>{c.metaLabel}</Text>
-          <Text style={[styles.aMeta, { color: ink }]}>{c.meta}</Text>
+        <View style={styles.abodyValue}>
+          {lead}
+          <Text style={[type.numberM, styles.aValue, { color: lime ? color.signal : pal.ink }]}>{c.value}</Text>
         </View>
       </View>
-      {c.action ? (
-        <View style={styles.aAction}>
-          <Text style={styles.aActionText}>{c.action}</Text>
-        </View>
+      {/* The one thing to do, as Today's own button: a pill in the ink colour (lime is money). */}
+      {act ? (
+        <Button
+          label={act.label}
+          small
+          onPress={act.onPress}
+          style={{ backgroundColor: pal.ink }}
+          labelColor={dark ? ISLAND_PAL.bg : color.bg}
+        />
       ) : (
-        <Timeline c={c} dark={dark} />
+        <SideTimeline steps={c.steps} segs={c.segs} pal={pal} />
       )}
       {/* The island is glanced at in the cab: where you are goes, so the timeline can be read.
           The lock screen card has the room and keeps it. */}
-      {dark ? null : <Text numberOfLines={1} style={[styles.aLine, { color: sub }]}>{c.line}</Text>}
+      {dark ? null : <Text numberOfLines={1} style={[type.bodyTiny, styles.aLine, { color: pal.sub }]}>{c.line}</Text>}
     </View>
   );
 }
@@ -740,9 +712,15 @@ function Island() {
   // (iOS hides it in the foreground), so inside the app the island stays the
   // plain hardware pill. The Live Activity shows on the simulated lock screen.
   const live = useIslandContent();
-  const content = OPEN_APP_SHOWS_ACTIVITY ? live : null;
+  // A logged stop has ended its Live Activity, and iOS takes an ended one out of the island at
+  // once; only the lock screen keeps the card (HIG, Live Activities).
+  const content = OPEN_APP_SHOWS_ACTIVITY && live && live.stg !== 5 ? live : null;
   const stg = content?.stg ?? 0;
   const mode = !content ? 'idle' : ui.expanded ? (content.action ? 'expandedAction' : 'expanded') : 'live';
+  // The trailing text's width sets both sides (balanced), up to iOS's 52.33.
+  const [trailW, setTrailW] = useState(0);
+  const side = Math.min(SIDE_MAX, Math.max(LEAD, trailW) + SIDE_EDGE);
+  const liveW = ISLAND.idle.w + 2 * side;
 
   const [w] = useState(() => new Animated.Value(ISLAND.idle.w));
   const [h] = useState(() => new Animated.Value(ISLAND.idle.h));
@@ -752,7 +730,7 @@ function Island() {
   const [down, setDown] = useState(false);
   const reduce = useReduceMotion();
   useEffect(() => {
-    const t = ISLAND[mode];
+    const t = mode === 'live' ? { ...ISLAND.live, w: liveW } : ISLAND[mode];
     // Reduce Motion: jump straight to the new island shape, no grow or bounce.
     if (reduce) {
       w.setValue(t.w);
@@ -768,7 +746,7 @@ function Island() {
       Animated.timing(r, { toValue: t.r, ...cfg }),
       Animated.timing(showExp, { toValue: mode === 'live' || mode === 'idle' ? 0 : 1, duration: 200, delay: mode === 'live' || mode === 'idle' ? 0 : 120, useNativeDriver: false }),
     ]).start();
-  }, [mode, w, h, r, showExp, reduce]);
+  }, [mode, liveW, w, h, r, showExp, reduce]);
 
   // On a real phone the hardware island is already there: hide ours when idle.
   if (!framed && mode === 'idle') return null;
@@ -803,12 +781,23 @@ function Island() {
               {/* During free time a draining ring leads (how much is left, at a glance); after
                   that the logo, as on a real Live Activity. */}
               <View style={styles.lead}>
-                {content.progress != null ? <Ring left={content.progress} /> : <LogoMark height={22} />}
+                {content.progress != null ? <Ring left={content.progress} size={18} /> : <LogoMark height={LEAD} />}
               </View>
-              <Text style={[styles.islandVal, { color: content.compactLime ? LIME : colorDark.ink }]}>{content.compact}</Text>
+              <Text
+                numberOfLines={1}
+                onLayout={(e) => setTrailW(Math.ceil(e.nativeEvent.layout.width))}
+                style={[styles.islandVal, { color: content.compactLime ? color.signal : colorDark.ink }]}
+              >
+                {content.compact}
+              </Text>
             </Animated.View>
             <Animated.View style={[styles.exp, { opacity: showExp }]}>
-              <ActivityBody c={content} dark />
+              <ActivityBody
+                c={content}
+                dark
+                lead={<LogoMark height={30} />}
+                action={content.action ? { label: content.action, onPress: content.stg === 1 ? a.checkIn : () => router.push('/bol?go=1') } : undefined}
+              />
             </Animated.View>
           </>
         ) : null}
@@ -885,16 +874,10 @@ function LockScreen() {
       />
     ) : null;
 
-  // E3: free time running and not checked in yet.
-  const checkIn =
-    st.phase === 'dock' && content?.stg === 1 && st.checkin == null ? (
-      <LockActivity
-        title="Free time left"
-        line={`${content.metaLabel} ${content.meta}`}
-        value={content.compact}
-        buttons={[{ label: 'I checked in', primary: true, onPress: a.checkIn }]}
-      />
-    ) : null;
+  // E3: free time running and not checked in yet. The same card as every other stage, with the
+  // button where the timeline goes (as "Add your BOL" is): it was its own layout, which jumped
+  // to the standard one once you tapped (Edward, 7 Dec).
+  const checkIn = st.phase === 'dock' && content?.stg === 1 && st.checkin == null;
 
   return (
     <Pressable
@@ -906,14 +889,17 @@ function LockScreen() {
       <LinearGradient colors={[protoColor.lockTop, protoColor.lockBottom]} style={styles.lock}>
         <Text style={styles.lockDate}>{headerDate(s.stop, TODAY_LABEL)}</Text>
         <Text style={styles.lockClock}>{clockBare(s.now)}</Text>
-        {arrival ?? checkIn ?? (content ? (
+        {/* As DocketActivity's banner: the logo beside the number, the facility once, in the line
+            at the bottom. The "Docket · Harbor Foods DC" header was the web's own, and said the
+            facility a second time (Edward, 7 Dec). */}
+        {arrival ?? (content ? (
           <View style={styles.lockCard}>
-            <Row style={{ justifyContent: 'flex-start', gap: 8 }}>
-              <AppIcon size={24} />
-              <T v="labelSmall">Docket · {placeOf(s.load).name}</T>
-            </Row>
-            <Gap h={12} />
-            <ActivityBody c={content} dark={false} />
+            <ActivityBody
+              c={content}
+              dark={false}
+              lead={<LogoMark height={30} />}
+              action={checkIn ? { label: 'I checked in', onPress: a.checkIn } : undefined}
+            />
           </View>
         ) : null)}
         <Text style={styles.lockHint}>Simulated lock screen · tap to unlock</Text>
@@ -1039,13 +1025,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingLeft: 6,
-    paddingRight: 14,
+    paddingHorizontal: SIDE_EDGE,
   },
-  lead: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center' },
+  lead: { width: LEAD, height: LEAD, alignItems: 'center', justifyContent: 'center' },
+  // As DocketActivity's compact trailing: 14 semibold, tabular.
   islandVal: {
-    fontFamily: fontFamily.medium,
-    fontSize: 17,
+    fontFamily: fontFamily.semibold,
+    fontSize: 14,
     color: color.signal,
     fontVariant: ['tabular-nums'],
   },
@@ -1054,22 +1040,13 @@ const styles = StyleSheet.create({
   expText: { flex: 1, minWidth: 0, marginLeft: 12 },
   islandSub: { fontFamily: fontFamily.regular, fontSize: 13, color: protoColor.islandSub },
   abody: { flex: 1, gap: 10 },
-  abodyTop: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
-  abodyMain: { flex: 1, minWidth: 0, gap: 2 },
-  abodyMeta: { alignItems: 'flex-end', gap: 2, paddingBottom: 3 },
-  aLabel: { fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 16 },
+  abodyRow: { flexDirection: 'row', alignItems: 'baseline', gap: 12 },
+  abodyMain: { flex: 1, minWidth: 0 },
+  abodyValue: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 2 },
   aValue: { fontVariant: ['tabular-nums'] },
-  aMeta: { fontFamily: fontFamily.semibold, fontSize: 17, lineHeight: 22, fontVariant: ['tabular-nums'] },
-  tl: { flexDirection: 'row', marginHorizontal: -6 },
-  tlCol: { flex: 1, alignItems: 'center', gap: 3 },
-  tlRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' },
-  tlHalf: { flex: 1, height: 3, overflow: 'hidden' },
-  tlDot: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  tlLabel: { fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 16, marginTop: 3 },
-  tlTime: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 16, fontVariant: ['tabular-nums'] },
-  aAction: { height: 40, borderRadius: 20, borderCurve: 'continuous', backgroundColor: LIME, alignItems: 'center', justifyContent: 'center' },
-  aActionText: { fontFamily: fontFamily.semibold, fontSize: 15, color: ON_LIME },
-  aLine: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 16, marginTop: 'auto' },
+  // The fact's value: the row's size, in ink and semibold, so it reads first in the row.
+  aMeta: { fontFamily: fontFamily.semibold, fontVariant: ['tabular-nums'] },
+  aLine: { marginTop: 'auto' },
   lock: { flex: 1, alignItems: 'center', paddingTop: 70, paddingHorizontal: 16, zIndex: 55 },
   lockDate: { fontFamily: fontFamily.semibold, fontSize: 21, color: color.bg },
   lockClock: {
@@ -1086,8 +1063,8 @@ const styles = StyleSheet.create({
     width: '100%',
     backgroundColor: color.bg,
     borderRadius: 24, borderCurve: 'continuous',
-    paddingVertical: 16,
-    paddingHorizontal: 18,
+    // Apple's standard Live Activity margin on the Lock Screen (HIG).
+    padding: 14,
   },
   lockHint: { position: 'absolute', bottom: 40, fontFamily: fontFamily.regular, fontSize: 14, color: color.bg },
 });

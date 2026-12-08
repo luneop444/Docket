@@ -114,13 +114,16 @@ export const isOpen = (c: Claim) => c.stage !== 'paid';
 /** The driver has something to do: send it, or ask about a short pay. Waiting stages don't count. */
 export const needsYou = (c: Claim) => c.stage === 'unsent' || c.stage === 'short' || c.stage === 'askedShort';
 
-/** Open claims a settlement should be checked for: sent or not, still owed. */
-export const toCheck = (cs: Claim[]) => cs.filter(isOpen);
+/**
+ * Claims a settlement should be checked for: sent and still owed. An unsent claim can't be on a
+ * settlement, since the company never got it (Edward, 7 Dec), so it isn't looked for.
+ */
+export const toCheck = (cs: Claim[]) => cs.filter((c) => isOpen(c) && c.stage !== 'unsent');
 
 const lastCheck = (c: Claim) => c.events.filter((e) => e.k === 'check').at(-1)?.at ?? 0;
 
 /**
- * The settlement Today asks about: due once there's an open claim that no settlement has been
+ * The settlement Today asks about: due once there's a sent claim that no settlement has been
  * checked for in 5 days (settlements come weekly).
  */
 export function settlementDue(cs: Claim[], now: number): { label: string; claims: Claim[] } | null {

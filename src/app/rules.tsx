@@ -2,11 +2,10 @@ import { router } from 'expo-router';
 import { BackBar, PageTitle, Screen } from '../components/Chrome';
 import { RuleEditor, Switch } from '../components/RuleEditor';
 import { StyleSheet, View } from 'react-native';
-import { Button, Card, Gap, Row, Seg, T } from '../components/ui';
+import { Button, Card, Gap, Row, T } from '../components/ui';
 import { ChevronRight } from '../components/Icons';
 import { color } from '../theme/tokens';
 import { formatPhone } from '../logic/account';
-import { setsStopsOnce, type LoadStyle } from '../logic/state';
 import { useStore } from '../state/AppStore';
 
 /** v1 19 Your rules (from the profile button) */
@@ -60,30 +59,15 @@ export default function YourRules() {
       ) : null}
       <RuleEditor />
       <Gap h={24} />
-      <T v="bodyStrong">How your loads come in</T>
-      <Gap h={10} />
-      <Seg<LoadStyle>
-        label="How your loads come in"
-        options={[
-          { key: 'same', label: 'Same stops' },
-          { key: 'different', label: 'Different' },
-          { key: 'mix', label: 'Mix' },
-        ]}
-        value={s.loadStyle}
-        onChange={a.setLoadStyle}
-      />
-      {setsStopsOnce(s.loadStyle) || (s.loadStyle === 'mix' && s.load?.recurring) ? (
+      {/* No "How your loads come in" setting (Edward, 7 Dec): each load already asks "Same stops
+          every week" when you add it, which is when you know. A saved weekly route can be
+          changed from here. */}
+      {s.load?.recurring ? (
         <>
-          <Gap h={12} />
-          <Button
-            label={s.load ? 'Change weekly stops' : 'Set up weekly stops'}
-            variant="quiet"
-            small
-            onPress={() => router.push('/add-load')}
-          />
+          <Button label="Change weekly stops" variant="quiet" small onPress={() => router.push('/add-load?weekly=1')} />
+          <Gap h={24} />
         </>
       ) : null}
-      <Gap h={24} />
       {/* On or off, so a switch, like the breaks switch below (Edward, 4 Dec): "By hand" wasn't a
           second way of noticing stops, just location off. */}
       <Row style={styles.switchRow}>

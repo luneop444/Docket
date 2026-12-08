@@ -26,24 +26,41 @@ export const HIDDEN =
         'aria-hidden': true,
       } as const);
 
-function sf(name: SFSymbol, weight: SymbolWeight, c: string, size: number) {
-  return <SymbolView {...HIDDEN} name={name} weight={weight} tintColor={c} size={size} fallback={<Glyph name={name} weight={weight} c={c} size={size} />} />;
+function sf(name: SFSymbol, weight: SymbolWeight, c: string, size: number, box?: number) {
+  return (
+    <SymbolView
+      {...HIDDEN}
+      name={name}
+      weight={weight}
+      tintColor={c}
+      size={size}
+      fallback={<Glyph name={name} weight={weight} c={c} size={size} box={box} />}
+    />
+  );
 }
 
-/** The same symbol off iPhone: Apple's outline, fitted in a size × size box as SymbolView fits it. */
-function Glyph({ name, weight, c, size }: { name: string; weight: string; c: string; size: number }) {
+/**
+ * The same symbol off iPhone: Apple's outline, fitted in a size × size box as SymbolView fits it.
+ * `box`: a bigger box to draw it in, the symbol still `size` and centred. A 15 icon centred in a
+ * 30 node starts at 7.5, and the browser snapped it half a pixel off the circle's centre (Edward,
+ * 7 Dec); in a 16 box it starts at 7. (A scale transform instead shifted it up to 0.4pt, measured.)
+ */
+function Glyph({ name, weight, c, size, box = size }: { name: string; weight: string; c: string; size: number; box?: number }) {
   const g = SF_GLYPHS[`${name}@${weight}`];
   if (!g) return null;
   const [w, h, d] = g;
-  const s = Math.max(w, h);
+  const s = (Math.max(w, h) * box) / size;
   return (
-    <Svg {...HIDDEN} width={size} height={size} viewBox={`${(w - s) / 2} ${(h - s) / 2} ${s} ${s}`}>
+    <Svg {...HIDDEN} width={box} height={box} viewBox={`${(w - s) / 2} ${(h - s) / 2} ${s} ${s}`}>
       <Path d={d} fill={c} />
     </Svg>
   );
 }
 
-type P = { c?: string; size?: number };
+/** `box`: off iPhone, the box the symbol is drawn in (see Glyph); on iPhone it's ignored. */
+type P = { c?: string; size?: number; box?: number };
+/** A weight other than the icon's usual one: the claim tiles draw every symbol at medium. */
+type W = { w?: SymbolWeight };
 
 /** Tab icons: `c` overrides the colour. `cut` is accepted for older callers and ignored. */
 type TabP = { on: boolean; c?: string; cut?: string };
@@ -66,8 +83,8 @@ export const Battery = () => (
   </Svg>
 );
 
-export const PersonIcon = ({ c = color.ink, size = 24 }: P) =>
-  sf('person.crop.circle', 'regular', c, size);
+export const PersonIcon = ({ c = color.ink, size = 24, w = 'regular' }: P & W) =>
+  sf('person.crop.circle', w, c, size);
 
 export const ChevronLeft = ({ c = color.ink, size = 22 }: P) =>
   sf('chevron.left', 'semibold', c, size);
@@ -75,24 +92,24 @@ export const ChevronLeft = ({ c = color.ink, size = 22 }: P) =>
 export const ChevronRight = ({ c = color.sub, size = 18 }: P) =>
   sf('chevron.right', 'semibold', c, size);
 
-/** chevron.down. Off iPhone, chevron.right's outline turned a quarter turn (no flattened chevron.down yet). */
+/** chevron.down: Apple's own outline off iPhone too (flattened 7 Dec; it was chevron.right turned). */
 export const ChevronDown = ({ c = color.ink, size = 11 }: P) =>
   sf('chevron.down', 'semibold', c, size);
 
-export const PinIcon = ({ c = color.bg, size = 15 }: P) =>
-  sf('mappin', 'semibold', c, size);
+export const PinIcon = ({ c = color.bg, size = 15, box }: P) =>
+  sf('mappin', 'semibold', c, size, box);
 
-export const ClockIcon = ({ c = color.bg, size = 15 }: P) =>
-  sf('clock', 'bold', c, size);
+export const ClockIcon = ({ c = color.bg, size = 15, box }: P) =>
+  sf('clock', 'bold', c, size, box);
 
-export const CheckIcon = ({ c = color.bg, size = 15 }: P) =>
-  sf('checkmark', 'bold', c, size);
+export const CheckIcon = ({ c = color.bg, size = 15, w = 'bold', box }: P & W) =>
+  sf('checkmark', w, c, size, box);
 
-export const HourglassIcon = ({ c = color.bg, size = 15 }: P) =>
-  sf('hourglass', 'bold', c, size);
+export const HourglassIcon = ({ c = color.bg, size = 15, w = 'bold', box }: P & W) =>
+  sf('hourglass', w, c, size, box);
 
-export const DollarIcon = ({ c = color.ink, size = 15 }: P) =>
-  sf('dollarsign', 'bold', c, size);
+export const DollarIcon = ({ c = color.ink, size = 15, box }: P) =>
+  sf('dollarsign', 'bold', c, size, box);
 
 export const TruckOutlineIcon = ({ c = color.ink, size = 20 }: P) =>
   sf('truck.box', 'regular', c, size);
@@ -106,11 +123,11 @@ export const CameraIcon = ({ c = color.sub, size = 22 }: P) =>
 export const CloseIcon = ({ c = color.ink, size = 18 }: P) =>
   sf('xmark', 'medium', c, size);
 
-export const DocIcon = ({ c = color.ink, size = 22 }: P) =>
-  sf('doc.text', 'medium', c, size);
+export const DocIcon = ({ c = color.ink, size = 22, box }: P) =>
+  sf('doc.text', 'medium', c, size, box);
 
-export const MinusIcon = ({ c = color.ink, size = 18 }: P) =>
-  sf('minus', 'bold', c, size);
+export const MinusIcon = ({ c = color.ink, size = 18, w = 'bold' }: P & W) =>
+  sf('minus', w, c, size);
 
 export const PlusIcon = ({ c = color.ink, size = 18 }: P) =>
   sf('plus', 'bold', c, size);
