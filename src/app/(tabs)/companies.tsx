@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, Image, Linking, Platform, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Linking, Platform, StyleSheet, TextInput, View } from 'react-native';
 import { LOGOS } from '../../components/carrierLogos';
 import { PageHead, Screen } from '../../components/Chrome';
 import { CompanyMark } from '../../components/CompanyMark';
@@ -80,179 +80,6 @@ function Group({ title, list }: { title?: string; list: Policy[] }) {
         ))}
       </RailList>
     </>
-  );
-}
-
-/**
- * Your company's logo at its balanced size (carrierLogos: the same area for every logo), a little
- * larger on this card. A fixed 84 width made a square logo (Old Dominion) 84 tall. FedEx stays the
- * 84 by 36 it was.
- */
-const LOGO_SCALE = 84 / 74;
-/** Review only (?card=a|b|c|d): layouts of the Your company card. */
-const CARD = (typeof window !== 'undefined' && !!window.location && new URLSearchParams(window.location.search).get('card')) || 'a';
-const MID = CARD !== 'a';
-/** Review only (?txt=a|b|c): the text under the logo. */
-const TXT = (typeof window !== 'undefined' && !!window.location && new URLSearchParams(window.location.search).get('txt')) || 'a';
-const EVEN = TXT !== 'a';
-const LABEL_GAP = Number((typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('lg')) ?? 0) || 0;
-const DETAIL_GAP = Number((typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('dg')) ?? 0) || 0;
-const SMALL = CARD === 'c' || CARD === 'd';
-
-/** Review only: structurally different layouts of the Your company card (?txt=d|e|f). */
-function MoreLayouts({ kind, plate, rateWord, freeText, from, company }: { kind: string; plate: (k: number) => ReactNode; rateWord: string; freeText: string; from: string; company?: string }) {
-  const chevMid = (
-    <View pointerEvents="none" style={{ position: 'absolute', right: 0, top: 0, bottom: 0, justifyContent: 'center' }}>
-      <ChevronRight size={24} c={color.ink} />
-    </View>
-  );
-  if (kind === 'd') {
-    // The rules beside the rate, in the room on its right.
-    return (
-      <View>
-        <View style={styles.tileTop}>
-          {plate(0.75)}
-          <ChevronRight size={24} c={color.ink} />
-        </View>
-        <Gap h={18} />
-        <T v="bodySmall" c={color.sub} style={{ marginBottom: 5 }}>Your company</T>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-          <Figure text={rateWord} unit="/hr" style={[type.numberL, styles.tileFigure]} />
-          <View style={{ alignItems: 'flex-end', marginBottom: 2 }}>
-            <T v="bodySmall" c={color.ink}>{freeText}</T>
-            <T v="bodySmall" c={color.sub}>{`from ${from}`}</T>
-          </View>
-        </View>
-      </View>
-    );
-  }
-  if (kind === 'e') {
-    // Two figures, the two things that set what you're paid: the rate, and the free time.
-    const [n, u] = freeText.split(' ')[0].match(/^(\d+)(\D.*)$/)?.slice(1) ?? [freeText, ''];
-    return (
-      <View>
-        <View style={styles.tileTop}>
-          {plate(0.75)}
-        </View>
-        <Gap h={18} />
-        <View style={{ flexDirection: 'row', gap: 32, paddingRight: 32 }}>
-          <View>
-            <T v="bodySmall" c={color.sub} style={{ marginBottom: 5 }}>Rate</T>
-            <Figure text={rateWord} unit="/hr" style={[type.numberL, styles.tileFigure]} />
-          </View>
-          <View>
-            <T v="bodySmall" c={color.sub} style={{ marginBottom: 5 }}>{`Free from ${from}`}</T>
-            <Figure text={n} unit={u} style={[type.numberL, styles.tileFigure]} />
-          </View>
-          {chevMid}
-        </View>
-      </View>
-    );
-  }
-  if (kind === 'l') {
-    // "Your company" is the section's heading, outside the card (as "Other companies" is):
-    // in here, the logo, the rate and the rules.
-    return (
-      <View>
-        {/* The same 68 × 44 plate as each row below and the top of a company's page (CompanyMark),
-            so yours reads as one of them; the name stands in when there's no logo. */}
-        <View style={{ alignSelf: 'flex-start' }}>{company && LOGOS[company] ? <CompanyMark name={company} /> : plate(0.6)}</View>
-        <Gap h={14} />
-        <Figure text={rateWord} unit="/hr" style={[type.numberL, styles.tileFigure]} />
-        <Gap h={2} />
-        <T v="bodySmall" c={color.sub}>{`${freeText} from ${from}`}</T>
-        {chevMid}
-      </View>
-    );
-  }
-  if (kind === 'k') {
-    // Who, as one group (the logo and what it is to you), then the terms as another.
-    return (
-      <View>
-        <View style={{ alignSelf: 'flex-start' }}>{plate(0.75)}</View>
-        <T v="bodySmall" c={color.sub} style={{ marginTop: 6 }}>Your company</T>
-        <Gap h={16} />
-        <Figure text={rateWord} unit="/hr" style={[type.numberL, styles.tileFigure]} />
-        <Gap h={2} />
-        <T v="bodySmall" c={color.sub}>{`${freeText} from ${from}`}</T>
-        {chevMid}
-      </View>
-    );
-  }
-  if (kind === 'g') {
-    // Centred, as Today's hero: label, figure, detail on one axis; the logo above.
-    return (
-      <View style={{ alignItems: 'center' }}>
-        {plate(0.75)}
-        <Gap h={16} />
-        <T v="bodySmall" c={color.sub} style={{ marginBottom: 5 }}>Your company</T>
-        <View style={{ alignSelf: 'center' }}>
-          <Figure text={rateWord} unit="/hr" style={[type.numberL, styles.tileFigure]} />
-        </View>
-        <Gap h={2} />
-        <T v="bodySmall" c={color.sub}>{`${freeText} from ${from}`}</T>
-      </View>
-    );
-  }
-  if (kind === 'h') {
-    // The rate first, alone at the top; who and the rules together as the card's foot.
-    return (
-      <View>
-        <T v="bodySmall" c={color.sub} style={{ marginBottom: 5 }}>Your company</T>
-        <Figure text={rateWord} unit="/hr" style={[type.numberL, styles.tileFigure]} />
-        <Gap h={20} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          {plate(0.5)}
-          <T v="bodySmall" c={color.sub}>{`${freeText} from ${from}`}</T>
-        </View>
-        {chevMid}
-      </View>
-    );
-  }
-  if (kind === 'i') {
-    // A row, as the companies below it are, made big: words on the left, the logo on the right.
-    return (
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <View style={{ flex: 1 }}>
-          <T v="bodySmall" c={color.sub} style={{ marginBottom: 5 }}>Your company</T>
-          <Figure text={rateWord} unit="/hr" style={[type.numberL, styles.tileFigure]} />
-          <Gap h={2} />
-          <T v="bodySmall" c={color.sub}>{`${freeText} from ${from}`}</T>
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          {plate(0.75)}
-          <ChevronRight size={24} c={color.ink} />
-        </View>
-      </View>
-    );
-  }
-  if (kind === 'j') {
-    // A sentence, set large: the rule the way you'd say it.
-    return (
-      <View style={{ paddingRight: 32 }}>
-        <View style={{ alignSelf: 'flex-start' }}>{plate(0.6)}</View>
-        <Gap h={16} />
-        <T v="h2" c={color.ink}>
-          {`Pays ${rateWord}/hr after ${freeText.replace(' free', '')} free`}
-        </T>
-        <Gap h={4} />
-        <T v="bodySmall" c={color.sub}>{`Your company · free time from ${from}`}</T>
-        {chevMid}
-      </View>
-    );
-  }
-  // f: the logo as the label's mark, so the card is one block: label, number, detail.
-  return (
-    <View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-        {plate(0.5)}
-        <T v="bodySmall" c={color.sub}>Your company</T>
-      </View>
-      <Figure text={rateWord} unit="/hr" style={[type.numberL, styles.tileFigure]} />
-      <Gap h={2} />
-      <T v="bodySmall" c={color.sub}>{`${freeText} from ${from}`}</T>
-      {chevMid}
-    </View>
   );
 }
 
@@ -384,77 +211,39 @@ export default function Companies() {
 
   return (
     <Screen tabs header={<PageHead title="Companies" />}>
-      {TXT === 'l' ? (
-        <>
-          <T v="bodyStrong" accessibilityRole="header" aria-level={2}>Your company</T>
-          <Gap h={8} />
-        </>
-      ) : null}
-      {/* The card every company below is compared with, so it's lit (Edward, 30 Nov): a dark card
-          with lime light along its lower edge, in the v8 layout. The rate leads; the rest of your
-          rules in one line under it, kept clear of the light. The whole card opens your rules. */}
+      {/* "Your company" is the section's heading, as "Other companies" is below (Edward, 7 Dec):
+          inside a card it sat beside or over the logo and broke on a long name with no logo. */}
+      <T v="bodyStrong" accessibilityRole="header" aria-level={2}>Your company</T>
+      <Gap h={8} />
+      {/* The card every company below is compared with, so it's lit (Edward, 30 Nov): the most
+          important thing on the page. Who (the rows' own logo plate, or the name), the rate as the
+          figure with its unit at half size, and the rest of your rules under it. The chevron sits
+          in the middle on the right, as on every row. The whole card opens your rules. */}
       <Tappable
         accessibilityRole="button"
         accessibilityLabel={`Your company, ${s.company ?? ''}, ${rate}, ${rulesLine}`}
         accessibilityHint="Opens your rules"
         onPress={() => router.push('/rules')}
-        style={[styles.tile, paidGlow?.card, CARD === 'd' && { paddingBottom: 24 }]}
+        style={[styles.tile, paidGlow?.card]}
       >
         <EdgeLight at={0.55} to={1} small />
-        {'defghijkl'.includes(TXT) ? (
-          <MoreLayouts kind={TXT} plate={(k: number) => (logo ? (
-            <View style={[styles.plate, logo.plate === 'dark' && styles.markDark, k < 0.7 && { paddingHorizontal: 7, paddingVertical: 4, borderRadius: 9 }]}>
-              <Image
-                source={logo.src}
-                style={{ width: logo.w * LOGO_SCALE * k, height: logo.h * LOGO_SCALE * k, transform: [{ translateX: (logo.nudge ?? 0) * LOGO_SCALE * k }] }}
-                resizeMode="contain"
-                accessibilityIgnoresInvertColors
-              />
-            </View>
-          ) : (
-            // No logo on file: the name stands in, in the label's line.
-            <T v="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>{s.company ?? 'Your company'}</T>
-          ))} rateWord={rateWord} freeText={freeText} from={s.rules.start === 'appt' ? 'appointment' : 'arrival'} company={s.company ?? undefined} />
-        ) : (<>
-        <View style={styles.tileTop}>
+        <View style={styles.tileWho}>
           {logo ? (
-            <View style={[styles.plate, logo.plate === 'dark' && styles.markDark]}>
-              <Image
-                source={logo.src}
-                style={{ width: logo.w * LOGO_SCALE * (SMALL ? 0.75 : 1), height: logo.h * LOGO_SCALE * (SMALL ? 0.75 : 1), transform: [{ translateX: (logo.nudge ?? 0) * LOGO_SCALE * (SMALL ? 0.75 : 1) }] }}
-                resizeMode="contain"
-                accessibilityIgnoresInvertColors
-              />
-            </View>
+            <CompanyMark name={s.company as string} />
           ) : (
-            // No logo on file (a company typed in, or none picked yet): the name stands in as a
-            // wordmark, sized to carry about the weight a logo plate does, on one line.
-            <T
-              v="bodyStrong"
-              numberOfLines={1}
-              style={[styles.wordmark, !s.company && { color: color.sub }]}
-            >
+            // No logo on file (a company typed in, or none picked yet): the name stands in.
+            <T v="bodyStrong" numberOfLines={1} style={!s.company && { color: color.sub }}>
               {s.company ?? 'Your company'}
             </T>
           )}
-          {/* A plain chevron, no circle (Edward, 2 Dec). White, not the rows' grey: next to the
-              white logo and the 48pt rate a grey one read faint, and it's the card's only cue. */}
-          {MID ? null : <ChevronRight size={24} c={color.ink} />}
         </View>
-        {MID ? (
-          <View pointerEvents="none" style={{ position: 'absolute', right: 20, top: 0, bottom: 0, justifyContent: 'center' }}>
-            <ChevronRight size={24} c={color.ink} />
-          </View>
-        ) : null}
-        <Gap h={CARD === 'd' ? 16 : 18} />
-        {/* Label, number, detail, as the app's other big-number cards ("Still owed to you",
-            the amount, "1 open claim"). "Your company" was in the line under the rate, mixed in
-            with the rules (Edward, 7 Dec). The rate is the number, so the line is only the rest. */}
-        <T v="bodySmall" c={color.sub} style={EVEN ? { marginBottom: LABEL_GAP } : undefined}>Your company</T>
-        <Figure text={TXT === 'c' ? rateWord : rate} unit={TXT === 'c' ? '/hr' : undefined} style={[type.numberL, styles.tileFigure]} />
-        <Gap h={EVEN ? DETAIL_GAP : 4} />
+        <Gap h={14} />
+        <Figure text={rateWord} unit="/hr" style={[type.numberL, styles.tileFigure]} />
+        <Gap h={2} />
         <T v="bodySmall" c={color.sub}>{rulesLine}</T>
-        </>)}
+        <View pointerEvents="none" style={styles.tileChevron}>
+          <ChevronRight size={24} c={color.ink} />
+        </View>
       </Tappable>
 
       <Gap h={32} />
@@ -504,11 +293,8 @@ export default function Companies() {
 const styles = StyleSheet.create({
   // Extra room at the bottom so the line under the rate sits clear of the lime light.
   tile: { padding: 20, paddingBottom: 30, borderRadius: 32, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.slab },
-  // White behind the logo: most logos vanish on a dark card.
-  plate: { backgroundColor: color.logoPlate, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 },
-  // Stand-in for a logo: the h2 face at 22, so it sits at a plate's height and shrinks to fit.
-  wordmark: { ...type.h2, fontSize: 22, lineHeight: 28, flexShrink: 1 },
-  tileTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 40 },
+  tileWho: { alignSelf: 'flex-start', paddingRight: 40 },
+  tileChevron: { position: 'absolute', right: 20, top: 0, bottom: 0, justifyContent: 'center' },
   // The unit at half the rate's size (h2, 24 to 48), on its baseline: at full size the slash was
   // the tallest mark on the card (Edward, 7 Dec).
   unit: { fontFamily: type.h2.fontFamily, fontSize: type.h2.fontSize, letterSpacing: type.h2.letterSpacing, color: color.ink },
@@ -540,6 +326,5 @@ const styles = StyleSheet.create({
   },
   chipFill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 22, borderCurve: 'continuous', backgroundColor: color.ink },
   chipInk: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
-  markDark: { backgroundColor: color.logoPlateDark },
   link: { color: color.sub, textDecorationLine: 'underline' },
 });
