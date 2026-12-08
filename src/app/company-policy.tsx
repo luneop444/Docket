@@ -235,7 +235,7 @@ const timeAt = (f: number) => (f <= 0 ? 0 : f >= 1 ? 1 : f < 0.5 ? Math.cbrt(f /
  * transforms, one sliding the window and one holding its content still, so nothing is laid out
  * per frame). The rings come in as the lines reach your wait. Shown at once with Reduce Motion.
  */
-function Grow({ width, at, rings, children }: { width: number; at: number; rings: React.ReactNode; children: React.ReactNode }) {
+function Grow({ width, at, rings, children, k }: { width: number; at: number; rings: React.ReactNode; children: React.ReactNode; k?: string }) {
   const reduce = useReduceMotion();
   const go = useLanded();
   const ringDelay = Math.max(0, Math.round(timeAt(at) * GROW_MS) - RING_MS / 2);
@@ -245,25 +245,29 @@ function Grow({ width, at, rings, children }: { width: number; at: number; rings
     if (reduce || !go) return;
     holdPictures(GROW_MS + 500);
     if (web) return;
+    p.setValue(0);
+    r.setValue(0);
     const a = Animated.parallel([
       Animated.timing(p, { toValue: 1, duration: GROW_MS, easing: ease, useNativeDriver: true }),
       Animated.timing(r, { toValue: 1, delay: ringDelay, duration: RING_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
     ]);
     a.start();
     return () => a.stop();
-    // Once, when the page lands: switching lines or resizing doesn't draw them again.
+    // When the page lands, and again when the lines shown change; resizing doesn't redraw.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [go]);
+  }, [go, k]);
   if (web) {
     // Before the page lands the lines wait out of sight; then the keyframes run once.
     const wait = !reduce && !go;
     const run = !reduce && go;
     return (
       <>
-        <View style={[styles.growWindow, { width }, wait && styles.hidden, run && styles.growIn]}>
+        {/* Keyed by the lines shown: picking Both, theirs or yours draws the chart in again, as
+            when the page opened (Edward, 8 Dec), rather than swapping the lines in place. */}
+        <View key={`g${k ?? ''}`} style={[styles.growWindow, { width }, wait && styles.hidden, run && styles.growIn]}>
           <View style={[StyleSheet.absoluteFill, run && styles.growHold]}>{children}</View>
         </View>
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, wait && styles.hidden, run && styles.ringIn, run && ({ animationDelay: `${ringDelay}ms` } as object)]}>{rings}</View>
+        <View key={`r${k ?? ''}`} pointerEvents="none" style={[StyleSheet.absoluteFill, wait && styles.hidden, run && styles.ringIn, run && ({ animationDelay: `${ringDelay}ms` } as object)]}>{rings}</View>
       </>
     );
   }
@@ -389,7 +393,7 @@ function Over({
         {W ? (
           // The lines draw in from 0h once the page lands; the dots and their drop lines come in
           // as they reach your wait (Edward, 7 Dec: the opening of his Pinterest reference).
-          <Grow width={W} at={x(wait) / W} rings={
+          <Grow k={view} width={W} at={x(wait) / W} rings={
             <Svg width={W} height={H}>
               <Defs>
                 <LinearGradient id="drop" x1="0" y1={y(Math.max(showTheirs ? theirs : 0, showMine ? mine : 0))} x2="0" y2={H} gradientUnits="userSpaceOnUse">

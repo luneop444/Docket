@@ -12,6 +12,11 @@ import { useReduceMotion } from './stepMotion';
  * left every page change a hard cut (24 Nov). No swipe-back: there's no edge to swipe from
  * with a mouse or touchpad, and a drag on the page should scroll it.
  */
+/** Whether this route is the bottom of the stack (the page the app opened on). */
+function isFirst(navigation: { getState: () => { routes: { key: string }[] } }, key: string): boolean {
+  return navigation.getState().routes[0]?.key === key;
+}
+
 export function AppStack() {
   const reduce = useReduceMotion();
   return (
@@ -25,14 +30,17 @@ export function AppStack() {
         transitionStart: () => pagesMoving(1000),
         transitionEnd: () => pagesMoving(120),
       }}
-      screenOptions={({ route }) => ({
+      screenOptions={({ route, navigation }) => ({
         headerShown: false,
         // There's no header, but 'float' is what turns off the stack's "page" mode. In that mode,
         // when the stack fills the whole browser window (on a phone, never in the desktop frame),
         // each page only had a min-height and grew with its content, so a page's own ScrollView
         // never had a height to scroll in and nothing scrolled (Edward, 5 Dec, on his iPhone).
         headerMode: 'float',
-        animation: reduce || NO_PUSH.has(route.name) ? 'none' : 'slide_from_right',
+        // The tabs and the launch redirect never slide. Welcome doesn't slide in when it's the first
+        // page (the app opening), but the page pushed over it does: with Welcome's own 'none', the
+        // stack took the push to Create account as a cut (Edward, 8 Dec).
+        animation: reduce || route.name === '(tabs)' || route.name === 'index' || (NO_PUSH.has(route.name) && isFirst(navigation, route.key ?? '')) ? 'none' : 'slide_from_right',
         gestureEnabled: false,
         cardStyle: { backgroundColor: color.canvas },
       })}

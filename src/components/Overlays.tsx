@@ -142,7 +142,12 @@ export function SheetShell({
         (e) => !e.hasAttribute('disabled') && e.getClientRects().length > 0,
       );
     const before = document.activeElement as HTMLElement | null;
-    const t = setTimeout(() => focusables()[0]?.focus(), 50);
+    // Focus goes to the dialog itself, not its first button: on the X it drew the browser's
+    // focus ring around the glass on every open, which iOS never shows (Edward, 8 Dec). Tab from
+    // here reaches the X first, and a screen reader still lands in the dialog.
+    el.setAttribute('tabindex', '-1');
+    el.style.outline = 'none';
+    const t = setTimeout(() => el.focus(), 50);
     const onKey = (e: KeyboardEvent) => {
       // Escape closes it, as a dialog does (with Tab held inside, it's the keyboard's way out,
       // WCAG 2.1.2).
@@ -923,23 +928,15 @@ function LockScreen() {
   );
 }
 
-/**
- * The Lock Screen's wallpaper: an original dusk gradient (no Apple wallpaper), dark enough that
- * the white clock and the Live Activity read as they do on iOS (Edward, 8 Dec: the flat grey
- * didn't look like a phone).
- */
+/** The Lock Screen's wallpaper: Edward's pick (8 Dec), full bleed under the clock. */
 function LockWallpaper() {
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      <LinearGradient
-        colors={['#0B1230', '#1E2457', '#4A3270', '#9A4F6E', '#D9895F']}
-        locations={[0, 0.38, 0.66, 0.86, 1]}
-        style={StyleSheet.absoluteFill}
-      />
-      <View style={styles.wallGlow} />
+      <Image source={WALLPAPER} style={StyleSheet.absoluteFill} resizeMode="cover" />
     </View>
   );
 }
+const WALLPAPER = require('../../assets/lock-wallpaper.jpg');
 
 /** "Tuesday, December 8", as iOS writes the date over the clock. */
 function lockDate(stop: Stop): string {
@@ -1138,14 +1135,26 @@ const styles = StyleSheet.create({
   // iOS's Lock Screen type: the date over a large clock, both white. SF Pro on iPhone (the
   // system font); the web falls back to Inter Display, the nearest open face.
   lockDate: { fontFamily: LOCK_FONT, fontWeight: '600', fontSize: 21, color: 'rgba(255,255,255,0.86)' },
+  // iOS 26's clock is glass: the numerals are a clear, lightly frosted material with a bright
+  // edge, the wallpaper reading through them, not flat white paint (Edward, 8 Dec).
   lockClock: {
     fontFamily: LOCK_FONT,
     fontWeight: '700',
-    fontSize: 98,
-    lineHeight: 104,
-    letterSpacing: -2.5,
-    color: 'rgba(255,255,255,0.94)',
+    fontSize: 104,
+    lineHeight: 112,
+    letterSpacing: -3,
+    color: 'rgba(255,255,255,0.9)',
     fontVariant: ['tabular-nums'],
+    ...(Platform.OS === 'web'
+      ? ({
+          color: 'transparent',
+          backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.62) 0%, rgba(255,255,255,0.34) 55%, rgba(255,255,255,0.46) 100%)',
+          WebkitBackgroundClip: 'text',
+          backgroundClip: 'text',
+          WebkitTextStroke: '1px rgba(255,255,255,0.55)',
+          filter: 'drop-shadow(0 1px 0 rgba(255,255,255,0.25)) drop-shadow(0 6px 18px rgba(0,0,0,0.35))',
+        } as object)
+      : null),
   },
   lockStack: { marginTop: 'auto', marginBottom: 74, width: '100%', gap: 8 },
   lockCard: {
@@ -1163,8 +1172,15 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     borderCurve: 'continuous',
     overflow: 'hidden',
-    backgroundColor: 'rgba(30,30,36,0.6)',
-    ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(28px)', WebkitBackdropFilter: 'blur(28px)' } as object) : null),
+    // iOS 26's notification platter is glass: clear, softly blurred, with a light rim.
+    backgroundColor: 'rgba(255,255,255,0.10)',
+    ...(Platform.OS === 'web'
+      ? ({
+          backdropFilter: 'blur(22px) saturate(150%)',
+          WebkitBackdropFilter: 'blur(22px) saturate(150%)',
+          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.28), inset 0 0 0 1px rgba(255,255,255,0.12)',
+        } as object)
+      : null),
   },
   noteIcon: { width: 38, height: 38, borderRadius: 9, borderCurve: 'continuous' },
   noteText: { flex: 1, minWidth: 0 },
