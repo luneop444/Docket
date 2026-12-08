@@ -287,7 +287,11 @@ function paintLight(spec: GlowSpec, w: number, h: number, r: number, scale: numb
   return out.c;
 }
 
+/** Each picture's own number, for its marks (take). */
+let takeSeq = 0;
+
 async function take(el: HTMLElement, key: string, skip: Element | null, scene: PictureMode): Promise<PagePicture | null> {
+  const diag: Record<string, unknown> = { t0: Math.round(performance.now()) };
   await settled();
   // Changed again while waiting: the newer request takes over.
   if (keyOf(el) !== key || !el.isConnected) return null;
@@ -314,9 +318,16 @@ async function take(el: HTMLElement, key: string, skip: Element | null, scene: P
     // wide for a 393 page while the glass read it as 393: everything it bent drifted, and the
     // Edit and Scan settlement pills bent the lime glow from well below them (Edward, 7 Dec).
     // In the copy it pictures, the frame's scale is taken off.
-    el.dataset.pictureroot = '1';
+    // Marked for its own copy only: two pictures are often taken at once (the page for the tab bar,
+    // the content inside it for a pill), and one shared mark let one picture's copy find the other's
+    // root, or none, so the glow layers weren't swapped and Chrome drew them as a lime block
+    // (Edward's Chrome, 7 Dec: Scan settlement solid lime on first load).
+    const tid = ++takeSeq;
+    const rootMark = `data-picroot-${tid}`, lightMark = `data-light-${tid}`;
+    el.setAttribute(rootMark, '');
     // Each card's light, painted here, ready to go in the copy in its layers' place.
-    const lights = Array.from(el.querySelectorAll<HTMLElement>('[data-glowspec]')).map((e) => {
+    const lights = Array.from(el.querySelectorAll<HTMLElement>('[data-glowspec]')).map((e, k) => {
+      e.setAttribute(lightMark, String(k));
       try {
         const spec = JSON.parse(e.dataset.glowspec ?? '') as GlowSpec;
         const w = e.offsetWidth, h = e.offsetHeight;
@@ -341,14 +352,20 @@ async function take(el: HTMLElement, key: string, skip: Element | null, scene: P
         // EdgeLight) is painted here as the browser paints it, and put in its place.
         onclone: (doc: Document) => {
           const view = doc.defaultView;
-          for (let x = doc.querySelector<HTMLElement>('[data-pictureroot="1"]'); x && view; x = x.parentElement) {
+          for (let x = doc.querySelector<HTMLElement>(`[${rootMark}]`); x && view; x = x.parentElement) {
             const cs = view.getComputedStyle(x);
             if (cs.transform !== 'none') x.style.transform = 'none';
             if (cs.scale && cs.scale !== 'none') x.style.scale = 'none';
           }
-          const copies = Array.from(doc.querySelector('[data-pictureroot="1"]')?.querySelectorAll<HTMLElement>('[data-glowspec]') ?? []);
-          copies.forEach((e, k) => {
-            const lit = lights[k];
+          // Every light in the copy loses its CSS layers, ours or not: drawn by html2canvas they come
+          // out as a block. Ours get their painted light back; any other is left unlit.
+          diag.root = !!doc.querySelector(`[${rootMark}]`);
+          diag.lights = lights.map((l) => !!l.url);
+          diag.copies = [];
+          Array.from(doc.querySelectorAll<HTMLElement>('[data-glowspec]')).forEach((e) => {
+            const k = e.getAttribute(lightMark);
+            (diag.copies as unknown[]).push(k);
+            const lit = k == null ? null : lights[Number(k)];
             const card = e.parentElement;
             if (!card) return;
             for (const part of Array.from(card.children) as HTMLElement[]) if (part === e || part.dataset.glowpart) part.style.display = 'none';
@@ -374,7 +391,8 @@ async function take(el: HTMLElement, key: string, skip: Element | null, scene: P
       shot = null;
       lastFailure = 'every picture came back insecure';
     }
-    delete el.dataset.pictureroot;
+    el.removeAttribute(rootMark);
+    for (const e of Array.from(el.querySelectorAll(`[${lightMark}]`))) e.removeAttribute(lightMark);
     if (!shot && lastFailure === 'every picture came back insecure') return null;
   }
   if (!shot) {
@@ -408,7 +426,8 @@ async function take(el: HTMLElement, key: string, skip: Element | null, scene: P
   // Debug only (?glass=debug): keep the pictures where a test can read them back.
   if (typeof window !== 'undefined' && window.location?.search.includes('glass=debug')) {
     const w2 = window as unknown as { __pics?: { el: HTMLElement; slices: Slice[]; scale: number }[] };
-    (w2.__pics ??= []).push({ el, slices, scale });
+    diag.t1 = Math.round(performance.now());
+    (w2.__pics ??= []).push({ el, slices, scale, diag } as never);
   }
   return { el, scale, width: w, slices };
 }
