@@ -18,6 +18,11 @@ export async function tabsPicture(row: HTMLElement, origin: DOMRect, scale: numb
   if (!ctx) return null;
   ctx.scale(scale, scale);
 
+  // Positions here are on-screen; the text's size comes from CSS, in layout points. On a laptop
+  // the phone frame is scaled to fit the window (0.82 in a 1024 window), so the labels were drawn
+  // a fifth too wide for where they sat, and "Companies" spilled into the Claims lens as "Com"
+  // (Edward, 7 Dec). The text is drawn at the frame's scale, as the screen shows it.
+  const z = row.offsetWidth ? row.getBoundingClientRect().width / row.offsetWidth : 1;
   const svgs = Array.from(row.querySelectorAll('svg'));
   const shown = await Promise.all(
     svgs.map(async (svg) => {
@@ -40,8 +45,8 @@ export async function tabsPicture(row: HTMLElement, origin: DOMRect, scale: numb
     const r = el.getBoundingClientRect();
     const cs = getComputedStyle(el);
     const text = el.textContent ?? '';
-    ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-    if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing;
+    ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${parseFloat(cs.fontSize) * z}px ${cs.fontFamily}`;
+    if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = cs.letterSpacing === 'normal' ? '0px' : `${parseFloat(cs.letterSpacing) * z}px`;
     ctx.fillStyle = cs.color;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
