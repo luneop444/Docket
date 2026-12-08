@@ -956,8 +956,18 @@ function LockNotification({ text }: { text: string }) {
   const cut = text.indexOf('. ');
   const title = cut > 0 ? text.slice(0, cut) : text;
   const body = cut > 0 ? text.slice(cut + 2) : '';
+  // It arrives as iOS's do: rising into place as it fades in.
+  const reduce = useReduceMotion();
+  const [in_] = useState(() => new Animated.Value(reduce ? 1 : 0));
+  useEffect(() => {
+    if (reduce) return;
+    Animated.spring(in_, { toValue: 1, ...SYSTEM_SPRING_RN, useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [in_, reduce]);
   return (
-    <View style={styles.note} accessibilityRole="alert">
+    <Animated.View
+      style={[styles.note, { opacity: in_, transform: [{ translateY: in_.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }, { scale: in_.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }]}
+      accessibilityRole="alert"
+    >
       <Image source={APP_ICON} style={styles.noteIcon} accessibilityIgnoresInvertColors />
       <View style={styles.noteText}>
         <View style={styles.noteHead}>
@@ -966,7 +976,7 @@ function LockNotification({ text }: { text: string }) {
         </View>
         {body ? <Text style={styles.noteBody}>{body}</Text> : null}
       </View>
-    </View>
+    </Animated.View>
   );
 }
 const APP_ICON = require('../../assets/icon.png');
