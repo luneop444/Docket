@@ -32,7 +32,9 @@ export function AppStack() {
         // each page only had a min-height and grew with its content, so a page's own ScrollView
         // never had a height to scroll in and nothing scrolled (Edward, 5 Dec, on his iPhone).
         headerMode: 'float',
-        animation: reduce || NO_PUSH.has(route.name) ? 'none' : 'slide_from_right',
+        // Setup handing over to the app (Save rules, then Today) fades in rather than cutting
+        // (Edward, 8 Dec); the launch redirect and Welcome still just appear.
+        animation: reduce ? 'none' : route.name === '(tabs)' ? 'fade' : NO_PUSH.has(route.name) ? 'none' : 'slide_from_right',
         // A step that replaces the one before it (the code, then your name) slides in like a push.
         animationTypeForReplace: 'push',
         gestureEnabled: false,
