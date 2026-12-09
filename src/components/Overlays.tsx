@@ -117,7 +117,12 @@ export function SheetShell({
   // The sheet comes up whole from below the screen on the system spring, opaque all the way: it
   // used to open at half opacity, 40pt low, so the page showed through it for six frames (Edward,
   // 8 Dec). It stays hidden only until its height is known, so the spring starts off-screen.
-  const [rise] = useState(() => new Animated.Value(reduce ? 0 : 1));
+  // Held from the first render: the X's glass asks for its picture as it mounts, before the
+  // sheet has a height, and that picture (several hundred ms) froze the rise (profiled, 8 Dec).
+  const [rise] = useState(() => {
+    if (!reduce) holdPictures(SPRING_MS + 600);
+    return new Animated.Value(reduce ? 0 : 1);
+  });
   const risen = useRef(false);
   useEffect(() => {
     if (!h || risen.current) return;
