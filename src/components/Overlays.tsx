@@ -179,7 +179,7 @@ export function SheetShell({
     // here reaches the X first, and a screen reader still lands in the dialog.
     el.setAttribute('tabindex', '-1');
     el.style.outline = 'none';
-    const t = setTimeout(() => el.focus(), 50);
+    const t = setTimeout(() => el.focus({ preventScroll: true }), 50);
     const onKey = (e: KeyboardEvent) => {
       // Escape closes it, as a dialog does (with Tab held inside, it's the keyboard's way out,
       // WCAG 2.1.2).
@@ -194,10 +194,10 @@ export function SheetShell({
       const i = f.indexOf(document.activeElement as HTMLElement);
       if (e.shiftKey && (i <= 0)) {
         e.preventDefault();
-        f[f.length - 1].focus();
+        f[f.length - 1].focus({ preventScroll: true });
       } else if (!e.shiftKey && (i === -1 || i === f.length - 1)) {
         e.preventDefault();
-        f[0].focus();
+        f[0].focus({ preventScroll: true });
       }
     };
     document.addEventListener('keydown', onKey);
@@ -964,7 +964,7 @@ function LockScreen() {
       <LockWallpaper />
       <View style={styles.lock}>
         <Text style={styles.lockDate}>{lockDate(s.stop)}</Text>
-        <Text style={styles.lockClock}>{clockBare(s.now)}</Text>
+        <GlassClock text={clockBare(s.now)} />
         {/* iOS lays the Live Activity at the foot of the Lock Screen, with notifications under it. */}
         <View style={styles.lockStack}>
           {arrival ?? (content ? (
@@ -986,11 +986,33 @@ function LockScreen() {
   );
 }
 
+/**
+ * iOS 26's Glass clock, checked against Apple's own Lock Screen shots (MacRumors, iOS 26 beta 6
+ * and 26.2): the numerals are clear glass, the wallpaper reading straight through them, with a
+ * bright rim catching light along their edges and a soft shadow under them so they float. Not
+ * frosted white paint. Built as layers: the shadow and rim, then the faint body over it.
+ */
+function GlassClock({ text }: { text: string }) {
+  if (Platform.OS !== 'web') return <Text style={styles.lockClock}>{text}</Text>;
+  return (
+    <View style={styles.clockBox} accessibilityRole="text" accessibilityLabel={text}>
+      <Text style={[styles.lockClock, styles.clockRim]} aria-hidden>
+        {text}
+      </Text>
+      <Text style={[styles.lockClock, styles.clockBody]} aria-hidden>
+        {text}
+      </Text>
+    </View>
+  );
+}
+
 /** The Lock Screen's wallpaper: Edward's pick (8 Dec), full bleed under the clock. */
 function LockWallpaper() {
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      <Image source={WALLPAPER} style={StyleSheet.absoluteFill} resizeMode="cover" />
+    // Sized to the screen, not the photo: on the web the image laid out at its own 736 x 1472 and
+    // the screen showed a corner of it, about 2x too close (Edward, 8 Dec: cropped wrong).
+    <View style={[StyleSheet.absoluteFill, styles.wallBox]} pointerEvents="none">
+      <Image source={WALLPAPER} style={styles.wall} resizeMode="cover" />
     </View>
   );
 }
@@ -1044,7 +1066,7 @@ function SiriScreen() {
     <Pressable style={[StyleSheet.absoluteFill, styles.lockRoot]} onPress={a.closeSiri} accessibilityLabel="Close">
       <LinearGradient colors={[protoColor.lockTop, protoColor.lockBottom]} style={styles.lock}>
         <Text style={styles.lockDate}>{headerDate(s.stop, TODAY_LABEL)}</Text>
-        <Text style={styles.lockClock}>{clockBare(s.now)}</Text>
+        <GlassClock text={clockBare(s.now)} />
         <LockActivity
           top
           title={`Checked in · ${clock(s.stop.checkin ?? s.now)}`}
@@ -1090,6 +1112,8 @@ const styles = StyleSheet.create({
   sheetScroll: { flexGrow: 0, flexShrink: 1 },
   scrim: { zIndex: 40, justifyContent: 'flex-end' },
   keepRoom: { opacity: 0 },
+  wallBox: { overflow: 'hidden' },
+  wall: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   dim: { backgroundColor: protoColor.scrim },
   sheet: {
     width: '100%',
@@ -1200,19 +1224,38 @@ const styles = StyleSheet.create({
   lockClock: {
     fontFamily: LOCK_FONT,
     fontWeight: '700',
-    fontSize: 104,
-    lineHeight: 112,
+    fontSize: 118,
+    lineHeight: 124,
     letterSpacing: -3,
+    textAlign: 'center',
     color: 'rgba(255,255,255,0.9)',
     fontVariant: ['tabular-nums'],
+  },
+  clockBox: { alignSelf: 'stretch', alignItems: 'center', marginTop: -2 },
+  // The rim and the float: a thin light edge, a darker inner edge under it, and a soft shadow.
+  clockRim: {
+    color: 'rgba(255,255,255,0.06)',
+    ...(Platform.OS === 'web'
+      ? ({
+          WebkitTextStroke: '1.4px rgba(255,255,255,0.62)',
+          textShadow: '0 1px 0 rgba(255,255,255,0.18), 0 -1px 0 rgba(0,0,0,0.25), 0 10px 28px rgba(0,0,0,0.45)',
+        } as object)
+      : null),
+  },
+  // The body: almost clear, a little light at the top where glass catches the sky, the wallpaper
+  // showing through the middle.
+  clockBody: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
     ...(Platform.OS === 'web'
       ? ({
           color: 'transparent',
-          backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.62) 0%, rgba(255,255,255,0.34) 55%, rgba(255,255,255,0.46) 100%)',
+          backgroundImage:
+            'linear-gradient(160deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.14) 38%, rgba(255,255,255,0.06) 60%, rgba(255,255,255,0.22) 100%)',
           WebkitBackgroundClip: 'text',
           backgroundClip: 'text',
-          WebkitTextStroke: '1px rgba(255,255,255,0.55)',
-          filter: 'drop-shadow(0 1px 0 rgba(255,255,255,0.25)) drop-shadow(0 6px 18px rgba(0,0,0,0.35))',
         } as object)
       : null),
   },

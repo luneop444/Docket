@@ -393,11 +393,13 @@ const READING = ['Reading the page', 'Finding your loads', 'Matching detention',
 function usePercent(done: number) {
   const [pct, setPct] = useState(0);
   useEffect(() => {
-    const cap = done >= 3 ? 100 : Math.round(((done + 1) / 3) * 100) - 4;
+    if (done >= 3) return;
+    const cap = Math.round(((done + 1) / 3) * 100) - 4;
     const id = setInterval(() => setPct((p) => (done === 0 && p > cap ? 0 : p >= cap ? p : Math.min(cap, p + Math.max(1, Math.round((cap - p) / 6))))), 60);
     return () => clearInterval(id);
   }, [done]);
-  return pct;
+  // Done reads 100% at once: it said "75% Done" while the count caught up (Edward, 8 Dec).
+  return done >= 3 ? 100 : pct;
 }
 
 /**
