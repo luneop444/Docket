@@ -1224,9 +1224,10 @@ const styles = StyleSheet.create({
   lockClock: {
     fontFamily: LOCK_FONT,
     fontWeight: '700',
-    fontSize: 118,
-    lineHeight: 124,
-    letterSpacing: -3,
+    // iOS 26 sets the default clock across about three quarters of the screen.
+    fontSize: 138,
+    lineHeight: 144,
+    letterSpacing: -4,
     textAlign: 'center',
     color: 'rgba(255,255,255,0.9)',
     fontVariant: ['tabular-nums'],
