@@ -5,7 +5,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, usePathname } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   Animated,
@@ -90,6 +90,10 @@ const IN_SHEET: GlassTune = { ...NO_TUNE, ...ON_DARK_TINT, lift: '0 0 0 transpar
  * the top drags the sheet down, closing it past a third of its height or on a flick, springing back
  * otherwise. Tapping the scrim still closes it too.
  */
+/** Inside a sheet: run an action after the sheet has slid away (an answer that ends the sheet). */
+const SheetClose = createContext<(then: () => void) => void>((then) => then());
+export const useSheetClose = () => useContext(SheetClose);
+
 export function SheetShell({
   onClose,
   title,
@@ -110,10 +114,16 @@ export function SheetShell({
   const [drag] = useState(() => new Animated.Value(0));
   const [h, setH] = useState(0);
   const native = Platform.OS !== 'web';
-  const close = useCallback(() => {
-    if (reduce) return onClose();
-    Animated.timing(drag, { toValue: h || 600, duration: 200, easing: Easing.in(Easing.quad), useNativeDriver: native }).start(onClose);
-  }, [reduce, onClose, drag, h, native]);
+  // Down and away, then whatever closing means. iOS lets a sheet go on a soft ease, not a 200ms
+  // drop; the scrim fades out with it (Edward, 8 Dec: the arrival sheet just vanished).
+  const closeThen = useCallback(
+    (then: () => void) => {
+      if (reduce) return then();
+      Animated.timing(drag, { toValue: h || 600, duration: 320, easing: Easing.bezier(0.32, 0.72, 0, 1), useNativeDriver: native }).start(() => then());
+    },
+    [reduce, drag, h, native],
+  );
+  const close = useCallback(() => closeThen(onClose), [closeThen, onClose]);
   const pan = useMemo(() => {
     const back = () => Animated.spring(drag, { toValue: 0, ...SYSTEM_SPRING_RN, useNativeDriver: native }).start();
     return PanResponder.create({
@@ -176,7 +186,7 @@ export function SheetShell({
     };
   }, [native]);
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, { opacity: Animated.multiply(fade, drag.interpolate({ inputRange: [0, h || 600], outputRange: [1, 0.3], extrapolate: 'clamp' })) }]}>
+    <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, { opacity: Animated.multiply(fade, drag.interpolate({ inputRange: [0, h || 600], outputRange: [1, 0], extrapolate: 'clamp' })) }]}>
       {/* The scrim closes on a tap, but isn't a control of its own: the X is (it was an unnamed
           full-screen tab stop on the web, WCAG 4.1.2). */}
       <Pressable style={StyleSheet.absoluteFill} onPress={close} accessible={false} focusable={false} />
@@ -231,7 +241,7 @@ export function SheetShell({
           </View>
           {scroll ? (
             <BandScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={styles.sheetScroll}>
-              {children}
+              <SheetClose.Provider value={closeThen}>{children}</SheetClose.Provider>
             </BandScrollView>
           ) : (
             children
@@ -476,15 +486,28 @@ function ArrivalSheet() {
       <Gap h={24} />
       {/* Your first real stop is when Always matters: the next one should be noticed with Docket
           closed. iOS offers Always only as this second step (askLocation.ts). */}
+      <ArrivalAnswers />
+    </SheetShell>
+  );
+}
+
+/** The arrival sheet's answers: the sheet slides away, then the stop starts (or doesn't). */
+function ArrivalAnswers() {
+  const { s, a } = useStore();
+  const closeThen = useSheetClose();
+  return (
+    <>
       <Button
         label="Yes, count it"
-        onPress={() => {
-          a.confirmArrival();
-          if (s.location === 'always') void askAlwaysOnce(a);
-        }}
+        onPress={() =>
+          closeThen(() => {
+            a.confirmArrival();
+            if (s.location === 'always') void askAlwaysOnce(a);
+          })
+        }
       />
-      <Button label="Not a stop" variant="text" onPress={a.cancelArrival} />
-    </SheetShell>
+      <Button label="Not a stop" variant="text" onPress={() => closeThen(a.cancelArrival)} />
+    </>
   );
 }
 
