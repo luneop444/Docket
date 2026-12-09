@@ -202,8 +202,6 @@ function Answer({ r, claims, onDone }: { r: Result; claims: Claim[]; onDone: () 
   const now = claims.filter((c) => shortIds.includes(c.id));
   const toPayroll = now.filter((c) => c.stage === 'askedShort');
   const toAsk = now.filter((c) => c.stage === 'short');
-  // From a typed total, what's missing is the shortfall, not the claims' full amounts.
-  const sum = (cs: Claim[]) => money(r.total != null ? short : cs.reduce((t, c) => t + c.left, 0));
   const ask = () => a.openClaimMessage(toAsk.map((c) => c.id), 'asked', followUpText(toAsk, s.rules, 'asked'));
   const payroll = () => a.openClaimMessage(toPayroll.map((c) => c.id), 'payroll', followUpText(toPayroll, s.rules, 'payroll'));
   const carried = r.before.some((c) => c.missed > 0);
@@ -271,22 +269,28 @@ function Answer({ r, claims, onDone }: { r: Result; claims: Claim[]; onDone: () 
         <>
           {toPayroll.length ? (
             <>
-              <Button label={`Write to payroll about ${sum(toPayroll)}`} onPress={payroll} />
+              <Button label="Write to payroll" onPress={payroll} />
               <Gap h={8} />
               <T v="bodyTiny" style={styles.center}>
-                {toPayroll.length > 1 ? 'You asked about these and they’re' : `You asked about ${toPayroll[0].load.name} and it’s`} still not paid. In writing, it’s on the record with a date.
+                Still unpaid after you asked. In writing, it’s on record.
               </T>
               <Gap h={16} />
             </>
           ) : null}
           {toAsk.length ? (
             <>
-              <Button label={`Ask your fleet manager about ${sum(toAsk)}`} variant={toPayroll.length ? 'white' : 'primary'} onPress={ask} />
+              {/* The card above already says how much and why; the button just says what it does
+                  (Edward, 8 Dec: the amount twice and a sentence under it, too many words). */}
+              <Button label="Ask your fleet manager" variant={toPayroll.length ? 'white' : 'primary'} onPress={ask} />
+              {partly ? null : (
+                <>
+                  <Gap h={8} />
+                  <T v="bodyTiny" style={styles.center}>
+                    Or wait. It’s checked again next settlement.
+                  </T>
+                </>
+              )}
               <Gap h={8} />
-              <T v="bodyTiny" style={styles.center}>
-                {partly ? 'Paying less than you claimed is worth asking about now.' : 'You can also wait a week. Anything not on it is checked again next settlement.'}
-              </T>
-              <Gap h={16} />
             </>
           ) : null}
           <Button label="Done" variant="text" onPress={onDone} />

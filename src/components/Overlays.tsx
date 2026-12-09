@@ -41,7 +41,7 @@ import { BandScrollView } from './BandScrollView';
 import { useFramed, useInsets, useIslandStage } from './Chrome';
 import { CloseIcon, ShareIcon } from './Icons';
 import { SideTimeline, type RailPalette } from './Timeline';
-import { SYSTEM_SPRING_RN } from './spring';
+import { SPRING_MS, springEase, SYSTEM_SPRING_RN } from './spring';
 import { LogoMark } from './Logo';
 import { SystemAlert } from './SystemAlert';
 import { askAlwaysOnce } from '../state/askLocation';
@@ -122,7 +122,8 @@ export function SheetShell({
     if (!h || risen.current) return;
     risen.current = true;
     if (reduce) return rise.setValue(0);
-    Animated.spring(rise, { toValue: 0, ...SYSTEM_SPRING_RN, useNativeDriver: native }).start();
+    // The system spring, as a curve over time (see springEase).
+    Animated.timing(rise, { toValue: 0, duration: SPRING_MS, easing: springEase, useNativeDriver: native }).start();
   }, [h, reduce, rise, native]);
   // Down and away, then whatever closing means. iOS lets a sheet go on a soft ease, not a 200ms
   // drop; the scrim fades out with it (Edward, 8 Dec: the arrival sheet just vanished).
