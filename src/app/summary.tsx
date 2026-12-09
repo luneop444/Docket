@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
 import { BackBar, PageTitle, Screen } from '../components/Chrome';
 import { AmountCard, TimesHead } from '../components/Slab';
 import { NOT_A_STOP, Tappable } from '../components/Tappable';
+import { TimesColumns, TimesDivider, TimesRow } from '../components/TimesTable';
 import { Button, Card, Gap, T } from '../components/ui';
 import { dur, money, rateShort } from '../logic/format';
 import { placeOf } from '../logic/state';
@@ -12,7 +12,7 @@ import { useStore } from '../state/AppStore';
 import { useSendClaim } from '../state/useSendClaim';
 import { currentClaimId } from '../state/currentClaim';
 import { useClaims } from '../state/useClaims';
-import { color, fontFamily } from '../theme/tokens';
+import { color } from '../theme/tokens';
 
 /** Spoken form of a time: "1:48 PM", "2:05 PM, changed from 1:48 PM", or "none". */
 function say(at: (m: number) => string, cur: number | null | undefined, orig?: number | null) {
@@ -25,48 +25,6 @@ function say(at: (m: number) => string, cur: number | null | undefined, orig?: n
  * row bold; Edward, 6 Dec): it was white bold labels and bold values everywhere, so nothing
  * stood out. Read as one sentence ("Out: yours 3:00 PM, BOL 2:20 PM").
  */
-function Row3({
-  k,
-  yours,
-  bol,
-  was,
-  off,
-  strong,
-  last,
-  spoken,
-}: {
-  k: string;
-  yours: string;
-  /** Left out when there's no BOL column. */
-  bol?: string;
-  /** Your original time, struck through, when you fixed it. */
-  was?: string;
-  /** The BOL's differs by more than 15 minutes: in the flag colour. */
-  off?: boolean;
-  strong?: boolean;
-  last?: boolean;
-  spoken: string;
-}) {
-  const v = strong ? 'bodyStrong' : 'body';
-  return (
-    <View style={[styles.line, last && styles.lineLast]} accessible role="group" accessibilityLabel={`${k}: ${spoken}`}>
-      <T v="body" c={strong ? color.ink : color.sub} style={styles.flex}>
-        {k}
-      </T>
-      <T v={v} c={color.ink} style={styles.col}>
-        {was ? <Text style={styles.struck}>{`${was} `}</Text> : null}
-        {yours}
-      </T>
-      {bol === undefined ? null : (
-        <T v={v} c={bol === '—' ? color.sub : off ? color.flag : color.ink} style={styles.col}>
-          {bol}
-        </T>
-      )}
-    </View>
-  );
-}
-
-const Divider = () => <View style={styles.divider} />;
 
 /** v1 11 Stop summary (+ 12 Fix a time sheet) */
 export default function StopSummary() {
@@ -146,18 +104,10 @@ export default function StopSummary() {
         <Card>
           <TimesHead label="Times" onEdit={a.openFix} />
           {showBol ? (
-            <View style={styles.thead} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
-              <View style={styles.flex} />
-              <T v="bodySmall" c={color.sub} style={styles.col}>
-                Yours
-              </T>
-              <T v="bodySmall" c={color.sub} style={styles.col}>
-                BOL
-              </T>
-            </View>
+            <TimesColumns />
           ) : null}
-          {showBol ? <Divider /> : null}
-          <Row3
+          {showBol ? <TimesDivider /> : null}
+          <TimesRow
             k="In"
             yours={st.arrive != null ? at(st.arrive) : '—'}
             was={orig?.arrive != null && orig.arrive !== st.arrive ? at(orig.arrive) : undefined}
@@ -165,14 +115,14 @@ export default function StopSummary() {
             off={offIn}
             spoken={`yours ${say(at, st.arrive, orig?.arrive)}${showBol ? `, BOL ${say(at, bol!.in)}` : ''}`}
           />
-          <Divider />
+          <TimesDivider />
           {st.brk ? (
             <>
-              <Row3 k="Off-duty break" yours={dur(st.brk)} bol={showBol ? '—' : undefined} spoken={dur(st.brk)} />
-              <Divider />
+              <TimesRow k="Off-duty break" yours={dur(st.brk)} bol={showBol ? '—' : undefined} spoken={dur(st.brk)} />
+              <TimesDivider />
             </>
           ) : null}
-          <Row3
+          <TimesRow
             k="Out"
             yours={st.leave != null ? at(st.leave) : '—'}
             was={orig?.leave != null && orig.leave !== st.leave ? at(orig.leave) : undefined}
@@ -180,10 +130,10 @@ export default function StopSummary() {
             off={offOut}
             spoken={`yours ${say(at, st.leave, orig?.leave)}${showBol ? `, BOL ${say(at, bol!.out)}` : ''}`}
           />
-          <Divider />
+          <TimesDivider />
           {/* "At the dock", as Today calls it (it was "Total wait"). Checked in goes: the BOL
               has no time for it and it doesn't change what's owed. */}
-          <Row3
+          <TimesRow
             k="At the dock"
             yours={dur(c.wait)}
             bol={showBol ? (bolWait != null ? dur(bolWait) : '—') : undefined}
@@ -196,8 +146,8 @@ export default function StopSummary() {
               showing that would cast doubt on a BOL that backs you up. */}
           {off ? (
             <>
-              <Divider />
-              <Row3
+              <TimesDivider />
+              <TimesRow
                 k="Owed"
                 yours={money(c.owed)}
                 bol={byBol != null ? money(byBol) : '—'}
@@ -235,15 +185,3 @@ export default function StopSummary() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  // Today's row (today.tsx line): 14 above and below, baseline-aligned.
-  line: { flexDirection: 'row', alignItems: 'baseline', gap: 12, paddingVertical: 14 },
-  lineLast: { paddingBottom: 0 },
-  divider: { height: 1, backgroundColor: color.line },
-  thead: { flexDirection: 'row', gap: 12, paddingBottom: 8 },
-  // Room for a weekday ("Tue 12:25 AM"); each time sits under its heading.
-  col: { width: 96, textAlign: 'right', fontVariant: ['tabular-nums'] },
-  struck: { fontFamily: fontFamily.regular, color: color.sub, textDecorationLine: 'line-through' },
-});

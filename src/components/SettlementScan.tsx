@@ -13,6 +13,8 @@ import { RiseCtx } from './backdrop';
 import { useReduceMotion } from './stepMotion';
 import { BackBar, Screen, useInsets } from './Chrome';
 import { Chip } from './Chip';
+import { AmountCard, RailList, RailRow } from './Slab';
+import { ClaimArt } from './Thumbs';
 import { DocIcon } from './Icons';
 import { Scanner } from './Scanner';
 import { Button, Card, Gap, Row, T } from './ui';
@@ -450,22 +452,25 @@ function Found({
         >
           <View style={styles.grabber} />
         </Pressable>
-        <T v="bodyStrong">{label} settlement</T>
-        <T v="bodyTiny">Detention read from the page</T>
+        <T v="h2">{`${label} settlement`}</T>
+        <Gap h={4} />
+        <T v="bodySmall" c={color.sub}>
+          Detention read from the page
+        </T>
         <Gap h={16} />
-      <View style={styles.hero}>
+        {/* The answer as the page it saves into shows it: the amount card, short in its own
+            words, then each load as the rows on Claims (Edward, 8 Dec: this read had chips and a
+            layout of its own and read as slop). */}
         {short > 0 ? (
-          <>
-            <T v="numberL">{money(short)}</T>
-            <Chip text={`Short on ${which}`} tone="flag" />
-          </>
+          <AmountCard
+            label={paid <= 0.005 ? 'Not on this settlement' : 'Short on this settlement'}
+            labelColor={color.flagInk}
+            amount={money(short)}
+            basis={paid <= 0.005 ? `None of it is on ${which}` : `Paid ${money(paid)} of the ${money(paid + short)} you claimed`}
+          />
         ) : (
-          <>
-            <T v="numberL">{money(paid)}</T>
-            <Chip text="All paid" tone="lime" />
-          </>
+          <AmountCard label="Paid on this settlement" amount={money(paid)} basis="All of what you claimed" />
         )}
-      </View>
       </View>
       {/* Below the answer, everything fades as the sheet is pulled down, so the peek is just the
           title and the amount, not a row cut off by the bottom edge (24 Nov). */}
@@ -475,32 +480,32 @@ function Found({
       >
       <Gap h={16} />
       <ScrollView style={styles.sheetRows} bounces={false} showsVerticalScrollIndicator={false}>
-        {claims.map((c, i) => {
-          const miss = unmatched.includes(c.id);
-          const v = got[c.id] ?? 0;
-          const no = loadNo(c.load);
-          return (
-            <View key={c.id}>
-              {i ? <View style={styles.rule} /> : null}
-              <Row base style={styles.foundRow}>
-                <View style={styles.flex}>
-                  <T v="bodyStrong" numberOfLines={1}>{c.load.name}</T>
-                  <T v="bodyTiny" numberOfLines={1}>{no ? `Load ${no} · ` : ''}claimed {money(c.left)}</T>
-                </View>
-                {miss ? (
-                  <Chip text="No load number" />
-                ) : v >= c.left - 0.005 ? (
-                  <Chip text={money(v)} tone="lime" />
-                ) : v > 0 ? (
-                  // The claim is already on the left; the chip only says what came.
-                  <Chip text={`${money(v)} paid`} tone="flag" />
-                ) : (
-                  <Chip text="Not on it" tone="flag" />
-                )}
-              </Row>
-            </View>
-          );
-        })}
+        <RailList>
+          {claims.map((c) => {
+            const miss = unmatched.includes(c.id);
+            const v = got[c.id] ?? 0;
+            const no = loadNo(c.load);
+            const o = miss
+              ? { text: 'No load number' }
+              : v >= c.left - 0.005
+                ? { text: `Paid ${money(v)}`, tone: 'lime' as const }
+                : v > 0
+                  ? { text: `Short · paid ${money(v)}`, tone: 'flag' as const }
+                  : { text: 'Not on it', tone: 'flag' as const };
+            return (
+              <RailRow
+                key={c.id}
+                art={<ClaimArt stage={c.stage} />}
+                title={c.load.name}
+                line={o.text}
+                lineTone={o.tone}
+                meta={no ? `${c.load.day} · Load ${no}` : c.load.day}
+                onPress={onFix}
+                accessibilityHint="Fix what was read for this load"
+              />
+            );
+          })}
+        </RailList>
       </ScrollView>
       <Gap h={16} />
       {/* The app's pair: the step as a full-width pill, the other way out as text under it
