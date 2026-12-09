@@ -110,10 +110,20 @@ export function SheetShell({
   const { footerBottom } = useInsets();
   const reduce = useReduceMotion();
   const fade = useEnter(180);
-  const up = useEnter(220);
+  const native = Platform.OS !== 'web';
   const [drag] = useState(() => new Animated.Value(0));
   const [h, setH] = useState(0);
-  const native = Platform.OS !== 'web';
+  // The sheet comes up whole from below the screen on the system spring, opaque all the way: it
+  // used to open at half opacity, 40pt low, so the page showed through it for six frames (Edward,
+  // 8 Dec). It stays hidden only until its height is known, so the spring starts off-screen.
+  const [rise] = useState(() => new Animated.Value(reduce ? 0 : 1));
+  const risen = useRef(false);
+  useEffect(() => {
+    if (!h || risen.current) return;
+    risen.current = true;
+    if (reduce) return rise.setValue(0);
+    Animated.spring(rise, { toValue: 0, ...SYSTEM_SPRING_RN, useNativeDriver: native }).start();
+  }, [h, reduce, rise, native]);
   // Down and away, then whatever closing means. iOS lets a sheet go on a soft ease, not a 200ms
   // drop; the scrim fades out with it (Edward, 8 Dec: the arrival sheet just vanished).
   const closeThen = useCallback(
@@ -219,8 +229,8 @@ export function SheetShell({
             styles.sheet,
             { paddingBottom: footerBottom },
             {
-              opacity: up.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }),
-              transform: [{ translateY: Animated.add(up.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }), drag) }],
+              opacity: h || reduce ? 1 : 0,
+              transform: [{ translateY: Animated.add(Animated.multiply(rise, h + 40), drag) }],
             },
           ]}
         >
@@ -364,9 +374,16 @@ function MessageSheet({ text, ids, step }: { text: string; ids: string[]; step: 
           <Button label="Send another way" variant="text" onPress={() => send('share')} />
         </>
       ) : (
-        // The share icon, not an ellipsis (Edward, 6 Dec): iOS marks a button that opens the share
-        // sheet with square.and.arrow.up; "Send…" is the Mac's menu convention.
-        <Button label="Send" icon={(c) => <ShareIcon c={c} size={18} />} onPress={() => send('share')} />
+        <>
+          {/* The share icon, not an ellipsis (Edward, 6 Dec): iOS marks a button that opens the share
+              sheet with square.and.arrow.up; "Send…" is the Mac's menu convention. */}
+          <Button label="Send" icon={(c) => <ShareIcon c={c} size={18} />} onPress={() => send('share')} />
+          {/* The second line's room is kept, unseen, so typing the last digit of a number doesn't
+              make the sheet jump up a line (Edward, 8 Dec). */}
+          <View style={styles.keepRoom} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" {...({ 'aria-hidden': true } as object)}>
+            <Button label="Send another way" variant="text" disabled onPress={() => {}} />
+          </View>
+        </>
       )}
     </SheetShell>
   );
@@ -1072,6 +1089,7 @@ const styles = StyleSheet.create({
   keyboard: { width: '100%', maxHeight: '92%' },
   sheetScroll: { flexGrow: 0, flexShrink: 1 },
   scrim: { zIndex: 40, justifyContent: 'flex-end' },
+  keepRoom: { opacity: 0 },
   dim: { backgroundColor: protoColor.scrim },
   sheet: {
     width: '100%',
