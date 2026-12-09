@@ -244,7 +244,7 @@ export function SheetShell({
               <SheetClose.Provider value={closeThen}>{children}</SheetClose.Provider>
             </BandScrollView>
           ) : (
-            children
+            <SheetClose.Provider value={closeThen}>{children}</SheetClose.Provider>
           )}
         </Animated.View>
       </KeyboardAvoidingView>
