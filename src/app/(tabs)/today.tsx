@@ -2,8 +2,8 @@ import { AmountCard, RailList, RailRow, TimesHead } from '../../components/Slab'
 import { ClaimArt, SettleArt } from '../../components/Thumbs';
 import { needsYou, settlementDue, stageWords } from '../../logic/claims';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
-import { Fragment, useEffect, useRef } from 'react';
-import { Animated, Platform, StyleSheet, Text, View, type ViewInstance } from 'react-native';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, Easing, Platform, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 import { ProfileTrailing, Screen, TopBar } from '../../components/Chrome';
 import { DemoDrawer, DemoTab } from '../../components/DemoDrawer';
 import { FreeBar } from '../../components/FreeBar';
@@ -26,6 +26,7 @@ import { useNow } from '../../state/useNow';
 import { color, type } from '../../theme/tokens';
 import { NOT_A_STOP, Tappable } from '../../components/Tappable';
 import { timesShown } from '../../components/TimesEditor';
+import { useReduceMotion } from '../../components/stepMotion';
 
 /** "Sunday, Nov 15": the title is the day, not the app's name. */
 const TITLE = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
@@ -149,8 +150,23 @@ function Current() {
       </View>
     );
   if (phase === 'arriving') return <Parked />;
-  if (phase === 'dock') return <AtTheDock />;
-  return <AtStop />;
+  // Once the arrival sheet is answered, the stop comes in softly instead of cutting in.
+  return <Settle>{phase === 'dock' ? <AtTheDock /> : <AtStop />}</Settle>;
+}
+
+/** Fades and lifts its content in on mount (Edward, 8 Dec: the stop cut in after the sheet left). */
+function Settle({ children }: { children: ReactNode }) {
+  const reduce = useReduceMotion();
+  const [v] = useState(() => new Animated.Value(reduce ? 1 : 0));
+  useEffect(() => {
+    if (reduce) return;
+    Animated.timing(v, { toValue: 1, duration: 360, easing: Easing.bezier(0.2, 0, 0, 1), useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [v, reduce]);
+  return (
+    <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }}>
+      {children}
+    </Animated.View>
+  );
 }
 
 /**

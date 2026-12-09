@@ -186,7 +186,13 @@ export function SheetShell({
     };
   }, [native]);
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, { opacity: Animated.multiply(fade, drag.interpolate({ inputRange: [0, h || 600], outputRange: [1, 0], extrapolate: 'clamp' })) }]}>
+    <View style={[StyleSheet.absoluteFill, styles.scrim]}>
+      {/* Only the dim fades as the sheet goes; the sheet stays solid (Edward, 8 Dec: fading the
+          whole layer let the tab bar show through the sheet on its way down). */}
+      <Animated.View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, styles.dim, { opacity: Animated.multiply(fade, drag.interpolate({ inputRange: [0, h || 600], outputRange: [1, 0], extrapolate: 'clamp' })) }]}
+      />
       {/* The scrim closes on a tap, but isn't a control of its own: the X is (it was an unnamed
           full-screen tab stop on the web, WCAG 4.1.2). */}
       <Pressable style={StyleSheet.absoluteFill} onPress={close} accessible={false} focusable={false} />
@@ -248,7 +254,7 @@ export function SheetShell({
           )}
         </Animated.View>
       </KeyboardAvoidingView>
-    </Animated.View>
+    </View>
   );
 }
 
@@ -1053,7 +1059,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   keyboard: { width: '100%', maxHeight: '92%' },
   sheetScroll: { flexGrow: 0, flexShrink: 1 },
-  scrim: { backgroundColor: protoColor.scrim, zIndex: 40, justifyContent: 'flex-end' },
+  scrim: { zIndex: 40, justifyContent: 'flex-end' },
+  dim: { backgroundColor: protoColor.scrim },
   sheet: {
     width: '100%',
     maxHeight: '100%',
