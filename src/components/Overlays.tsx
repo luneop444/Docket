@@ -119,7 +119,19 @@ export function SheetShell({
   const closeThen = useCallback(
     (then: () => void) => {
       if (reduce) return then();
-      Animated.timing(drag, { toValue: h || 600, duration: 320, easing: Easing.bezier(0.32, 0.72, 0, 1), useNativeDriver: native }).start(() => then());
+      // The ease's tail is a few px off-screen for the last ~100ms; hand over once the sheet is
+      // effectively gone, so the screen behind doesn't sit stale waiting for it.
+      let done = false;
+      const go = () => {
+        if (done) return;
+        done = true;
+        then();
+      };
+      const timer = setTimeout(go, 220);
+      Animated.timing(drag, { toValue: h || 600, duration: 320, easing: Easing.bezier(0.32, 0.72, 0, 1), useNativeDriver: native }).start(() => {
+        clearTimeout(timer);
+        go();
+      });
     },
     [reduce, drag, h, native],
   );
