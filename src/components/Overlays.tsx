@@ -42,6 +42,7 @@ import { useFramed, useInsets, useIslandStage } from './Chrome';
 import { CloseIcon, ShareIcon } from './Icons';
 import { SideTimeline, type RailPalette } from './Timeline';
 import { SPRING_MS, springEase, SYSTEM_SPRING_RN } from './spring';
+import { holdPictures } from './motionHold';
 import { LogoMark } from './Logo';
 import { SystemAlert } from './SystemAlert';
 import { askAlwaysOnce } from '../state/askLocation';
@@ -122,6 +123,9 @@ export function SheetShell({
     if (!h || risen.current) return;
     risen.current = true;
     if (reduce) return rise.setValue(0);
+    // The glass's picture of the page (a few hundred ms on the main thread) waits for the rise:
+    // taken during it, the sheet moved one frame in three (claim clip, 8 Dec).
+    holdPictures(SPRING_MS + 200);
     // The system spring, as a curve over time (see springEase).
     Animated.timing(rise, { toValue: 0, duration: SPRING_MS, easing: springEase, useNativeDriver: native }).start();
   }, [h, reduce, rise, native]);
@@ -138,6 +142,7 @@ export function SheetShell({
         done = true;
         then();
       };
+      holdPictures(520);
       const timer = setTimeout(go, 220);
       Animated.timing(drag, { toValue: h || 600, duration: 320, easing: Easing.bezier(0.32, 0.72, 0, 1), useNativeDriver: native }).start(() => {
         clearTimeout(timer);
