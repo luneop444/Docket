@@ -998,47 +998,53 @@ function LockScreen() {
 }
 
 /**
- * iOS 26's Glass clock, checked against Apple's own Lock Screen shots (MacRumors, iOS 26 beta 6
- * and 26.2): the numerals are clear glass, the wallpaper reading straight through them, lit along
- * their bevelled edges with a bright rim, and floating on a soft shadow. Not frosted white paint,
- * and not an outline: a flat 1.4px stroke over a faint fill read as grey outlined numerals
- * (Edward, 10 Dec). On the web it's drawn as SVG so the edges can be lit: the glyphs' own shape,
- * blurred, is the surface a light shines across, and only that light, a thin rim and a tenth of
- * white fill are painted, so everything else is the wallpaper.
+ * iOS 26's Glass clock, matched to Edward's own Lock Screen (iPhone, 11 Dec): the numerals are a
+ * frosted slab, not clear and not outlined. Inside, the wallpaper is gone, lifted to an even,
+ * slightly lighter tone toward the bottom; the edge carries a thin light rim with a soft darker
+ * band just inside it, a touch more light along the top. The face is SF Pro Bold at about 68% of
+ * the screen's width (Inter Display Bold on the web, which sets the same width at this size).
  */
 function GlassClock({ text }: { text: string }) {
   const id = useMemo(() => `glass-clock-${Math.random().toString(36).slice(2, 8)}`, []);
   if (Platform.OS !== 'web') return <Text style={styles.lockClock}>{text}</Text>;
   return (
     <View style={styles.clockBox} accessibilityRole="text" accessibilityLabel={text}>
-      {/* Holds the clock's room and line height; the glass is drawn over it. */}
-      <Text style={[styles.lockClock, styles.clockRoom]} aria-hidden>
-        {text}
-      </Text>
-      <svg width="100%" height={CLOCK_LINE} style={{ position: 'absolute', top: 0, left: 0, overflow: 'visible' }} aria-hidden>
+      <svg width="100%" height={CLOCK_BOX} style={{ position: 'absolute', top: 0, left: 0, overflow: 'visible' }} aria-hidden>
         <defs>
-          <filter id={id} x="-10%" y="-25%" width="120%" height="160%" colorInterpolationFilters="sRGB">
-            <feGaussianBlur in="SourceAlpha" stdDeviation="4" result="soft" />
-            <feSpecularLighting in="soft" surfaceScale="3" specularConstant="0.8" specularExponent="14" lightingColor="#fff" result="light">
-              <feDistantLight azimuth="235" elevation="40" />
-            </feSpecularLighting>
-            <feComposite in="light" in2="SourceAlpha" operator="in" result="lit" />
-            <feMorphology in="SourceAlpha" operator="erode" radius="1" result="inner" />
-            <feComposite in="SourceAlpha" in2="inner" operator="out" result="edge" />
-            <feFlood floodColor="#fff" floodOpacity="0.7" />
-            <feComposite in2="edge" operator="in" result="rim" />
-            <feFlood floodColor="#fff" floodOpacity="0.1" />
-            <feComposite in2="SourceAlpha" operator="in" result="body" />
-            <feGaussianBlur in="SourceAlpha" stdDeviation="10" />
-            <feOffset dy="8" result="drop" />
-            <feFlood floodColor="#000" floodOpacity="0.3" />
-            <feComposite in2="drop" operator="in" />
-            <feComposite in2="SourceAlpha" operator="out" result="shadow" />
+          <linearGradient id={`${id}-fill`} gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="92">
+            <stop offset="0" stopColor="rgb(104,104,108)" />
+            <stop offset="1" stopColor="rgb(122,122,126)" />
+          </linearGradient>
+          <filter id={id} x="-5%" y="-10%" width="110%" height="120%">
+            {/* The rim: a thin ring at the edge, lit. */}
+            <feMorphology in="SourceAlpha" operator="erode" radius="0.9" result="er" />
+            <feComposite in="SourceAlpha" in2="er" operator="out" result="ring" />
+            <feGaussianBlur in="ring" stdDeviation="0.35" result="ringSoft" />
+            <feFlood floodColor="#fff" floodOpacity="0.14" />
+            <feComposite in2="ringSoft" operator="in" result="rim" />
+            {/* Just inside the rim, a soft darker band, so the slab reads rounded. */}
+            <feMorphology in="SourceAlpha" operator="erode" radius="2.6" result="er2" />
+            <feComposite in="er" in2="er2" operator="out" result="band" />
+            <feGaussianBlur in="band" stdDeviation="0.9" result="bandSoft" />
+            <feComposite in="bandSoft" in2="er" operator="in" result="bandIn" />
+            <feFlood floodColor="#000" floodOpacity="0.06" />
+            <feComposite in2="bandIn" operator="in" result="inner" />
+            {/* A little more light on the upper edges, a little less on the lowest. */}
+            <feOffset in="SourceAlpha" dx="-0.5" dy="1.2" result="down" />
+            <feComposite in="SourceAlpha" in2="down" operator="out" result="topEdge" />
+            <feGaussianBlur in="topEdge" stdDeviation="0.5" result="topSoft" />
+            <feFlood floodColor="#fff" floodOpacity="0.08" />
+            <feComposite in2="topSoft" operator="in" result="hi" />
+            <feOffset in="SourceAlpha" dy="-0.5" result="up" />
+            <feComposite in="SourceAlpha" in2="up" operator="out" result="lowEdge" />
+            <feFlood floodColor="#000" floodOpacity="0.14" />
+            <feComposite in2="lowEdge" operator="in" result="lo" />
             <feMerge>
-              <feMergeNode in="shadow" />
-              <feMergeNode in="body" />
-              <feMergeNode in="lit" />
+              <feMergeNode in="SourceGraphic" />
+              <feMergeNode in="inner" />
               <feMergeNode in="rim" />
+              <feMergeNode in="hi" />
+              <feMergeNode in="lo" />
             </feMerge>
           </filter>
         </defs>
@@ -1046,9 +1052,9 @@ function GlassClock({ text }: { text: string }) {
           x="50%"
           y={CLOCK_BASELINE}
           textAnchor="middle"
-          fill="#fff"
+          fill={`url(#${id}-fill)`}
           filter={`url(#${id})`}
-          style={{ fontFamily: LOCK_FONT, fontWeight: 700, fontSize: CLOCK_SIZE, letterSpacing: -4 }}
+          style={{ fontFamily: LOCK_FONT, fontWeight: 700, fontSize: CLOCK_SIZE }}
         >
           {text}
         </text>
@@ -1056,11 +1062,11 @@ function GlassClock({ text }: { text: string }) {
     </View>
   );
 }
-// The clock's type, shared by the room it holds and the glass drawn in it. The baseline sits where
-// the browser puts it in a 144 line: SF Pro and Inter both land within a point of 122.
-const CLOCK_SIZE = 138;
-const CLOCK_LINE = 144;
-const CLOCK_BASELINE = 122;
+// Measured off Edward's Lock Screen, in points on a 392-wide screen: the numerals stand 84 tall
+// and 268 wide, their baseline 187 from the top.
+const CLOCK_SIZE = 113;
+const CLOCK_BOX = 96;
+const CLOCK_BASELINE = 90.5;
 
 /** The Lock Screen's wallpaper: Edward's pick (8 Dec), full bleed under the clock. */
 function LockWallpaper() {
@@ -1074,10 +1080,12 @@ function LockWallpaper() {
 }
 const WALLPAPER = require('../../assets/lock-wallpaper.jpg');
 
-/** "Tuesday, December 8", as iOS writes the date over the clock. */
+/** "Tue Dec 8", as iOS 26 writes the date over the clock (Edward's Lock Screen: "Fri Dec 11"). */
 function lockDate(stop: Stop): string {
-  const at = stop.live && stop.dayStart != null ? stop.dayStart : Date.now();
-  return new Date(at).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  const at = new Date(stop.live && stop.dayStart != null ? stop.dayStart : Date.now());
+  const wd = at.toLocaleDateString('en-US', { weekday: 'short' });
+  const mo = at.toLocaleDateString('en-US', { month: 'short' });
+  return `${wd} ${mo} ${at.getDate()}`;
 }
 
 /**
@@ -1261,7 +1269,8 @@ const styles = StyleSheet.create({
   // The fact's value: the row's size, in ink and semibold, so it reads first in the row.
   aMeta: { fontFamily: fontFamily.semibold, fontVariant: ['tabular-nums'] },
   aLine: { marginTop: 'auto' },
-  lock: { flex: 1, alignItems: 'center', paddingTop: 62, paddingHorizontal: 12, zIndex: 55 },
+  // The date's top at 72.5 puts its baseline 91.6 from the top, as on Edward's Lock Screen.
+  lock: { flex: 1, alignItems: 'center', paddingTop: 72.5, paddingHorizontal: 12, zIndex: 55 },
   wallGlow: {
     position: 'absolute',
     left: '-20%',
@@ -1274,22 +1283,17 @@ const styles = StyleSheet.create({
   },
   // iOS's Lock Screen type: the date over a large clock, both white. SF Pro on iPhone (the
   // system font); the web falls back to Inter Display, the nearest open face.
-  lockDate: { fontFamily: LOCK_FONT, fontWeight: '600', fontSize: 21, color: 'rgba(255,255,255,0.86)' },
-  // iOS 26's clock is glass: the numerals are a clear, lightly frosted material with a bright
-  // edge, the wallpaper reading through them, not flat white paint (Edward, 8 Dec).
+  lockDate: { fontFamily: LOCK_FONT, fontWeight: '600', fontSize: 19.5, lineHeight: 24, color: '#fff' },
+  // Native draws the clock as type; the web draws it as glass (GlassClock).
   lockClock: {
     fontFamily: LOCK_FONT,
     fontWeight: '700',
-    // iOS 26 sets the default clock across about three quarters of the screen.
     fontSize: CLOCK_SIZE,
-    lineHeight: CLOCK_LINE,
-    letterSpacing: -4,
+    lineHeight: CLOCK_BOX,
     textAlign: 'center',
     color: 'rgba(255,255,255,0.9)',
   },
-  clockBox: { alignSelf: 'stretch', alignItems: 'center', marginTop: -2 },
-  // Keeps the clock's size and place for layout and for screen readers; the SVG glass shows.
-  clockRoom: { color: 'transparent' },
+  clockBox: { alignSelf: 'stretch', height: CLOCK_BOX },
   lockStack: { marginTop: 'auto', marginBottom: 74, width: '100%', gap: 8 },
   lockCard: {
     width: '100%',
