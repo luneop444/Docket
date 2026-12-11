@@ -39,7 +39,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { Tappable } from './Tappable';
 import { BandScrollView } from './BandScrollView';
 import { useFramed, useInsets, useIslandStage } from './Chrome';
-import { CloseIcon, ShareIcon } from './Icons';
+import { CameraFillIcon, CloseIcon, FlashlightIcon, ShareIcon } from './Icons';
 import { SideTimeline, type RailPalette } from './Timeline';
 import { SPRING_MS, springEase, SYSTEM_SPRING_RN } from './spring';
 import { holdPictures } from './motionHold';
@@ -990,6 +990,13 @@ function LockScreen() {
           ) : null)}
           {note ? <LockNotification text={note} /> : null}
         </View>
+        {/* iOS's quick actions, the flashlight and the camera, in glass at the foot. Shown, not working. */}
+        <View style={[styles.lockAction, styles.lockActionLeft]} pointerEvents="none">
+          <FlashlightIcon />
+        </View>
+        <View style={[styles.lockAction, styles.lockActionRight]} pointerEvents="none">
+          <CameraFillIcon />
+        </View>
         <Text style={styles.lockHint}>Simulated lock screen · tap to unlock</Text>
         <View style={styles.homeBar} />
       </View>
@@ -1294,7 +1301,30 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.9)',
   },
   clockBox: { alignSelf: 'stretch', height: CLOCK_BOX },
-  lockStack: { marginTop: 'auto', marginBottom: 74, width: '100%', gap: 8 },
+  // The stack ends 126 from the bottom, clear of the quick actions (Edward's Lock Screen: 23 above them).
+  lockStack: { marginTop: 'auto', marginBottom: 126, width: '100%', gap: 8 },
+  // Measured off Edward's Lock Screen: 53 across, centres 74 in from each side and 76.7 up from the
+  // bottom. The same glass as the notification platter, with its darker outer edge.
+  lockAction: {
+    position: 'absolute',
+    bottom: 50.2,
+    width: 53,
+    height: 53,
+    borderRadius: 26.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.10)',
+    ...(Platform.OS === 'web'
+      ? ({
+          backdropFilter: 'blur(22px) saturate(150%)',
+          WebkitBackdropFilter: 'blur(22px) saturate(150%)',
+          boxShadow:
+            'inset 0 1px 0 rgba(255,255,255,0.28), inset 0 -1px 0 rgba(255,255,255,0.12), inset 0 0 0 1px rgba(255,255,255,0.12), 0 0 0 0.5px rgba(0,0,0,0.45)',
+        } as object)
+      : null),
+  },
+  lockActionLeft: { left: 47.5 },
+  lockActionRight: { right: 47.5 },
   lockCard: {
     width: '100%',
     backgroundColor: color.bg,
@@ -1327,5 +1357,6 @@ const styles = StyleSheet.create({
   noteTime: { fontFamily: LOCK_FONT, fontSize: 13, color: 'rgba(255,255,255,0.6)' },
   noteBody: { fontFamily: LOCK_FONT, fontSize: 15, lineHeight: 20, color: 'rgba(255,255,255,0.92)' },
   lockHint: { position: 'absolute', bottom: 30, fontFamily: fontFamily.regular, fontSize: 12, color: 'rgba(255,255,255,0.7)' },
-  homeBar: { position: 'absolute', bottom: 8, width: 134, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.9)' },
+  // Measured off Edward's Lock Screen: 139 wide, centred 9.25 up from the bottom.
+  homeBar: { position: 'absolute', bottom: 6.75, width: 139, height: 5, borderRadius: 2.5, backgroundColor: 'rgba(255,255,255,0.9)' },
 });
