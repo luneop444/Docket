@@ -210,7 +210,11 @@ export function SheetShell({
                   hitSlop={8}
                   style={({ pressed }) => [styles.closeHit, pressed && styles.closePressed]}
                 >
-                  <CloseIcon c={color.ink} size={16} />
+                  {/* Out of the sheet's picture: the glass sits on the sheet it bends, so it bent
+                      a picture of its own X into a chrome ball (Edward, 8 Dec). */}
+                  <View {...({ dataSet: { noglass: '1' } } as object)}>
+                    <CloseIcon c={color.ink} size={16} />
+                  </View>
                 </Pressable>
               </View>
               <T v="bodyStrong" style={styles.sheetTitle} numberOfLines={1} accessibilityRole="header">

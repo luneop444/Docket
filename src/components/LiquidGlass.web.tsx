@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { createGlass, type Glass } from './glassGL';
 import { SPEC } from './glassPicture';
 import { BAR_TINT_GL, chromaTimes, frostSlice, GLASS_RIM, GLASS_STANDIN, glassK, glassReach, lensMap, mapData, rimWith, scrollerUnder } from './glassLook';
-import { forget, isStale, onChangedInPlace, pictureNow, pictureOf, sliceAt, type PagePicture, type Slice } from './pagePicture';
+import { forget, isStale, onChangedInPlace, pictureLast, pictureNow, pictureOf, sliceAt, type PagePicture, type Slice } from './pagePicture';
 import { MOVE_EVENT } from './contentMove';
 import { BackdropCtx, GlassInkCtx, type GlassLook, type GlassTune, GlassTuneCtx, REPICTURE_EVENT, sceneShift } from './backdrop';
 import { glassEdge, protoColor } from '../theme/tokens';
@@ -126,6 +126,15 @@ export function LiquidGroup({ children }: { children: ReactNode }) {
     if (!c) return false;
     content.current = c;
     scene.current = !!backdrop && backdrop.current === c;
+    // New glass shows the last picture of what's under it straight away, then the fresh one.
+    if (!pic.current && !(backdrop && backdrop.current === c)) {
+      const last = pictureLast(c);
+      if (last) {
+        pic.current = last;
+        setLive(true);
+        requestAnimationFrame(frame);
+      }
+    }
     void pictureOf(c, c === sheet ? el : null, backdrop && backdrop.current === c ? 'rest' : 'page').then((p) => {
       if (!p || p.el !== content.current) return;
       pic.current = p;
@@ -142,7 +151,8 @@ export function LiquidGroup({ children }: { children: ReactNode }) {
     const go = () => {
       if (!load() && tries++ < 8) t = window.setTimeout(go, 300);
     };
-    t = window.setTimeout(go, 300);
+    // At once: glass that appears (a toast) bends from its first frame, not 300ms in.
+    go();
     return () => clearTimeout(t);
   }, [load]);
 
