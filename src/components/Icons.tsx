@@ -83,6 +83,10 @@ export const Battery = () => (
   </Svg>
 );
 
+/** The Lock Screen's quick actions, as iOS 26 draws them (semibold, matched to Edward's iPhone). */
+export const FlashlightIcon = ({ c = '#FFFFFF', size = 28.6 }: P) => sf('flashlight.off.fill', 'semibold', c, size);
+export const CameraFillIcon = ({ c = '#FFFFFF', size = 25 }: P) => sf('camera.fill', 'semibold', c, size);
+
 export const PersonIcon = ({ c = color.ink, size = 24, w = 'regular' }: P & W) =>
   sf('person.crop.circle', w, c, size);
 

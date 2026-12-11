@@ -39,7 +39,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { Tappable } from './Tappable';
 import { BandScrollView } from './BandScrollView';
 import { useFramed, useInsets, useIslandStage } from './Chrome';
-import { CloseIcon, ShareIcon } from './Icons';
+import { CameraFillIcon, CloseIcon, FlashlightIcon, ShareIcon } from './Icons';
 import { SideTimeline, type RailPalette } from './Timeline';
 import { SPRING_MS, springEase, SYSTEM_SPRING_RN } from './spring';
 import { holdPictures } from './motionHold';
@@ -990,6 +990,13 @@ function LockScreen() {
           ) : null)}
           {note ? <LockNotification text={note} /> : null}
         </View>
+        {/* iOS's quick actions, the flashlight and the camera, in glass at the foot. Shown, not working. */}
+        <View style={[styles.lockAction, styles.lockActionLeft]} pointerEvents="none">
+          <FlashlightIcon />
+        </View>
+        <View style={[styles.lockAction, styles.lockActionRight]} pointerEvents="none">
+          <CameraFillIcon />
+        </View>
         <Text style={styles.lockHint}>Simulated lock screen · tap to unlock</Text>
         <View style={styles.homeBar} />
       </View>
@@ -998,24 +1005,75 @@ function LockScreen() {
 }
 
 /**
- * iOS 26's Glass clock, checked against Apple's own Lock Screen shots (MacRumors, iOS 26 beta 6
- * and 26.2): the numerals are clear glass, the wallpaper reading straight through them, with a
- * bright rim catching light along their edges and a soft shadow under them so they float. Not
- * frosted white paint. Built as layers: the shadow and rim, then the faint body over it.
+ * iOS 26's Glass clock, matched to Edward's own Lock Screen (iPhone, 11 Dec): the numerals are a
+ * frosted slab, not clear and not outlined. Inside, the wallpaper is gone, lifted to an even,
+ * slightly lighter tone toward the bottom; the edge carries a thin light rim with a soft darker
+ * band just inside it, a touch more light along the top. The face is SF Pro Bold at about 68% of
+ * the screen's width (Inter Display Bold on the web, which sets the same width at this size).
  */
 function GlassClock({ text }: { text: string }) {
+  const id = useMemo(() => `glass-clock-${Math.random().toString(36).slice(2, 8)}`, []);
   if (Platform.OS !== 'web') return <Text style={styles.lockClock}>{text}</Text>;
   return (
     <View style={styles.clockBox} accessibilityRole="text" accessibilityLabel={text}>
-      <Text style={[styles.lockClock, styles.clockRim]} aria-hidden>
-        {text}
-      </Text>
-      <Text style={[styles.lockClock, styles.clockBody]} aria-hidden>
-        {text}
-      </Text>
+      <svg width="100%" height={CLOCK_BOX} style={{ position: 'absolute', top: 0, left: 0, overflow: 'visible' }} aria-hidden>
+        <defs>
+          <linearGradient id={`${id}-fill`} gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="92">
+            <stop offset="0" stopColor="rgb(104,104,108)" />
+            <stop offset="1" stopColor="rgb(122,122,126)" />
+          </linearGradient>
+          <filter id={id} x="-5%" y="-10%" width="110%" height="120%">
+            {/* The rim: a thin ring at the edge, lit. */}
+            <feMorphology in="SourceAlpha" operator="erode" radius="0.9" result="er" />
+            <feComposite in="SourceAlpha" in2="er" operator="out" result="ring" />
+            <feGaussianBlur in="ring" stdDeviation="0.35" result="ringSoft" />
+            <feFlood floodColor="#fff" floodOpacity="0.14" />
+            <feComposite in2="ringSoft" operator="in" result="rim" />
+            {/* Just inside the rim, a soft darker band, so the slab reads rounded. */}
+            <feMorphology in="SourceAlpha" operator="erode" radius="2.6" result="er2" />
+            <feComposite in="er" in2="er2" operator="out" result="band" />
+            <feGaussianBlur in="band" stdDeviation="0.9" result="bandSoft" />
+            <feComposite in="bandSoft" in2="er" operator="in" result="bandIn" />
+            <feFlood floodColor="#000" floodOpacity="0.06" />
+            <feComposite in2="bandIn" operator="in" result="inner" />
+            {/* A little more light on the upper edges, a little less on the lowest. */}
+            <feOffset in="SourceAlpha" dx="-0.5" dy="1.2" result="down" />
+            <feComposite in="SourceAlpha" in2="down" operator="out" result="topEdge" />
+            <feGaussianBlur in="topEdge" stdDeviation="0.5" result="topSoft" />
+            <feFlood floodColor="#fff" floodOpacity="0.08" />
+            <feComposite in2="topSoft" operator="in" result="hi" />
+            <feOffset in="SourceAlpha" dy="-0.5" result="up" />
+            <feComposite in="SourceAlpha" in2="up" operator="out" result="lowEdge" />
+            <feFlood floodColor="#000" floodOpacity="0.14" />
+            <feComposite in2="lowEdge" operator="in" result="lo" />
+            <feMerge>
+              <feMergeNode in="SourceGraphic" />
+              <feMergeNode in="inner" />
+              <feMergeNode in="rim" />
+              <feMergeNode in="hi" />
+              <feMergeNode in="lo" />
+            </feMerge>
+          </filter>
+        </defs>
+        <text
+          x="50%"
+          y={CLOCK_BASELINE}
+          textAnchor="middle"
+          fill={`url(#${id}-fill)`}
+          filter={`url(#${id})`}
+          style={{ fontFamily: LOCK_FONT, fontWeight: 700, fontSize: CLOCK_SIZE }}
+        >
+          {text}
+        </text>
+      </svg>
     </View>
   );
 }
+// Measured off Edward's Lock Screen, in points on a 392-wide screen: the numerals stand 84 tall
+// and 268 wide, their baseline 187 from the top.
+const CLOCK_SIZE = 113;
+const CLOCK_BOX = 96;
+const CLOCK_BASELINE = 90.5;
 
 /** The Lock Screen's wallpaper: Edward's pick (8 Dec), full bleed under the clock. */
 function LockWallpaper() {
@@ -1029,10 +1087,12 @@ function LockWallpaper() {
 }
 const WALLPAPER = require('../../assets/lock-wallpaper.jpg');
 
-/** "Tuesday, December 8", as iOS writes the date over the clock. */
+/** "Tue Dec 8", as iOS 26 writes the date over the clock (Edward's Lock Screen: "Fri Dec 11"). */
 function lockDate(stop: Stop): string {
-  const at = stop.live && stop.dayStart != null ? stop.dayStart : Date.now();
-  return new Date(at).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  const at = new Date(stop.live && stop.dayStart != null ? stop.dayStart : Date.now());
+  const wd = at.toLocaleDateString('en-US', { weekday: 'short' });
+  const mo = at.toLocaleDateString('en-US', { month: 'short' });
+  return `${wd} ${mo} ${at.getDate()}`;
 }
 
 /**
@@ -1216,7 +1276,8 @@ const styles = StyleSheet.create({
   // The fact's value: the row's size, in ink and semibold, so it reads first in the row.
   aMeta: { fontFamily: fontFamily.semibold, fontVariant: ['tabular-nums'] },
   aLine: { marginTop: 'auto' },
-  lock: { flex: 1, alignItems: 'center', paddingTop: 62, paddingHorizontal: 12, zIndex: 55 },
+  // The date's top at 72.5 puts its baseline 91.6 from the top, as on Edward's Lock Screen.
+  lock: { flex: 1, alignItems: 'center', paddingTop: 72.5, paddingHorizontal: 12, zIndex: 55 },
   wallGlow: {
     position: 'absolute',
     left: '-20%',
@@ -1229,49 +1290,41 @@ const styles = StyleSheet.create({
   },
   // iOS's Lock Screen type: the date over a large clock, both white. SF Pro on iPhone (the
   // system font); the web falls back to Inter Display, the nearest open face.
-  lockDate: { fontFamily: LOCK_FONT, fontWeight: '600', fontSize: 21, color: 'rgba(255,255,255,0.86)' },
-  // iOS 26's clock is glass: the numerals are a clear, lightly frosted material with a bright
-  // edge, the wallpaper reading through them, not flat white paint (Edward, 8 Dec).
+  lockDate: { fontFamily: LOCK_FONT, fontWeight: '600', fontSize: 19.5, lineHeight: 24, color: '#fff' },
+  // Native draws the clock as type; the web draws it as glass (GlassClock).
   lockClock: {
     fontFamily: LOCK_FONT,
     fontWeight: '700',
-    // iOS 26 sets the default clock across about three quarters of the screen.
-    fontSize: 138,
-    lineHeight: 144,
-    letterSpacing: -4,
+    fontSize: CLOCK_SIZE,
+    lineHeight: CLOCK_BOX,
     textAlign: 'center',
     color: 'rgba(255,255,255,0.9)',
-    fontVariant: ['tabular-nums'],
   },
-  clockBox: { alignSelf: 'stretch', alignItems: 'center', marginTop: -2 },
-  // The rim and the float: a thin light edge, a darker inner edge under it, and a soft shadow.
-  clockRim: {
-    color: 'rgba(255,255,255,0.06)',
-    ...(Platform.OS === 'web'
-      ? ({
-          WebkitTextStroke: '1.4px rgba(255,255,255,0.62)',
-          textShadow: '0 1px 0 rgba(255,255,255,0.18), 0 -1px 0 rgba(0,0,0,0.25), 0 10px 28px rgba(0,0,0,0.45)',
-        } as object)
-      : null),
-  },
-  // The body: almost clear, a little light at the top where glass catches the sky, the wallpaper
-  // showing through the middle.
-  clockBody: {
+  clockBox: { alignSelf: 'stretch', height: CLOCK_BOX },
+  // The stack ends 126 from the bottom, clear of the quick actions (Edward's Lock Screen: 23 above them).
+  lockStack: { marginTop: 'auto', marginBottom: 126, width: '100%', gap: 8 },
+  // Measured off Edward's Lock Screen: 53 across, centres 74 in from each side and 76.7 up from the
+  // bottom. The same glass as the notification platter, with its darker outer edge.
+  lockAction: {
     position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
+    bottom: 50.2,
+    width: 53,
+    height: 53,
+    borderRadius: 26.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.10)',
     ...(Platform.OS === 'web'
       ? ({
-          color: 'transparent',
-          backgroundImage:
-            'linear-gradient(160deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.14) 38%, rgba(255,255,255,0.06) 60%, rgba(255,255,255,0.22) 100%)',
-          WebkitBackgroundClip: 'text',
-          backgroundClip: 'text',
+          backdropFilter: 'blur(22px) saturate(150%)',
+          WebkitBackdropFilter: 'blur(22px) saturate(150%)',
+          boxShadow:
+            'inset 0 1px 0 rgba(255,255,255,0.28), inset 0 -1px 0 rgba(255,255,255,0.12), inset 0 0 0 1px rgba(255,255,255,0.12), 0 0 0 0.5px rgba(0,0,0,0.45)',
         } as object)
       : null),
   },
-  lockStack: { marginTop: 'auto', marginBottom: 74, width: '100%', gap: 8 },
+  lockActionLeft: { left: 47.5 },
+  lockActionRight: { right: 47.5 },
   lockCard: {
     width: '100%',
     backgroundColor: color.bg,
@@ -1304,5 +1357,6 @@ const styles = StyleSheet.create({
   noteTime: { fontFamily: LOCK_FONT, fontSize: 13, color: 'rgba(255,255,255,0.6)' },
   noteBody: { fontFamily: LOCK_FONT, fontSize: 15, lineHeight: 20, color: 'rgba(255,255,255,0.92)' },
   lockHint: { position: 'absolute', bottom: 30, fontFamily: fontFamily.regular, fontSize: 12, color: 'rgba(255,255,255,0.7)' },
-  homeBar: { position: 'absolute', bottom: 8, width: 134, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.9)' },
+  // Measured off Edward's Lock Screen: 139 wide, centred 9.25 up from the bottom.
+  homeBar: { position: 'absolute', bottom: 6.75, width: 139, height: 5, borderRadius: 2.5, backgroundColor: 'rgba(255,255,255,0.9)' },
 });
