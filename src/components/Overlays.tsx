@@ -999,23 +999,68 @@ function LockScreen() {
 
 /**
  * iOS 26's Glass clock, checked against Apple's own Lock Screen shots (MacRumors, iOS 26 beta 6
- * and 26.2): the numerals are clear glass, the wallpaper reading straight through them, with a
- * bright rim catching light along their edges and a soft shadow under them so they float. Not
- * frosted white paint. Built as layers: the shadow and rim, then the faint body over it.
+ * and 26.2): the numerals are clear glass, the wallpaper reading straight through them, lit along
+ * their bevelled edges with a bright rim, and floating on a soft shadow. Not frosted white paint,
+ * and not an outline: a flat 1.4px stroke over a faint fill read as grey outlined numerals
+ * (Edward, 10 Dec). On the web it's drawn as SVG so the edges can be lit: the glyphs' own shape,
+ * blurred, is the surface a light shines across, and only that light, a thin rim and a tenth of
+ * white fill are painted, so everything else is the wallpaper.
  */
 function GlassClock({ text }: { text: string }) {
+  const id = useMemo(() => `glass-clock-${Math.random().toString(36).slice(2, 8)}`, []);
   if (Platform.OS !== 'web') return <Text style={styles.lockClock}>{text}</Text>;
   return (
     <View style={styles.clockBox} accessibilityRole="text" accessibilityLabel={text}>
-      <Text style={[styles.lockClock, styles.clockRim]} aria-hidden>
+      {/* Holds the clock's room and line height; the glass is drawn over it. */}
+      <Text style={[styles.lockClock, styles.clockRoom]} aria-hidden>
         {text}
       </Text>
-      <Text style={[styles.lockClock, styles.clockBody]} aria-hidden>
-        {text}
-      </Text>
+      <svg width="100%" height={CLOCK_LINE} style={{ position: 'absolute', top: 0, left: 0, overflow: 'visible' }} aria-hidden>
+        <defs>
+          <filter id={id} x="-10%" y="-25%" width="120%" height="160%" colorInterpolationFilters="sRGB">
+            <feGaussianBlur in="SourceAlpha" stdDeviation="4" result="soft" />
+            <feSpecularLighting in="soft" surfaceScale="3" specularConstant="0.8" specularExponent="14" lightingColor="#fff" result="light">
+              <feDistantLight azimuth="235" elevation="40" />
+            </feSpecularLighting>
+            <feComposite in="light" in2="SourceAlpha" operator="in" result="lit" />
+            <feMorphology in="SourceAlpha" operator="erode" radius="1" result="inner" />
+            <feComposite in="SourceAlpha" in2="inner" operator="out" result="edge" />
+            <feFlood floodColor="#fff" floodOpacity="0.7" />
+            <feComposite in2="edge" operator="in" result="rim" />
+            <feFlood floodColor="#fff" floodOpacity="0.1" />
+            <feComposite in2="SourceAlpha" operator="in" result="body" />
+            <feGaussianBlur in="SourceAlpha" stdDeviation="10" />
+            <feOffset dy="8" result="drop" />
+            <feFlood floodColor="#000" floodOpacity="0.3" />
+            <feComposite in2="drop" operator="in" />
+            <feComposite in2="SourceAlpha" operator="out" result="shadow" />
+            <feMerge>
+              <feMergeNode in="shadow" />
+              <feMergeNode in="body" />
+              <feMergeNode in="lit" />
+              <feMergeNode in="rim" />
+            </feMerge>
+          </filter>
+        </defs>
+        <text
+          x="50%"
+          y={CLOCK_BASELINE}
+          textAnchor="middle"
+          fill="#fff"
+          filter={`url(#${id})`}
+          style={{ fontFamily: LOCK_FONT, fontWeight: 700, fontSize: CLOCK_SIZE, letterSpacing: -4 }}
+        >
+          {text}
+        </text>
+      </svg>
     </View>
   );
 }
+// The clock's type, shared by the room it holds and the glass drawn in it. The baseline sits where
+// the browser puts it in a 144 line: SF Pro and Inter both land within a point of 122.
+const CLOCK_SIZE = 138;
+const CLOCK_LINE = 144;
+const CLOCK_BASELINE = 122;
 
 /** The Lock Screen's wallpaper: Edward's pick (8 Dec), full bleed under the clock. */
 function LockWallpaper() {
@@ -1236,41 +1281,15 @@ const styles = StyleSheet.create({
     fontFamily: LOCK_FONT,
     fontWeight: '700',
     // iOS 26 sets the default clock across about three quarters of the screen.
-    fontSize: 138,
-    lineHeight: 144,
+    fontSize: CLOCK_SIZE,
+    lineHeight: CLOCK_LINE,
     letterSpacing: -4,
     textAlign: 'center',
     color: 'rgba(255,255,255,0.9)',
-    fontVariant: ['tabular-nums'],
   },
   clockBox: { alignSelf: 'stretch', alignItems: 'center', marginTop: -2 },
-  // The rim and the float: a thin light edge, a darker inner edge under it, and a soft shadow.
-  clockRim: {
-    color: 'rgba(255,255,255,0.06)',
-    ...(Platform.OS === 'web'
-      ? ({
-          WebkitTextStroke: '1.4px rgba(255,255,255,0.62)',
-          textShadow: '0 1px 0 rgba(255,255,255,0.18), 0 -1px 0 rgba(0,0,0,0.25), 0 10px 28px rgba(0,0,0,0.45)',
-        } as object)
-      : null),
-  },
-  // The body: almost clear, a little light at the top where glass catches the sky, the wallpaper
-  // showing through the middle.
-  clockBody: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    ...(Platform.OS === 'web'
-      ? ({
-          color: 'transparent',
-          backgroundImage:
-            'linear-gradient(160deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.14) 38%, rgba(255,255,255,0.06) 60%, rgba(255,255,255,0.22) 100%)',
-          WebkitBackgroundClip: 'text',
-          backgroundClip: 'text',
-        } as object)
-      : null),
-  },
+  // Keeps the clock's size and place for layout and for screen readers; the SVG glass shows.
+  clockRoom: { color: 'transparent' },
   lockStack: { marginTop: 'auto', marginBottom: 74, width: '100%', gap: 8 },
   lockCard: {
     width: '100%',
