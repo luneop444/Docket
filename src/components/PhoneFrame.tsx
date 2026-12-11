@@ -51,10 +51,12 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
 }
 
 function StatusBarFake() {
-  const { s } = useStore();
+  const { s, ui } = useStore();
+  // On the Lock Screen iOS keeps the bar's indicators over the wallpaper but drops its time:
+  // the big clock is the time.
   return (
-    <View style={styles.statusbar} pointerEvents="none">
-      <Text style={styles.sbTime}>{clockBare(s.now)}</Text>
+    <View style={[styles.statusbar, ui.lock && styles.statusbarLock]} pointerEvents="none">
+      <Text style={[styles.sbTime, ui.lock && styles.sbTimeOff]}>{clockBare(s.now)}</Text>
       <View style={styles.sbInd}>
         <SignalBars />
         <Battery />
@@ -143,6 +145,8 @@ const styles = StyleSheet.create({
     zIndex: 30,
   },
   sbTime: { fontFamily: fontFamily.semibold, fontSize: 16, color: color.ink },
+  statusbarLock: { zIndex: 60 },
+  sbTimeOff: { opacity: 0 },
   sbInd: { flexDirection: 'row', gap: 6, alignItems: 'center' },
   aside: { width: ASIDE_WIDTH },
   asideH2: { fontFamily: fontFamily.semibold, fontSize: 17, color: color.ink, marginBottom: 8 },
