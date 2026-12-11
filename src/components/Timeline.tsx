@@ -609,48 +609,143 @@ export function SideTimeline({
   return (
     <View style={[styles.side, { paddingLeft: left - NODE_R, paddingRight: right - NODE_R }, !measured && styles.unmeasured]}>
       {steps.map((st, i) => {
-        const Glyph = GLYPH[st.icon];
         const lit = st.state !== 'upcoming';
-        const fill = st.state === 'current' ? color.signal : pal.ink;
         const before = segs[i - 1];
-        const after = segs[i];
-        const ink = st.state === 'done' ? pal.bg : st.state === 'current' ? color.onSignal : pal.faint;
         return (
           <Fragment key={`${st.label}-${i}`}>
-            {i > 0 ? <View style={[styles.sideRail, { backgroundColor: before === 'past' ? pal.ink : pal.line }]} /> : null}
+            {i > 0 ? <SideRail segment={before} pal={pal} /> : null}
             <View style={styles.sidePoint}>
-              <View style={styles.sideNode}>
-                {before === 'past' && st.state === 'current' ? (
-                  <LinearGradient colors={[pal.ink, color.signal]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.sideLead} pointerEvents="none" />
-                ) : null}
-                {before === 'past' && lit ? <SideJoin fill={fill} left /> : null}
-                {after === 'past' && lit ? <SideJoin fill={fill} /> : null}
-                <View
-                  style={[
-                    styles.node,
-                    st.state === 'upcoming' ? { backgroundColor: pal.bg, borderWidth: 1, borderColor: pal.line } : { backgroundColor: fill },
-                  ]}
-                >
-                  <Glyph c={ink} size={15} box={16} />
-                </View>
-              </View>
+              <SideNode state={st.state} icon={st.icon} before={before} after={segs[i]} pal={pal} />
               {/* Centred under the node at its own width, wider than the node's 30. */}
               <View
                 onLayout={(e) => seen(i, e.nativeEvent.layout.width)}
                 style={[styles.sideText, { left: NODE_R - (wide[i] ?? 0) / 2 }]}
               >
-                <Text numberOfLines={1} style={[type.bodyTiny, styles.sideLine, { color: lit ? pal.ink : pal.sub }]}>{st.label}</Text>
+                <Text numberOfLines={1} style={[type.bodyTiny, styles.sideLine, { color: lit ? pal.ink : pal.sub }, web && styles.inkEase]}>{st.label}</Text>
                 {/* Only the lit point's figure: it's the part that changes (where it stands, or
                     what comes next). A done point's time never changes again, so a row of them
                     made the island a feed (Edward, 7 Dec, after Meya Lab's Live Activity rules). */}
-                <Text numberOfLines={1} style={[type.bodyTiny, styles.sideLine, styles.sideTime, { color: pal.sub }]}>
-                  {st.state === 'current' ? st.time || ' ' : ' '}
-                </Text>
+                <SideTime text={st.state === 'current' ? st.time || ' ' : ' '} pal={pal} />
               </View>
             </View>
           </Fragment>
         );
       })}
+    </View>
+  );
+}
+
+/**
+ * The lit point's figure. When a point lights up its figure fades in as the liquid reaches it; when
+ * it goes out its figure fades away, so "2:12 PM" leaves Free time ends as "0m" arrives under
+ * Detention. Only a change moves: a card arriving shows its figure as it is.
+ */
+function SideTime({ text, pal }: { text: string; pal: RailPalette }) {
+  const reduce = useReduceMotion();
+  const on = text.trim() !== '';
+  const [seen, setSeen] = useState({ on, text });
+  const [move, setMove] = useState<{ kind: 'in' | 'out'; old: string; tick: number } | null>(null);
+  if (seen.on !== on) {
+    setSeen({ on, text });
+    setMove(web && !reduce ? { kind: on ? 'in' : 'out', old: seen.text, tick: (move?.tick ?? 0) + 1 } : null);
+  } else if (seen.text !== text) setSeen({ on, text });
+  // Once faded, the old figure goes, so its width no longer holds the column.
+  useEffect(() => {
+    if (move?.kind !== 'out') return;
+    const t = setTimeout(() => setMove(null), FADE_MS + 40);
+    return () => clearTimeout(t);
+  }, [move]);
+  const line = [type.bodyTiny, styles.sideLine, styles.sideTime, { color: pal.sub }];
+  // Going out, the old figure stays in its place (in the flow, so it keeps its width) and fades.
+  if (move?.kind === 'out') {
+    return (
+      <Text key={move.tick} numberOfLines={1} style={[...line, styles.sideTimeOut]} aria-hidden>
+        {move.old}
+      </Text>
+    );
+  }
+  return (
+    <Text key={move?.kind === 'in' ? move.tick : 0} numberOfLines={1} style={[...line, move?.kind === 'in' && styles.sideTimeIn]}>
+      {text}
+    </Text>
+  );
+}
+
+/**
+ * The rail between two points, sideways. When it turns from ahead to behind you the liquid runs
+ * along it left to right, as Today's runs down: a window slides over the liquid (two transforms),
+ * so nothing is laid out each frame.
+ */
+function SideRail({ segment, pal }: { segment: 'past' | 'upcoming'; pal: RailPalette }) {
+  const reduce = useReduceMotion();
+  const past = segment === 'past';
+  const [seen, setSeen] = useState(segment);
+  const [flowing, setFlowing] = useState(false);
+  if (seen !== segment) {
+    setSeen(segment);
+    setFlowing(segment === 'past' && !reduce && web);
+  }
+  useEffect(() => {
+    if (flowing) holdPictures(FLOW_MS + FILL_MS + 500);
+  }, [flowing, segment]);
+  if (!web) return <View style={[styles.sideRail, { backgroundColor: past ? pal.ink : pal.line }]} />;
+  return (
+    <View style={[styles.sideRail, styles.clip, { backgroundColor: pal.line }]}>
+      <View style={[StyleSheet.absoluteFill, styles.clip, webSlideX(past ? '0%' : '-100%', flowing)]}>
+        <View style={[StyleSheet.absoluteFill, webSlideX(past ? '0%' : '100%', flowing), { backgroundColor: pal.ink }]} />
+      </View>
+    </View>
+  );
+}
+const webSlideX = (x: string, on: boolean) => ({
+  transform: [{ translateX: x } as never],
+  ...webTransition('transform', on ? FLOW_MS : 0),
+});
+
+/** One look of a sideways node: the lead into it, its joins, the circle and its symbol. */
+function SideNodeLayer({ st, icon, before, after, pal }: { st: EventState; icon: EventIcon; before?: 'past' | 'upcoming'; after?: 'past' | 'upcoming'; pal: RailPalette }) {
+  const Glyph = GLYPH[icon];
+  const lit = st !== 'upcoming';
+  const fill = st === 'current' ? color.signal : pal.ink;
+  const ink = st === 'done' ? pal.bg : st === 'current' ? color.onSignal : pal.faint;
+  return (
+    <View style={styles.sideLayer} pointerEvents="none">
+      {before === 'past' && st === 'current' ? (
+        <LinearGradient colors={[pal.ink, color.signal]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.sideLead} pointerEvents="none" />
+      ) : null}
+      {before === 'past' && lit ? <SideJoin fill={fill} left /> : null}
+      {after === 'past' && lit ? <SideJoin fill={fill} /> : null}
+      <View style={[styles.node, st === 'upcoming' ? { backgroundColor: pal.bg, borderWidth: 1, borderColor: pal.line } : { backgroundColor: fill }]}>
+        <Glyph c={ink} size={15} box={16} />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * A sideways node, moving as Today's do, turned on its side: when the rail into it has just
+ * filled, it waits for the liquid to arrive and pours in from the left, swelling a little; any
+ * other change crossfades and settles (the step just finished dips and comes back).
+ */
+function SideNode({ state, icon, before, after, pal }: { state: EventState; icon: EventIcon; before?: 'past' | 'upcoming'; after?: 'past' | 'upcoming'; pal: RailPalette }) {
+  const n = useNodeState(state, before === 'past');
+  useEffect(() => {
+    if (n.kind) holdPictures(FILL_MS + 500);
+  }, [n.tick, n.kind]);
+  const layer = (st: EventState) => <SideNodeLayer st={st} icon={icon} before={before} after={after} pal={pal} />;
+  const box = (child: ReactNode, extra?: object | null) => <View style={[styles.sideLayerBox, extra]}>{child}</View>;
+  if (!web || !n.kind) return <View style={styles.sideNode}>{box(layer(n.st))}</View>;
+  const pour = n.kind === 'pour';
+  return (
+    <View key={n.tick} style={[styles.sideNode, pour ? styles.swell : styles.settle]}>
+      {n.prev ? box(layer(n.prev)) : null}
+      {pour ? (
+        <View style={[styles.sideLayerBox, styles.clip, styles.pourWindowX]}>
+          <View style={[StyleSheet.absoluteFill, styles.pourLiquidX]}>{layer(n.st)}</View>
+        </View>
+      ) : (
+        box(layer(n.st), styles.fadeIn)
+      )}
     </View>
   );
 }
@@ -726,7 +821,37 @@ const styles = StyleSheet.create({
   unmeasured: { opacity: 0 },
   sidePoint: { width: 30 },
   sideRail: { flex: 1, height: RAIL_W, marginTop: NODE_R - RAIL_W / 2 },
-  sideNode: { width: 30, height: 30 },
+  sideNode: { width: 30, height: 30, zIndex: 1 },
+  // A sideways node's look: the circle with room on the left for the lead and joins, and on the
+  // right for its join; the look itself sits J + LEAD in.
+  sideLayerBox: { position: 'absolute', top: 0, left: -(J + LEAD), width: 30 + 2 * J + LEAD, height: 30 },
+  sideLayer: { position: 'absolute', top: 0, left: J + LEAD, width: 30, height: 30 },
+  pourWindowX: {
+    animationKeyframes: [{ '0%': { transform: 'translateX(-100%)' }, '100%': { transform: 'translateX(0%)' } }],
+    animationDuration: `${FILL_MS}ms`,
+    animationTimingFunction: EASE_OUT,
+    animationFillMode: 'both',
+  } as object,
+  pourLiquidX: {
+    animationKeyframes: [{ '0%': { transform: 'translateX(100%)' }, '100%': { transform: 'translateX(0%)' } }],
+    animationDuration: `${FILL_MS}ms`,
+    animationTimingFunction: EASE_OUT,
+    animationFillMode: 'both',
+  } as object,
+  sideTimeOut: {
+    animationKeyframes: [{ '0%': { opacity: 1 }, '100%': { opacity: 0 } }],
+    animationDuration: `${FADE_MS}ms`,
+    animationTimingFunction: EASE_IN_OUT,
+    animationFillMode: 'both',
+  } as object,
+  sideTimeIn: {
+    animationKeyframes: [{ '0%': { opacity: 0 }, '100%': { opacity: 1 } }],
+    animationDuration: `${FADE_MS}ms`,
+    animationDelay: `${ARRIVE_MS}ms`,
+    animationTimingFunction: EASE_IN_OUT,
+    animationFillMode: 'both',
+  } as object,
+  inkEase: { transitionProperty: 'color', transitionDuration: `${FADE_MS}ms`, transitionTimingFunction: EASE_IN_OUT } as object,
   sideJoin: { position: 'absolute', top: 0, width: FY, height: 30 },
   sideJoinRight: { left: NODE_R },
   sideJoinLeft: { left: NODE_R - FY },

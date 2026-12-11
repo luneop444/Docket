@@ -5,7 +5,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, usePathname } from 'expo-router';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   Animated,
@@ -49,6 +49,7 @@ import { askAlwaysOnce } from '../state/askLocation';
 import { GlassTuneCtx, NO_TUNE, ON_DARK_TINT, type GlassTune } from './backdrop';
 import { LiquidGroup, LiquidPill } from './LiquidGlass';
 import { useReduceMotion } from './stepMotion';
+import { RollText } from './RollText';
 import { BreakWheel, TimePill, TimesEditor, TimeWheel, WheelUnder } from './TimesEditor';
 import { Button, Gap, noFocusRing, press, T } from './ui';
 
@@ -758,10 +759,16 @@ function ActivityBody({ c, dark, lead, action }: { c: IslandCopy; dark: boolean;
       <View>
         <View style={styles.abodyRow}>
           {lead}
-          <Text numberOfLines={1} style={[type.bodyTiny, styles.abodyMain, { color: pal.sub }]}>{c.label}</Text>
+          <StageSwap k={c.label} style={styles.abodyMain}>
+            <Text numberOfLines={1} style={[type.bodyTiny, { color: pal.sub }]}>{c.label}</Text>
+          </StageSwap>
         </View>
         <View style={[styles.abodyValue, dark && styles.belowCamera]}>
-          <Text style={[type.numberM, styles.aValue, { color: lime ? color.signal : pal.ink }]}>{c.value}</Text>
+          {/* A new stage's figure comes in with its label (free time left turning into money
+              owed); within a stage the figure rolls as it counts, as Today's does. */}
+          <StageSwap k={c.valueLime ? "owed" : "left"}>
+            <RollText text={c.value} style={[type.numberM, styles.aValue, { color: lime ? color.signal : pal.ink }]} />
+          </StageSwap>
           {c.meta ? (
             <Text numberOfLines={1} style={[type.body, { color: pal.sub }]}>
               {c.metaLabel} <Text style={[styles.aMeta, { color: pal.ink }]}>{c.meta}</Text>
@@ -787,6 +794,77 @@ function ActivityBody({ c, dark, lead, action }: { c: IslandCopy; dark: boolean;
     </View>
   );
 }
+
+/**
+ * The Live Activity turning from one stage to the next (free time left to detention started): the
+ * old words drift up and fade as the new ones rise into place, over 420ms, the motion Today's big
+ * figure makes at the same moment (Swap). The old look is the last one drawn, kept as it was. It
+ * plays only on a change while the card is up, and under Reduce Motion the new one is simply there.
+ */
+function StageSwap({ k, children, style }: { k: string | number; children: ReactNode; style?: object }) {
+  const reduce = useReduceMotion();
+  const last = useRef<{ k: string | number; el: ReactNode } | null>(null);
+  const [from, setFrom] = useState<{ el: ReactNode; tick: number } | null>(null);
+  const [p] = useState(() => new Animated.Value(1));
+  // Before the screen draws, so the new look never shows a frame on its own first. Runs after
+  // every render on purpose, to keep the last look drawn; it sets state only when `k` changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    const was = last.current;
+    last.current = { k, el: children };
+    if (!was || was.k === k || reduce) return;
+    p.stopAnimation();
+    p.setValue(0);
+    setFrom((f) => ({ el: was.el, tick: (f?.tick ?? 0) + 1 }));
+  });
+  useEffect(() => {
+    if (!from) return;
+    let anim: Animated.CompositeAnimation | null = null;
+    const raf = requestAnimationFrame(() => {
+      anim = Animated.timing(p, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' });
+      anim.start(({ finished }) => {
+        if (finished) setFrom(null);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      anim?.stop();
+    };
+  }, [from, p]);
+  return (
+    <View style={style}>
+      <Animated.View
+        style={
+          from
+            ? {
+                opacity: p.interpolate({ inputRange: [0, 0.25, 1], outputRange: [0, 0.15, 1] }),
+                transform: [{ translateY: p.interpolate({ inputRange: [0, 1], outputRange: [STAGE_DRIFT, 0] }) }],
+              }
+            : null
+        }
+      >
+        {children}
+      </Animated.View>
+      {from ? (
+        <Animated.View
+          pointerEvents="none"
+          importantForAccessibility="no-hide-descendants"
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              opacity: p.interpolate({ inputRange: [0, 0.55, 1], outputRange: [1, 0, 0] }),
+              transform: [{ translateY: p.interpolate({ inputRange: [0, 1], outputRange: [0, -STAGE_DRIFT] }) }],
+            },
+          ]}
+        >
+          {from.el}
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+}
+/** As far as Swap's block drifts, scaled to these smaller words: a third of the big figure's line. */
+const STAGE_DRIFT = 12;
 
 function Island() {
   const { ui, a } = useStore();
@@ -1012,7 +1090,7 @@ function LockScreen() {
  * the screen's width (Inter Display Bold on the web, which sets the same width at this size).
  */
 function GlassClock({ text }: { text: string }) {
-  const id = useMemo(() => `glass-clock-${Math.random().toString(36).slice(2, 8)}`, []);
+  const id = `glass-clock-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   if (Platform.OS !== 'web') return <Text style={styles.lockClock}>{text}</Text>;
   return (
     <View style={styles.clockBox} accessibilityRole="text" accessibilityLabel={text}>
@@ -1104,29 +1182,42 @@ function LockNotification({ text }: { text: string }) {
   const cut = text.indexOf('. ');
   const title = cut > 0 ? text.slice(0, cut) : text;
   const body = cut > 0 ? text.slice(cut + 2) : '';
-  // It arrives as iOS's do: rising into place as it fades in.
+  // It arrives as iOS's do: rising into place as it fades in, while the room it needs opens under
+  // the Live Activity, so the card glides up rather than jumping (both on the system spring).
   const reduce = useReduceMotion();
   const [in_] = useState(() => new Animated.Value(reduce ? 1 : 0));
+  const [room] = useState(() => new Animated.Value(reduce ? 1 : 0));
+  const [h, setH] = useState(0);
   useEffect(() => {
-    if (reduce) return;
-    Animated.spring(in_, { toValue: 1, ...SYSTEM_SPRING_RN, useNativeDriver: Platform.OS !== 'web' }).start();
-  }, [in_, reduce]);
+    if (reduce || !h) return;
+    Animated.parallel([
+      Animated.spring(in_, { toValue: 1, ...SYSTEM_SPRING_RN, useNativeDriver: Platform.OS !== 'web' }),
+      Animated.spring(room, { toValue: 1, ...SYSTEM_SPRING_RN, useNativeDriver: false }),
+    ]).start();
+  }, [in_, room, reduce, h]);
   return (
-    <Animated.View
-      style={[styles.note, { opacity: in_, transform: [{ translateY: in_.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }, { scale: in_.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }]}
-      accessibilityRole="alert"
-    >
-      <Image source={APP_ICON} style={styles.noteIcon} accessibilityIgnoresInvertColors />
-      <View style={styles.noteText}>
-        <View style={styles.noteHead}>
-          <Text style={styles.noteTitle} numberOfLines={1}>{title}</Text>
-          <Text style={styles.noteTime}>now</Text>
+    // The room: the platter's height and the stack's 8 gap above it, opening from nothing. Laid
+    // out at full size but unseen until measured, so it never shows a frame in the wrong place.
+    <Animated.View style={[styles.noteRoom, h ? { height: room.interpolate({ inputRange: [0, 1], outputRange: [0, h + NOTE_GAP] }) } : styles.noteMeasure]}>
+      <Animated.View
+        onLayout={(e) => setH(e.nativeEvent.layout.height)}
+        style={[styles.note, { opacity: in_, transform: [{ translateY: in_.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }, { scale: in_.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }]}
+        accessibilityRole="alert"
+      >
+        <Image source={APP_ICON} style={styles.noteIcon} accessibilityIgnoresInvertColors />
+        <View style={styles.noteText}>
+          <View style={styles.noteHead}>
+            <Text style={styles.noteTitle} numberOfLines={1}>{title}</Text>
+            <Text style={styles.noteTime}>now</Text>
+          </View>
+          {body ? <Text style={styles.noteBody}>{body}</Text> : null}
         </View>
-        {body ? <Text style={styles.noteBody}>{body}</Text> : null}
-      </View>
+      </Animated.View>
     </Animated.View>
   );
 }
+/** The Lock Screen stack's gap, which a notification brings with it as it opens. */
+const NOTE_GAP = 8;
 const APP_ICON = require('../../assets/icon.png');
 
 /** Figma E4: "Hey Siri, I checked in" with the phone on a dash mount. */
@@ -1302,7 +1393,10 @@ const styles = StyleSheet.create({
   },
   clockBox: { alignSelf: 'stretch', height: CLOCK_BOX },
   // The stack ends 126 from the bottom, clear of the quick actions (Edward's Lock Screen: 23 above them).
-  lockStack: { marginTop: 'auto', marginBottom: 126, width: '100%', gap: 8 },
+  lockStack: { marginTop: 'auto', marginBottom: 126, width: '100%' },
+  // Before it's measured: laid out out of the flow and unseen, so the stack doesn't move yet.
+  noteMeasure: { position: 'absolute', left: 0, right: 0, opacity: 0 },
+  noteRoom: { paddingTop: NOTE_GAP },
   // Measured off Edward's Lock Screen: 53 across, centres 74 in from each side and 76.7 up from the
   // bottom. The same glass as the notification platter, with its darker outer edge.
   lockAction: {
