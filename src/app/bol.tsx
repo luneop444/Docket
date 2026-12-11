@@ -7,6 +7,7 @@ import { BackBar, PageTitle, Screen, useInsets } from '../components/Chrome';
 import { Chip } from '../components/Chip';
 import type { Shot } from '../components/ScanViewfinder';
 import { Scanner } from '../components/Scanner';
+import { TimesColumns, TimesDivider, TimesRow } from '../components/TimesTable';
 import { Button, Card, Gap, Row, T } from '../components/ui';
 import { clock, dur } from '../logic/format';
 import { placeOf } from '../logic/state';
@@ -239,27 +240,37 @@ function Found({
   return (
     // Solid white like the settlement's result sheet: it's numbers to check, not chrome.
     <View style={[styles.sheet, { paddingBottom: footerBottom + 8, maxHeight: height * 0.78 }]} onLayout={() => ready?.()}>
-      <T v="bodyStrong">Do these match your paper?</T>
-      <T v="bodyTiny">Times read from your photo</T>
+      <T v="h2">Do these match your paper?</T>
+      <Gap h={4} />
+      <T v="bodySmall" c={color.sub}>
+        Times read from your photo
+      </T>
       <Gap h={16} />
-      {off == null ? null : off <= AGREE_MIN ? (
-        <Chip text="Matches your times" tone="lime" />
-      ) : (
-        <Chip text={`Off by ${dur(off)}`} tone="flag" />
-      )}
-      <Gap h={8} />
-      {rows.map((r, i) => (
-        <View key={r.label}>
-          {i ? <View style={styles.rule} /> : null}
-          <Row base style={styles.timeRow}>
-            <View style={styles.flex}>
-              <T v="bodyStrong">{r.label}</T>
-              <T v="bodyTiny">{r.mine != null ? `Your location: ${clock(r.mine)}` : 'No location time'}</T>
-            </View>
-            {r.bol != null ? <T v="bodyStrong">{clock(r.bol)}</T> : <Chip text="Not on it" />}
-          </Row>
-        </View>
-      ))}
+      {/* The stop's own times table, the one this saves into, with the BOL's column beside yours
+          (Edward, 8 Dec: the read had a layout of its own and read as slop). */}
+      <Card>
+        <Row base style={styles.cardHead}>
+          <T v="bodyStrong" style={styles.flex}>
+            Times
+          </T>
+          {off == null ? null : off <= AGREE_MIN ? <Chip text="Matches yours" tone="lime" /> : <Chip text={`Off by ${dur(off)}`} tone="flag" />}
+        </Row>
+        <TimesColumns />
+        <TimesDivider />
+        {rows.map((r, i) => (
+          <View key={r.label}>
+            {i ? <TimesDivider /> : null}
+            <TimesRow
+              k={r.label}
+              yours={r.mine != null ? clock(r.mine) : '—'}
+              bol={r.bol != null ? clock(r.bol) : '—'}
+              off={r.bol != null && r.mine != null && Math.abs(r.bol - r.mine) > AGREE_MIN}
+              last={i === rows.length - 1}
+              spoken={`yours ${r.mine != null ? clock(r.mine) : 'none'}, BOL ${r.bol != null ? clock(r.bol) : 'not on it'}`}
+            />
+          </View>
+        ))}
+      </Card>
       {apart ? (
         <>
           <Gap h={8} />
@@ -271,10 +282,10 @@ function Found({
         </>
       ) : null}
       <Gap h={16} />
-      <Row style={styles.pair}>
-        <Button label="Retake" variant="quiet" style={styles.flex} onPress={onRetake} />
-        <Button label="Yes, save" style={styles.flex} onPress={onConfirm} />
-      </Row>
+      {/* The app's pair: the step as a full-width pill, the other way out as text under it. */}
+      <Button label="Yes, save" onPress={onConfirm} />
+      <Gap h={4} />
+      <Button label="Retake" variant="text" onPress={onRetake} />
     </View>
   );
 }
@@ -283,11 +294,13 @@ function Found({
 function usePercent(done: number) {
   const [pct, setPct] = useState(0);
   useEffect(() => {
-    const cap = done >= 3 ? 100 : Math.round(((done + 1) / 3) * 100) - 4;
+    if (done >= 3) return;
+    const cap = Math.round(((done + 1) / 3) * 100) - 4;
     const id = setInterval(() => setPct((p) => (done === 0 && p > cap ? 0 : p >= cap ? p : Math.min(cap, p + Math.max(1, Math.round((cap - p) / 6))))), 60);
     return () => clearInterval(id);
   }, [done]);
-  return pct;
+  // Done reads 100% at once: it said "75% Done" while the count caught up (Edward, 8 Dec).
+  return done >= 3 ? 100 : pct;
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -297,6 +310,7 @@ const styles = StyleSheet.create({
   center: { textAlign: 'center' },
   rule: { height: 1, backgroundColor: color.line },
   timeRow: { paddingVertical: 12 },
+  cardHead: { alignItems: 'center', paddingBottom: 12 },
   pair: { gap: 8 },
   sheet: {
     backgroundColor: color.bg,

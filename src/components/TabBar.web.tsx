@@ -495,6 +495,33 @@ export function TabBar() {
     };
   }, [path, picture, frame]);
 
+  // The screen changing in place (the arrival answered: a short "Parked" note becomes the whole
+  // stop) left the glass on the old picture, since a screen that fills the phone keeps its size,
+  // and size is all that marks a picture stale; the bar read flat (Edward, 8 Dec). Watch what was
+  // pictured for parts coming and going (not text ticking, like a running clock), and once it's
+  // been still a moment, picture it again.
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    let watched: Element | null = null;
+    const mo = new MutationObserver(() => {
+      clearTimeout(t);
+      t = setTimeout(() => document.dispatchEvent(new Event(CHANGE_EVENT)), 500);
+    });
+    const look = setInterval(() => {
+      const el = pic.current?.p.el ?? null;
+      if (el !== watched) {
+        mo.disconnect();
+        if (el) mo.observe(el, { childList: true, subtree: true });
+        watched = el;
+      }
+    }, 300);
+    return () => {
+      clearInterval(look);
+      clearTimeout(t);
+      mo.disconnect();
+    };
+  }, []);
+
   // Every frame something moves: scrolling, and the pill's slide.
   useEffect(() => {
     let raf = 0;

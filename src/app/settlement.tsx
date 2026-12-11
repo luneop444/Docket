@@ -1,8 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { BackBar, PageTitle, Screen } from '../components/Chrome';
-import { Chip } from '../components/Chip';
 import { SettlementScan } from '../components/SettlementScan';
 import { AmountCard, Figure, GlowCard, RailList, RailRow } from '../components/Slab';
 import { ClaimArt } from '../components/Thumbs';
@@ -203,8 +202,6 @@ function Answer({ r, claims, onDone }: { r: Result; claims: Claim[]; onDone: () 
   const now = claims.filter((c) => shortIds.includes(c.id));
   const toPayroll = now.filter((c) => c.stage === 'askedShort');
   const toAsk = now.filter((c) => c.stage === 'short');
-  // From a typed total, what's missing is the shortfall, not the claims' full amounts.
-  const sum = (cs: Claim[]) => money(r.total != null ? short : cs.reduce((t, c) => t + c.left, 0));
   const ask = () => a.openClaimMessage(toAsk.map((c) => c.id), 'asked', followUpText(toAsk, s.rules, 'asked'));
   const payroll = () => a.openClaimMessage(toPayroll.map((c) => c.id), 'payroll', followUpText(toPayroll, s.rules, 'payroll'));
   const carried = r.before.some((c) => c.missed > 0);
@@ -217,38 +214,53 @@ function Answer({ r, claims, onDone }: { r: Result; claims: Claim[]; onDone: () 
         <T v="h2">{`${r.label} settlement`}</T>
       </PageTitle>
       <Gap h={16} />
-      {/* The answer first. All paid: the solid lime card. Short: plain, with the gap in red. */}
-      <GlowCard tone={short > 0 ? 'plain' : 'paid'}>
-        <T v="bodySmall" c={short > 0 ? color.sub : color.onSignal}>Detention on this settlement</T>
-        <Figure
-          text={paidText}
-          split={paidText.length - 3}
-          style={[type.numberL, styles.figureM, { color: short > 0 ? color.ink : color.onSignal }]}
+      {/* The answer first, as every page's amount card: what's short is the figure and the lit
+          card, the thing to act on (Edward, 8 Dec: it was a smaller figure in a plain card with
+          the gap in a red sentence). All paid: the solid lime card. */}
+      {short > 0 ? (
+        <AmountCard
+          label={short >= want - 0.005 ? 'Not on this settlement' : 'Short on this settlement'}
+          labelColor={color.flagInk}
+          amount={money(short)}
+          basis={short >= want - 0.005 ? `None of the ${money(want)} ${owedWord} is on it` : `Paid ${paidText} of the ${money(want)} ${owedWord}`}
         />
-        <Gap h={4} />
-        <T v="bodyStrong" c={short > 0 ? color.flag : color.onSignal}>
-          {short <= 0
-            ? `All ${money(want)} ${owedWord} is paid`
-            : short >= want - 0.005
-              ? `None of the ${money(want)} ${owedWord} is on it`
-              : `${money(short)} short of the ${money(want)} ${owedWord}`}
-        </T>
-      </GlowCard>
-      <Gap h={20} />
-      {rows.map(({ c, e }, i) => (
-        <View key={c.id} style={[styles.loadRow, i > 0 && styles.ruleTop]}>
-          <T v="bodyStrong">{c.load.name}</T>
-          <Outcome c={c} e={e} unmatched={r.unmatched.includes(c.id)} />
-          {e && !e.whole && e.got === 0 ? (
-            <T v="bodyTiny">
-              {c.missed > 0
-                ? `Now missing from ${c.missed + 1} settlements. It stays open.`
-                : 'Often just a settlement late. It carries over to the next check.'}
-            </T>
-          ) : null}
-          {r.unmatched.includes(c.id) ? <T v="bodyTiny">No load number, so the scan couldn’t find it. It stays open.</T> : null}
-        </View>
-      ))}
+      ) : (
+        <GlowCard tone="paid">
+          <T v="bodySmall" c={color.onSignal}>Detention on this settlement</T>
+          <Figure text={paidText} split={paidText.length - 3} style={[type.numberL, styles.figureM, { color: color.onSignal }]} />
+          <Gap h={4} />
+          <T v="bodyStrong" c={color.onSignal}>{`All ${money(want)} ${owedWord} is paid`}</T>
+        </GlowCard>
+      )}
+      <Gap h={24} />
+      {/* Each claim it checked, as the rows on Claims: the sheet's badge, the place, what came. */}
+      <RailList>
+        {rows.map(({ c, e }) => {
+          const o = outcome(c, e, r.unmatched.includes(c.id));
+          const no = loadNo(c.load);
+          return (
+            <RailRow
+              key={c.id}
+              art={<ClaimArt stage={claims.find((x) => x.id === c.id)?.stage ?? c.stage} />}
+              title={c.load.name}
+              line={o.text}
+              lineTone={o.tone}
+              meta={no ? `${c.load.day} · Load ${no}` : c.load.day}
+              accessibilityHint="Opens the claim"
+              onPress={() => router.push(`/claim?id=${encodeURIComponent(c.id)}`)}
+            />
+          );
+        })}
+      </RailList>
+      {rows.map(({ c, e }) =>
+        e && !e.whole && e.got === 0 ? (
+          <T key={c.id} v="bodyTiny" style={styles.note}>
+            {c.missed > 0 ? `${c.load.name}: now missing from ${c.missed + 1} settlements. It stays open.` : `${c.load.name}: often just a settlement late. It carries over to the next check.`}
+          </T>
+        ) : r.unmatched.includes(c.id) ? (
+          <T key={c.id} v="bodyTiny" style={styles.note}>{`${c.load.name} has no load number, so the scan couldn’t find it. It stays open.`}</T>
+        ) : null,
+      )}
       {r.total != null && short > 0 && r.before.length > 1 ? (
         <T v="bodyTiny" style={[styles.note, styles.ruleTop]}>The total doesn’t say which loads were left out, so all of them stay open.</T>
       ) : null}
@@ -257,22 +269,28 @@ function Answer({ r, claims, onDone }: { r: Result; claims: Claim[]; onDone: () 
         <>
           {toPayroll.length ? (
             <>
-              <Button label={`Write to payroll about ${sum(toPayroll)}`} onPress={payroll} />
+              <Button label="Write to payroll" onPress={payroll} />
               <Gap h={8} />
               <T v="bodyTiny" style={styles.center}>
-                {toPayroll.length > 1 ? 'You asked about these and they’re' : `You asked about ${toPayroll[0].load.name} and it’s`} still not paid. In writing, it’s on the record with a date.
+                Still unpaid after you asked. In writing, it’s on record.
               </T>
               <Gap h={16} />
             </>
           ) : null}
           {toAsk.length ? (
             <>
-              <Button label={`Ask your fleet manager about ${sum(toAsk)}`} variant={toPayroll.length ? 'white' : 'primary'} onPress={ask} />
+              {/* The card above already says how much and why; the button just says what it does
+                  (Edward, 8 Dec: the amount twice and a sentence under it, too many words). */}
+              <Button label="Ask your fleet manager" variant={toPayroll.length ? 'white' : 'primary'} onPress={ask} />
+              {partly ? null : (
+                <>
+                  <Gap h={8} />
+                  <T v="bodyTiny" style={styles.center}>
+                    Or wait. It’s checked again next settlement.
+                  </T>
+                </>
+              )}
               <Gap h={8} />
-              <T v="bodyTiny" style={styles.center}>
-                {partly ? 'Paying less than you claimed is worth asking about now.' : 'You can also wait a week. Anything not on it is checked again next settlement.'}
-              </T>
-              <Gap h={16} />
             </>
           ) : null}
           <Button label="Done" variant="text" onPress={onDone} />
@@ -284,14 +302,14 @@ function Answer({ r, claims, onDone }: { r: Result; claims: Claim[]; onDone: () 
   );
 }
 
-function Outcome({ c, e, unmatched }: { c: Claim; e?: Extract<ClaimEvent, { k: 'check' }>; unmatched: boolean }) {
-  if (unmatched || !e) return <Chip text="Not found" />;
-  if (e.whole) return <Chip text="Not confirmed" />;
-  if (e.got >= c.left - 0.005) return <Chip text={`Paid ${money(e.got)}`} tone="lime" />;
-  if (e.got > 0) return <Chip text={`Paid ${money(e.got)} of ${money(c.left)}`} tone="flag" />;
-  return <Chip text="Not on it" tone="flag" />;
+/** What the settlement did for one claim, in the words and tone the Claims rows use. */
+function outcome(c: Claim, e: Extract<ClaimEvent, { k: 'check' }> | undefined, unmatched: boolean): { text: string; tone?: 'flag' | 'lime' } {
+  if (unmatched || !e) return { text: 'Not found' };
+  if (e.whole) return { text: 'Not confirmed' };
+  if (e.got >= c.left - 0.005) return { text: `Paid ${money(e.got)}`, tone: 'lime' };
+  if (e.got > 0) return { text: `Short · paid ${money(e.got)}`, tone: 'flag' };
+  return { text: 'Not on it', tone: 'flag' };
 }
-
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },

@@ -191,6 +191,8 @@ export default function PickCompany() {
                 give={0.97}
                 style={styles.tile}
               >
+                {({ lit }) => (
+                  <>
                 {/* One card: the logo straight on the tile, the name under it, both centered. */}
                 <View style={styles.logoBox}>
                   {LOGOS[c.name] ? (
@@ -204,9 +206,12 @@ export default function PickCompany() {
                     <T v="labelPill">{c.name}</T>
                   )}
                 </View>
-                <T v="bodySmall" c={color.sub} numberOfLines={1} style={styles.tileName}>
+                {/* Ink on the lime while pressed: grey on lime was 1.4:1 (Edward's portfolio, 8 Dec). */}
+                <T v="bodySmall" c={lit ? color.onSignal : color.sub} numberOfLines={1} style={styles.tileName}>
                   {LOGOS[c.name]?.short ?? c.name}
                 </T>
+                  </>
+                )}
               </Tappable>
             ))}
           </View>

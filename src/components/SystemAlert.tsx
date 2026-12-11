@@ -4,7 +4,9 @@
  * Docket's purpose strings from app.json; on a phone the real alerts show
  * instead (askLocation.ts). Dark mode, as the app is.
  */
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useReduceMotion } from './stepMotion';
 import { useStore } from '../state/AppStore';
 import { fontFamily } from '../theme/tokens';
 
@@ -12,12 +14,31 @@ const WHEN_IN_USE = 'Docket times your detention by noticing when you pull into 
 const ALWAYS = 'So Docket notices your stops even when it’s closed. It’s never shared with your company.';
 
 export function SystemAlert() {
-  const { ui, a } = useStore();
+  const { ui } = useStore();
   const k = ui.locationAlert;
   if (!k) return null;
+  return <Alert k={k} />;
+}
+
+/**
+ * As iOS shows an alert: it fades in, settling from a touch larger, and fades out when answered,
+ * before the answer takes effect (Edward, 8 Dec: it vanished in one frame).
+ */
+function Alert({ k }: { k: 'ask' | 'always' }) {
+  const { a } = useStore();
+  const reduce = useReduceMotion();
+  const native = Platform.OS !== 'web';
+  const [v] = useState(() => new Animated.Value(reduce ? 1 : 0));
+  useEffect(() => {
+    if (!reduce) Animated.timing(v, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: native }).start();
+  }, [v, reduce, native]);
   const choose = (on: boolean) => {
-    if (k === 'ask') a.setLocation(on ? 'always' : 'manual');
-    a.locationAlert(null);
+    const act = () => {
+      if (k === 'ask') a.setLocation(on ? 'always' : 'manual');
+      a.locationAlert(null);
+    };
+    if (reduce) return act();
+    Animated.timing(v, { toValue: 0, duration: 200, easing: Easing.in(Easing.quad), useNativeDriver: native }).start(act);
   };
   const buttons =
     k === 'ask'
@@ -31,8 +52,8 @@ export function SystemAlert() {
           { label: 'Change to Always Allow', on: true },
         ];
   return (
-    <View style={styles.scrim} accessibilityViewIsModal>
-      <View style={styles.alert} accessibilityRole="alert">
+    <Animated.View style={[styles.scrim, { opacity: v }]} accessibilityViewIsModal>
+      <Animated.View style={[styles.alert, { transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1.1, 1] }) }] }]} accessibilityRole="alert">
         <View style={styles.body}>
           <Text style={styles.title}>
             {k === 'ask'
@@ -51,8 +72,8 @@ export function SystemAlert() {
             <Text style={styles.label}>{b.label}</Text>
           </Pressable>
         ))}
-      </View>
-    </View>
+      </Animated.View>
+    </Animated.View>
   );
 }
 

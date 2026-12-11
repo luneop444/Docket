@@ -62,8 +62,12 @@ export default function Verify() {
   };
   // Move on once the sign-in is saved (before that, setup would send us back here). A driver
   // signing back in has finished setup: straight to Today. Otherwise the next setup step.
+  // Once: the store changes again right after (each write re-runs this), and a second replace
+  // mid-slide snapped the push to its end, so code to name read as a cut (Edward, 8 Dec).
+  const moved = useRef(false);
   useEffect(() => {
-    if (changing || !s.signedIn) return;
+    if (changing || !s.signedIn || moved.current) return;
+    moved.current = true;
     const next = setupStep(s);
     // Signed back in with setup done: Today, with welcome and sign-in cleared out from under it.
     if (!next && router.canDismiss()) router.dismissAll();

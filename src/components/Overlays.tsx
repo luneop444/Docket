@@ -5,7 +5,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, usePathname } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   Animated,
@@ -41,7 +41,8 @@ import { BandScrollView } from './BandScrollView';
 import { useFramed, useInsets, useIslandStage } from './Chrome';
 import { CloseIcon, ShareIcon } from './Icons';
 import { SideTimeline, type RailPalette } from './Timeline';
-import { SYSTEM_SPRING_RN } from './spring';
+import { SPRING_MS, springEase, SYSTEM_SPRING_RN } from './spring';
+import { holdPictures } from './motionHold';
 import { LogoMark } from './Logo';
 import { SystemAlert } from './SystemAlert';
 import { askAlwaysOnce } from '../state/askLocation';
@@ -90,6 +91,10 @@ const IN_SHEET: GlassTune = { ...NO_TUNE, ...ON_DARK_TINT, lift: '0 0 0 transpar
  * the top drags the sheet down, closing it past a third of its height or on a flick, springing back
  * otherwise. Tapping the scrim still closes it too.
  */
+/** Inside a sheet: run an action after the sheet has slid away (an answer that ends the sheet). */
+const SheetClose = createContext<(then: () => void) => void>((then) => then());
+export const useSheetClose = () => useContext(SheetClose);
+
 export function SheetShell({
   onClose,
   title,
@@ -106,14 +111,52 @@ export function SheetShell({
   const { footerBottom } = useInsets();
   const reduce = useReduceMotion();
   const fade = useEnter(180);
-  const up = useEnter(220);
+  const native = Platform.OS !== 'web';
   const [drag] = useState(() => new Animated.Value(0));
   const [h, setH] = useState(0);
-  const native = Platform.OS !== 'web';
-  const close = useCallback(() => {
-    if (reduce) return onClose();
-    Animated.timing(drag, { toValue: h || 600, duration: 200, easing: Easing.in(Easing.quad), useNativeDriver: native }).start(onClose);
-  }, [reduce, onClose, drag, h, native]);
+  // The sheet comes up whole from below the screen on the system spring, opaque all the way: it
+  // used to open at half opacity, 40pt low, so the page showed through it for six frames (Edward,
+  // 8 Dec). It stays hidden only until its height is known, so the spring starts off-screen.
+  // Held from the first render: the X's glass asks for its picture as it mounts, before the
+  // sheet has a height, and that picture (several hundred ms) froze the rise (profiled, 8 Dec).
+  const [rise] = useState(() => {
+    if (!reduce) holdPictures(SPRING_MS + 600);
+    return new Animated.Value(reduce ? 0 : 1);
+  });
+  const risen = useRef(false);
+  useEffect(() => {
+    if (!h || risen.current) return;
+    risen.current = true;
+    if (reduce) return rise.setValue(0);
+    // The glass's picture of the page (a few hundred ms on the main thread) waits for the rise:
+    // taken during it, the sheet moved one frame in three (claim clip, 8 Dec).
+    holdPictures(SPRING_MS + 200);
+    // The system spring, as a curve over time (see springEase).
+    Animated.timing(rise, { toValue: 0, duration: SPRING_MS, easing: springEase, useNativeDriver: native }).start();
+  }, [h, reduce, rise, native]);
+  // Down and away, then whatever closing means. iOS lets a sheet go on a soft ease, not a 200ms
+  // drop; the scrim fades out with it (Edward, 8 Dec: the arrival sheet just vanished).
+  const closeThen = useCallback(
+    (then: () => void) => {
+      if (reduce) return then();
+      // The ease's tail is a few px off-screen for the last ~100ms; hand over once the sheet is
+      // effectively gone, so the screen behind doesn't sit stale waiting for it.
+      let done = false;
+      const go = () => {
+        if (done) return;
+        done = true;
+        then();
+      };
+      holdPictures(520);
+      const timer = setTimeout(go, 220);
+      Animated.timing(drag, { toValue: h || 600, duration: 320, easing: Easing.bezier(0.32, 0.72, 0, 1), useNativeDriver: native }).start(() => {
+        clearTimeout(timer);
+        go();
+      });
+    },
+    [reduce, drag, h, native],
+  );
+  const close = useCallback(() => closeThen(onClose), [closeThen, onClose]);
   const pan = useMemo(() => {
     const back = () => Animated.spring(drag, { toValue: 0, ...SYSTEM_SPRING_RN, useNativeDriver: native }).start();
     return PanResponder.create({
@@ -142,7 +185,12 @@ export function SheetShell({
         (e) => !e.hasAttribute('disabled') && e.getClientRects().length > 0,
       );
     const before = document.activeElement as HTMLElement | null;
-    const t = setTimeout(() => focusables()[0]?.focus(), 50);
+    // Focus goes to the dialog itself, not its first button: on the X it drew the browser's
+    // focus ring around the glass on every open, which iOS never shows (Edward, 8 Dec). Tab from
+    // here reaches the X first, and a screen reader still lands in the dialog.
+    el.setAttribute('tabindex', '-1');
+    el.style.outline = 'none';
+    const t = setTimeout(() => el.focus({ preventScroll: true }), 50);
     const onKey = (e: KeyboardEvent) => {
       // Escape closes it, as a dialog does (with Tab held inside, it's the keyboard's way out,
       // WCAG 2.1.2).
@@ -157,10 +205,10 @@ export function SheetShell({
       const i = f.indexOf(document.activeElement as HTMLElement);
       if (e.shiftKey && (i <= 0)) {
         e.preventDefault();
-        f[f.length - 1].focus();
+        f[f.length - 1].focus({ preventScroll: true });
       } else if (!e.shiftKey && (i === -1 || i === f.length - 1)) {
         e.preventDefault();
-        f[0].focus();
+        f[0].focus({ preventScroll: true });
       }
     };
     document.addEventListener('keydown', onKey);
@@ -171,7 +219,13 @@ export function SheetShell({
     };
   }, [native]);
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, { opacity: Animated.multiply(fade, drag.interpolate({ inputRange: [0, h || 600], outputRange: [1, 0.3], extrapolate: 'clamp' })) }]}>
+    <View style={[StyleSheet.absoluteFill, styles.scrim]}>
+      {/* Only the dim fades as the sheet goes; the sheet stays solid (Edward, 8 Dec: fading the
+          whole layer let the tab bar show through the sheet on its way down). */}
+      <Animated.View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, styles.dim, { opacity: Animated.multiply(fade, drag.interpolate({ inputRange: [0, h || 600], outputRange: [1, 0], extrapolate: 'clamp' })) }]}
+      />
       {/* The scrim closes on a tap, but isn't a control of its own: the X is (it was an unnamed
           full-screen tab stop on the web, WCAG 4.1.2). */}
       <Pressable style={StyleSheet.absoluteFill} onPress={close} accessible={false} focusable={false} />
@@ -186,8 +240,8 @@ export function SheetShell({
             styles.sheet,
             { paddingBottom: footerBottom },
             {
-              opacity: up.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }),
-              transform: [{ translateY: Animated.add(up.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }), drag) }],
+              opacity: h || reduce ? 1 : 0,
+              transform: [{ translateY: Animated.add(Animated.multiply(rise, h + 40), drag) }],
             },
           ]}
         >
@@ -226,14 +280,14 @@ export function SheetShell({
           </View>
           {scroll ? (
             <BandScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={styles.sheetScroll}>
-              {children}
+              <SheetClose.Provider value={closeThen}>{children}</SheetClose.Provider>
             </BandScrollView>
           ) : (
-            children
+            <SheetClose.Provider value={closeThen}>{children}</SheetClose.Provider>
           )}
         </Animated.View>
       </KeyboardAvoidingView>
-    </Animated.View>
+    </View>
   );
 }
 
@@ -331,9 +385,16 @@ function MessageSheet({ text, ids, step }: { text: string; ids: string[]; step: 
           <Button label="Send another way" variant="text" onPress={() => send('share')} />
         </>
       ) : (
-        // The share icon, not an ellipsis (Edward, 6 Dec): iOS marks a button that opens the share
-        // sheet with square.and.arrow.up; "Send…" is the Mac's menu convention.
-        <Button label="Send" icon={(c) => <ShareIcon c={c} size={18} />} onPress={() => send('share')} />
+        <>
+          {/* The share icon, not an ellipsis (Edward, 6 Dec): iOS marks a button that opens the share
+              sheet with square.and.arrow.up; "Send…" is the Mac's menu convention. */}
+          <Button label="Send" icon={(c) => <ShareIcon c={c} size={18} />} onPress={() => send('share')} />
+          {/* The second line's room is kept, unseen, so typing the last digit of a number doesn't
+              make the sheet jump up a line (Edward, 8 Dec). */}
+          <View style={styles.keepRoom} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" {...({ 'aria-hidden': true } as object)}>
+            <Button label="Send another way" variant="text" disabled onPress={() => {}} />
+          </View>
+        </>
       )}
     </SheetShell>
   );
@@ -471,15 +532,28 @@ function ArrivalSheet() {
       <Gap h={24} />
       {/* Your first real stop is when Always matters: the next one should be noticed with Docket
           closed. iOS offers Always only as this second step (askLocation.ts). */}
+      <ArrivalAnswers />
+    </SheetShell>
+  );
+}
+
+/** The arrival sheet's answers: the sheet slides away, then the stop starts (or doesn't). */
+function ArrivalAnswers() {
+  const { s, a } = useStore();
+  const closeThen = useSheetClose();
+  return (
+    <>
       <Button
         label="Yes, count it"
-        onPress={() => {
-          a.confirmArrival();
-          if (s.location === 'always') void askAlwaysOnce(a);
-        }}
+        onPress={() =>
+          closeThen(() => {
+            a.confirmArrival();
+            if (s.location === 'always') void askAlwaysOnce(a);
+          })
+        }
       />
-      <Button label="Not a stop" variant="text" onPress={a.cancelArrival} />
-    </SheetShell>
+      <Button label="Not a stop" variant="text" onPress={() => closeThen(a.cancelArrival)} />
+    </>
   );
 }
 
@@ -901,7 +975,7 @@ function LockScreen() {
       <LockWallpaper />
       <View style={styles.lock}>
         <Text style={styles.lockDate}>{lockDate(s.stop)}</Text>
-        <Text style={styles.lockClock}>{clockBare(s.now)}</Text>
+        <GlassClock text={clockBare(s.now)} />
         {/* iOS lays the Live Activity at the foot of the Lock Screen, with notifications under it. */}
         <View style={styles.lockStack}>
           {arrival ?? (content ? (
@@ -924,22 +998,36 @@ function LockScreen() {
 }
 
 /**
- * The Lock Screen's wallpaper: an original dusk gradient (no Apple wallpaper), dark enough that
- * the white clock and the Live Activity read as they do on iOS (Edward, 8 Dec: the flat grey
- * didn't look like a phone).
+ * iOS 26's Glass clock, checked against Apple's own Lock Screen shots (MacRumors, iOS 26 beta 6
+ * and 26.2): the numerals are clear glass, the wallpaper reading straight through them, with a
+ * bright rim catching light along their edges and a soft shadow under them so they float. Not
+ * frosted white paint. Built as layers: the shadow and rim, then the faint body over it.
  */
-function LockWallpaper() {
+function GlassClock({ text }: { text: string }) {
+  if (Platform.OS !== 'web') return <Text style={styles.lockClock}>{text}</Text>;
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      <LinearGradient
-        colors={['#0B1230', '#1E2457', '#4A3270', '#9A4F6E', '#D9895F']}
-        locations={[0, 0.38, 0.66, 0.86, 1]}
-        style={StyleSheet.absoluteFill}
-      />
-      <View style={styles.wallGlow} />
+    <View style={styles.clockBox} accessibilityRole="text" accessibilityLabel={text}>
+      <Text style={[styles.lockClock, styles.clockRim]} aria-hidden>
+        {text}
+      </Text>
+      <Text style={[styles.lockClock, styles.clockBody]} aria-hidden>
+        {text}
+      </Text>
     </View>
   );
 }
+
+/** The Lock Screen's wallpaper: Edward's pick (8 Dec), full bleed under the clock. */
+function LockWallpaper() {
+  return (
+    // Sized to the screen, not the photo: on the web the image laid out at its own 736 x 1472 and
+    // the screen showed a corner of it, about 2x too close (Edward, 8 Dec: cropped wrong).
+    <View style={[StyleSheet.absoluteFill, styles.wallBox]} pointerEvents="none">
+      <Image source={WALLPAPER} style={styles.wall} resizeMode="cover" />
+    </View>
+  );
+}
+const WALLPAPER = require('../../assets/lock-wallpaper.jpg');
 
 /** "Tuesday, December 8", as iOS writes the date over the clock. */
 function lockDate(stop: Stop): string {
@@ -989,7 +1077,7 @@ function SiriScreen() {
     <Pressable style={[StyleSheet.absoluteFill, styles.lockRoot]} onPress={a.closeSiri} accessibilityLabel="Close">
       <LinearGradient colors={[protoColor.lockTop, protoColor.lockBottom]} style={styles.lock}>
         <Text style={styles.lockDate}>{headerDate(s.stop, TODAY_LABEL)}</Text>
-        <Text style={styles.lockClock}>{clockBare(s.now)}</Text>
+        <GlassClock text={clockBare(s.now)} />
         <LockActivity
           top
           title={`Checked in · ${clock(s.stop.checkin ?? s.now)}`}
@@ -1033,7 +1121,11 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   keyboard: { width: '100%', maxHeight: '92%' },
   sheetScroll: { flexGrow: 0, flexShrink: 1 },
-  scrim: { backgroundColor: protoColor.scrim, zIndex: 40, justifyContent: 'flex-end' },
+  scrim: { zIndex: 40, justifyContent: 'flex-end' },
+  keepRoom: { opacity: 0 },
+  wallBox: { overflow: 'hidden' },
+  wall: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
+  dim: { backgroundColor: protoColor.scrim },
   sheet: {
     width: '100%',
     maxHeight: '100%',
@@ -1138,14 +1230,46 @@ const styles = StyleSheet.create({
   // iOS's Lock Screen type: the date over a large clock, both white. SF Pro on iPhone (the
   // system font); the web falls back to Inter Display, the nearest open face.
   lockDate: { fontFamily: LOCK_FONT, fontWeight: '600', fontSize: 21, color: 'rgba(255,255,255,0.86)' },
+  // iOS 26's clock is glass: the numerals are a clear, lightly frosted material with a bright
+  // edge, the wallpaper reading through them, not flat white paint (Edward, 8 Dec).
   lockClock: {
     fontFamily: LOCK_FONT,
     fontWeight: '700',
-    fontSize: 98,
-    lineHeight: 104,
-    letterSpacing: -2.5,
-    color: 'rgba(255,255,255,0.94)',
+    // iOS 26 sets the default clock across about three quarters of the screen.
+    fontSize: 138,
+    lineHeight: 144,
+    letterSpacing: -4,
+    textAlign: 'center',
+    color: 'rgba(255,255,255,0.9)',
     fontVariant: ['tabular-nums'],
+  },
+  clockBox: { alignSelf: 'stretch', alignItems: 'center', marginTop: -2 },
+  // The rim and the float: a thin light edge, a darker inner edge under it, and a soft shadow.
+  clockRim: {
+    color: 'rgba(255,255,255,0.06)',
+    ...(Platform.OS === 'web'
+      ? ({
+          WebkitTextStroke: '1.4px rgba(255,255,255,0.62)',
+          textShadow: '0 1px 0 rgba(255,255,255,0.18), 0 -1px 0 rgba(0,0,0,0.25), 0 10px 28px rgba(0,0,0,0.45)',
+        } as object)
+      : null),
+  },
+  // The body: almost clear, a little light at the top where glass catches the sky, the wallpaper
+  // showing through the middle.
+  clockBody: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    ...(Platform.OS === 'web'
+      ? ({
+          color: 'transparent',
+          backgroundImage:
+            'linear-gradient(160deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.14) 38%, rgba(255,255,255,0.06) 60%, rgba(255,255,255,0.22) 100%)',
+          WebkitBackgroundClip: 'text',
+          backgroundClip: 'text',
+        } as object)
+      : null),
   },
   lockStack: { marginTop: 'auto', marginBottom: 74, width: '100%', gap: 8 },
   lockCard: {
@@ -1163,8 +1287,15 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     borderCurve: 'continuous',
     overflow: 'hidden',
-    backgroundColor: 'rgba(30,30,36,0.6)',
-    ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(28px)', WebkitBackdropFilter: 'blur(28px)' } as object) : null),
+    // iOS 26's notification platter is glass: clear, softly blurred, with a light rim.
+    backgroundColor: 'rgba(255,255,255,0.10)',
+    ...(Platform.OS === 'web'
+      ? ({
+          backdropFilter: 'blur(22px) saturate(150%)',
+          WebkitBackdropFilter: 'blur(22px) saturate(150%)',
+          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.28), inset 0 0 0 1px rgba(255,255,255,0.12)',
+        } as object)
+      : null),
   },
   noteIcon: { width: 38, height: 38, borderRadius: 9, borderCurve: 'continuous' },
   noteText: { flex: 1, minWidth: 0 },

@@ -36,11 +36,17 @@ export default function EditRules() {
       footer={
         <>
           <Button label="Save rules" disabled={!ready} onPress={done} />
-          {ready ? null : (
-            <T v="bodyTiny" c={color.sub} style={{ textAlign: 'center' }}>
-              {`Answer all four to continue (${ALL.length - unset.size} of ${ALL.length})`}
-            </T>
-          )}
+          {/* The line keeps its room once all four are in, so the footer doesn't shrink and the
+              page above doesn't jump down a line (Edward, 8 Dec). */}
+          <T
+            v="bodyTiny"
+            c={color.sub}
+            style={{ textAlign: 'center', opacity: ready ? 0 : 1 }}
+            aria-hidden={ready || undefined}
+            accessibilityElementsHidden={ready}
+          >
+            {`Answer all four to continue (${ALL.length - unset.size} of ${ALL.length})`}
+          </T>
         </>
       }
     >

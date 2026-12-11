@@ -19,6 +19,7 @@ import { BackgroundSync } from '../state/BackgroundSync';
 import { LocationWatcher } from '../state/location';
 import { fontAssets, isDark } from '../theme/tokens';
 import { TITLES } from '../components/titles';
+import '../components/focusNoScroll';
 
 /**
  * Setup can't be skipped (P1 reached Claims without it, 24 Nov): until the name, the company and

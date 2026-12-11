@@ -27,3 +27,17 @@ export const settled = (s: SpringState, target: number) => Math.abs(s.x - target
 
 /** React Native's Animated.spring with the same constants (mass 1), for native. */
 export const SYSTEM_SPRING_RN = { stiffness: SYSTEM_SPRING.w ** 2, damping: 2 * SYSTEM_SPRING.z * SYSTEM_SPRING.w, mass: 1 };
+
+/**
+ * The same spring as an easing curve over SPRING_MS, for Animated.timing: the closed-form
+ * response of the system spring from rest, 0 to 1. Timing steps on every frame, where
+ * Animated.spring on the web stalled every third frame in recordings.
+ */
+export const SPRING_MS = 520;
+export function springEase(p: number): number {
+  const { w, z } = SYSTEM_SPRING;
+  const t = (p * SPRING_MS) / 1000;
+  const wd = w * Math.sqrt(1 - z * z);
+  const x = 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + ((z * w) / wd) * Math.sin(wd * t));
+  return p >= 1 ? 1 : x;
+}
