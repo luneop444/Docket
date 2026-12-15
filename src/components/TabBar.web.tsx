@@ -150,13 +150,18 @@ export function TabBar() {
   const geo = useRef({ tabW: 0, width: 0 });
   const liveRef = useRef(false);
   // The glass is live for the screen its picture was taken of.
-  const [, setLiveFor] = useState<string | null>(null);
+  const [liveFor, setLiveFor] = useState<string | null>(null);
   // Only ever for the screen that's showing. Holding the last screen's picture across a switch
   // showed that screen through the glass (leaving Today: its lime card, round the bar).
   // The glass runs whenever WebGL does. Until a screen's picture is in, it reads the plain page
   // colour (see blank), so the lens and the tabs in it always draw; the page's detail follows.
   const [glassOn, setGlassOn] = useState(false);
   const live = glassOn;
+  // The bar's own glass waits for this screen's picture. Till then the stand-in shows: the same
+  // tint, frost, edge and lift, its blur reading the real screen from the first frame. Drawing
+  // the WebGL glass over a plain colour first showed a flat bar for most of a second, then the
+  // glass popped in (Edward, 15 Dec: "loading in too slow, I want it there instantly").
+  const barLive = glassOn && liveFor === path;
   const blankIn = useRef(false);
   // The selected look is drawn by the pill's glass once its picture is in (tabsPicture.ts).
   const [tabsIn, setTabsIn] = useState(false);
@@ -654,8 +659,8 @@ export function TabBar() {
       <nav ref={barRef} style={S.nav} aria-label="Main">
         {/* The bar's glass, which stretches a little while the lens moves. */}
         {/* Its blur is only for the stand-in: under the live glass it would be redone on every frame of the stretch. */}
-        <div ref={barBgRef} style={live ? { ...S.bar, backdropFilter: 'none', WebkitBackdropFilter: 'none' } : S.bar}>
-          <canvas ref={barCv} aria-hidden style={{ ...S.cv, opacity: live ? 1 : 0 }} />
+        <div ref={barBgRef} style={barLive ? { ...S.bar, backdropFilter: 'none', WebkitBackdropFilter: 'none' } : S.bar}>
+          <canvas ref={barCv} aria-hidden style={{ ...S.cv, opacity: barLive ? 1 : 0 }} />
           <div ref={bloomRef} aria-hidden style={{ ...S.bloom, width: width * 3, background: bloomFill(width, tabW) }} />
           <div style={S.rim} />
         </div>
