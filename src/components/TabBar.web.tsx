@@ -508,9 +508,32 @@ export function TabBar() {
   useEffect(() => {
     let t: ReturnType<typeof setTimeout> | undefined;
     let watched: Element | null = null;
-    const mo = new MutationObserver(() => {
+    const mo = new MutationObserver((recs) => {
+      // What's behind the bar changed (a list re-sorted, a section opened): the picture is of
+      // the old screen from this moment. Drop to the stand-in at once, whose blur reads the real
+      // screen, so the bar changes with the page; the glass returns when the new picture is in
+      // (Edward, 15 Dec: "as soon as the page changes the nav bar should change too").
+      const bar = barRef.current, p = pic.current;
+      if (bar && p) {
+        const br = bar.getBoundingClientRect();
+        const behind = recs.some((r) => {
+          const e = r.target instanceof Element ? r.target : r.target.parentElement;
+          if (!e) return false;
+          const q = e.getBoundingClientRect();
+          return q.bottom > br.top - 40 && q.top < br.bottom + 40 && q.right > br.left && q.left < br.right;
+        });
+        if (behind) {
+          forget(p.p.el);
+          pic.current = null;
+          setLiveFor(null);
+          frame();
+        }
+      }
       clearTimeout(t);
-      t = setTimeout(() => document.dispatchEvent(new Event(CHANGE_EVENT)), 500);
+      t = setTimeout(() => {
+        document.dispatchEvent(new Event(CHANGE_EVENT));
+        if (!pic.current) takePicture.current();
+      }, 250);
     });
     const look = setInterval(() => {
       const el = pic.current?.p.el ?? null;
@@ -525,7 +548,7 @@ export function TabBar() {
       clearTimeout(t);
       mo.disconnect();
     };
-  }, []);
+  }, [frame]);
 
   // Every frame something moves: scrolling, and the pill's slide.
   useEffect(() => {
