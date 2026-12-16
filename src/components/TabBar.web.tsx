@@ -1,6 +1,6 @@
 import { router, usePathname } from 'expo-router';
 import { tapActiveTab } from './tabTop';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createGlass, type Glass } from './glassGL';
 import { needsYou, settlementDue } from '../logic/claims';
 import { useNow } from '../state/useNow';
@@ -13,6 +13,7 @@ import { forget, isStale, pictureFailure, pictureLeftOut, pictureNow, pictureOf,
 import { BEND, SPEC } from './glassPicture';
 import { TabCompaniesIcon, TabPaycheckIcon, TabTodayIcon } from './Icons';
 import { tabsPicture } from './tabsPicture';
+import { LIVE_GLASS, LiveGlassFilter } from './LiveGlassFilter.web';
 import { BAR_STRETCH, BLOOM, Lens, LENS_TALL } from './tabLens';
 
 export { mapData, scrollerUnder };
@@ -161,7 +162,12 @@ export function TabBar() {
   // tint, frost, edge and lift, its blur reading the real screen from the first frame. Drawing
   // the WebGL glass over a plain colour first showed a flat bar for most of a second, then the
   // glass popped in (Edward, 15 Dec: "loading in too slow, I want it there instantly").
-  const barLive = glassOn && liveFor === path;
+  const barLive = !LIVE_GLASS && glassOn && liveFor === path;
+  // Where the browser can bend the live page (Chromium), the bar and the resting pill are that
+  // glass: no picture to wait for, so they show a new screen the moment it's there. The shader
+  // still draws the pill while it moves (the lift, the magnifying), from the picture when one's in.
+  const fid = `lg${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const [liveMaps, setLiveMaps] = useState<{ bar: string; pill: string; w: number; tw: number } | null>(null);
   const blankIn = useRef(false);
   // The selected look is drawn by the pill's glass once its picture is in (tabsPicture.ts).
   const [tabsIn, setTabsIn] = useState(false);
@@ -186,6 +192,17 @@ export function TabBar() {
   }, []);
 
   const tabW = width ? (width - PAD * 2) / TABS.length : 0;
+  useEffect(() => {
+    if (!LIVE_GLASS || !width || !tabW) return;
+    let alive = true;
+    void Promise.all([lensMap(width, TAB_PILL), lensMap(tabW, PILL_H)]).then(([bar, pill]) => alive && setLiveMaps({ bar, pill, w: width, tw: tabW }));
+    return () => {
+      alive = false;
+    };
+  }, [width, tabW]);
+  const liveGlass = LIVE_GLASS && !!liveMaps && liveMaps.w === width;
+  // The shader's pill shows only while it moves, where the live glass is on.
+  const pillLive = live && (!liveGlass || moving);
   useLayoutEffect(() => {
     pathRef.current = path;
     geo.current = { tabW, width };
@@ -341,7 +358,7 @@ export function TabBar() {
     // Every frame, the bar too. Skipping it mid-switch (it only stretches) left the last screen
     // in the bar after a switch (Edward's recording, 4 Dec: Companies' logos under Claims):
     // Safari doesn't reliably keep a single WebGL frame, and can show the one before.
-    g.bar.draw({ ...base, outOrigin: [br.left, br.top], outSize: [br.width, br.height], bufSize: [nr.width, nr.height], isPill: false });
+    if (!LIVE_GLASS) g.bar.draw({ ...base, outOrigin: [br.left, br.top], outSize: [br.width, br.height], bufSize: [nr.width, nr.height], isPill: false });
     // The lens canvas sits lx, ly into its box in layout points; on screen that's scaled by zz.
     g.pill.draw({ ...base, outOrigin: [xr.left + lx * zz, xr.top + ly * zz], outSize: [tw * zz, LENS_CV_H * zz], bufSize: [tw, LENS_CV_H], isPill: true });
     // The content changed size (a section opened): its new picture comes once nothing scrolls.
@@ -682,7 +699,13 @@ export function TabBar() {
       <nav ref={barRef} style={S.nav} aria-label="Main">
         {/* The bar's glass, which stretches a little while the lens moves. */}
         {/* Its blur is only for the stand-in: under the live glass it would be redone on every frame of the stretch. */}
-        <div ref={barBgRef} style={barLive ? { ...S.bar, backdropFilter: 'none', WebkitBackdropFilter: 'none' } : S.bar}>
+        {liveGlass ? (
+          <>
+            <LiveGlassFilter id={`${fid}b`} w={width} h={TAB_PILL} map={liveMaps.bar} k={glassK(TAB_PILL)[0]} spec={SPEC} />
+            <LiveGlassFilter id={`${fid}p`} w={tabW} h={PILL_H} map={liveMaps.pill} k={glassK(PILL_H)[0]} />
+          </>
+        ) : null}
+        <div ref={barBgRef} style={liveGlass ? { ...S.bar, backdropFilter: `url(#${fid}b)`, WebkitBackdropFilter: `url(#${fid}b)` } : barLive ? { ...S.bar, backdropFilter: 'none', WebkitBackdropFilter: 'none' } : S.bar}>
           <canvas ref={barCv} aria-hidden style={{ ...S.cv, opacity: barLive ? 1 : 0 }} />
           <div ref={bloomRef} aria-hidden style={{ ...S.bloom, width: width * 3, background: bloomFill(width, tabW) }} />
           <div style={S.rim} />
@@ -717,13 +740,13 @@ export function TabBar() {
         </div>
         {/* The pill, and the lens it lifts into. Its canvas has room round the bar to stand out. */}
         <div ref={lensBoxRef} aria-hidden style={S.lensBox}>
-          <div ref={standRef} style={{ ...S.stand, opacity: live ? 0 : 1 }}>
+          <div ref={standRef} style={{ ...S.stand, opacity: pillLive ? 0 : 1, ...(liveGlass && !moving ? { backdropFilter: `url(#${fid}p)`, WebkitBackdropFilter: `url(#${fid}p)` } : null) }}>
             <div ref={standFillRef} style={S.standFill} />
           </div>
-          <canvas ref={pillCv} style={{ ...S.lensCv, width: tabW || 0, opacity: live ? 1 : 0 }} />
+          <canvas ref={pillCv} style={{ ...S.lensCv, width: tabW || 0, opacity: pillLive ? 1 : 0, ...(liveGlass ? { transition: 'none' } : null) }} />
         </div>
         {/* Every tab in its selected look, shown only inside the lens: colour comes on as it passes. */}
-        <div ref={selRef} aria-hidden style={live && tabsIn ? { ...S.selBox, visibility: 'hidden' } : S.selBox}>
+        <div ref={selRef} aria-hidden style={pillLive && tabsIn ? { ...S.selBox, visibility: 'hidden' } : S.selBox}>
           <div style={S.selRow}>
             {TABS.map(({ href, label, Icon }) => (
               <span key={href} style={S.tab}>
