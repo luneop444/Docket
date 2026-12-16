@@ -199,6 +199,18 @@ function freeWords(m: number): string {
   return dur(m);
 }
 
+/**
+ * Where the arrival time came from. Once you've changed it, it isn't your location's any more:
+ * the row says what the location had, as Your times does while you turn the wheel. It read
+ * "From your location" beside a time the driver had set.
+ */
+function arrivedFrom(stop: Stop, arrive: number, at: (m: number) => string): string {
+  const loc = stop.edited?.arrive;
+  if (loc == null || loc === arrive) return 'From your location';
+  const sameDay = Math.floor(loc / 1440) === Math.floor(arrive / 1440);
+  return `Location said ${sameDay ? clock(((loc % 1440) + 1440) % 1440) : at(loc)}`;
+}
+
 /** Events for the At the dock timeline (Figma C3), in display order. */
 export function dockTimeline(stop: Stop, now: number, rules: Rules): DockEvent[] {
   const arrive = stop.arrive ?? now;
@@ -208,7 +220,7 @@ export function dockTimeline(stop: Stop, now: number, rules: Rules): DockEvent[]
   const at = stopTime(stop, now);
   // `when` is the minute it happened; only done events have one, and they're listed in that order.
   const events: (Omit<DockEvent, 'segment'> & { when?: number })[] = [
-    { title: 'Arrived at gate', detail: 'From your location', time: at(arrive), state: 'done', icon: 'pin', when: arrive },
+    { title: 'Arrived at gate', detail: arrivedFrom(stop, arrive, at), time: at(arrive), state: 'done', icon: 'pin', when: arrive },
   ];
   if (fromAppt) {
     const reached = now >= apptOf(stop);

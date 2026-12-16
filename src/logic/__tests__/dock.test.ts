@@ -17,6 +17,18 @@ describe('dockTimeline (Figma C3 Timeline / Event states)', () => {
     expect(ev[4].segment).toBe('none');
   });
 
+  it('an arrival you changed says what the location had, not that it came from it', () => {
+    const st = atDock({ arrive: t(13, 12) });
+    expect(dockTimeline(st, t(14, 30), defaultRules)[0].detail).toBe('From your location');
+    const fixed = applyFix(st, { arrive: t(13, 5), leave: null, brk: 0, checkin: null });
+    const row = dockTimeline(fixed, t(14, 30), defaultRules)[0];
+    expect(row.time).toBe('1:05 PM');
+    expect(row.detail).toBe('Location said 1:12 PM');
+    // Turned back to the location's own time, it is the location's again.
+    const back = applyFix(fixed, { arrive: t(13, 12), leave: null, brk: 0, checkin: null });
+    expect(dockTimeline(back, t(14, 30), defaultRules)[0].detail).toBe('From your location');
+  });
+
   it('after check-in, free time ends is the one lit point', () => {
     const ev = dockTimeline(atDock({ checkin: t(13, 49) }), t(14, 30), defaultRules);
     expect(ev.map((e) => e.state)).toEqual(['done', 'done', 'done', 'current', 'upcoming']);

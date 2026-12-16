@@ -64,6 +64,9 @@ export function TimesEditor({ from }: { from: Rect }) {
   const { top, footerBottom } = useInsets();
   const [draft, setDraft] = useState<FixDraft>(() => ({ arrive: st.arrive ?? s.now, leave: st.leave, brk: st.brk || 0, checkin: st.checkin }));
   const [open, setOpen] = useState<Open>(null);
+  // The height of the row the card doesn't have (Add a break, or the break): 48 and 68 as laid
+  // out, then as measured.
+  const [extraH] = useState(() => new Animated.Value(st.brk ? 68 : 48));
   const [sure, setSure] = useState(false);
   // Up and still: only then is the glass built, so its work never lands mid-motion.
   const [up, setUp] = useState(false);
@@ -101,11 +104,17 @@ export function TimesEditor({ from }: { from: Rect }) {
   }, [box != null]);
 
   const close = (save: boolean) => {
-    if (save) a.saveTimes(draft);
-    else tick();
+    const saved = save && a.saveTimes(draft);
+    if (!save) tick();
     setOpen(null);
-    // The glass goes first, then the flat card shape shrinks back into the card.
-    Animated.timing(glassIn, { toValue: 0, duration: reduce ? 0 : 140, easing: Easing.in(Easing.quad), useNativeDriver: false }).start(() => grow(0, a.closeTimes));
+    // The glass goes first, then the flat card shape shrinks back into the card. "Times saved"
+    // comes once it's there: said at the tap, it sat on Done while Done was still on screen.
+    Animated.timing(glassIn, { toValue: 0, duration: reduce ? 0 : 140, easing: Easing.in(Easing.quad), useNativeDriver: false }).start(() =>
+      grow(0, () => {
+        a.closeTimes();
+        if (saved) a.timesSaved();
+      }),
+    );
   };
   // Android's back closes it, keeping what you set, like Done.
   useEffect(() => {
@@ -273,6 +282,20 @@ export function TimesEditor({ from }: { from: Rect }) {
     }
   });
   if (brkAt === events.length) rows.push(breakRow);
+  // The break's row is the one row the card doesn't have. Put in at full size from the start,
+  // it pushed "Detention" 48 down on the first frame and let it jump back on the last. So the
+  // rows under it start where the card has them and make room as the card grows (a transform,
+  // off the row's own height: its wheel resizes it, and that mustn't re-render the list), and
+  // the row itself comes in once there's room.
+  const cut = rows.indexOf(breakRow);
+  const tailY = Animated.multiply(extraH, p.interpolate({ inputRange: [0, 1], outputRange: [-1, 0] }));
+  // From 0.7: before that the rows under it haven't cleared its plus and its words.
+  const extraIn = p.interpolate({ inputRange: [0.7, 1], outputRange: [0, 1], extrapolate: 'clamp' });
+  // At rest it's the card you see, not this copy of it: the copy shows from the first moment it
+  // moves and is gone the moment it's back. (Nearly clear rather than clear, so the browser has
+  // drawn its light once before it shows: at 3x its first drawing came out unmasked, a flash
+  // of lime down both sides for a frame.)
+  const on = p.interpolate({ inputRange: [0, 0.001], outputRange: [0.01, 1], extrapolate: 'clamp' });
 
   // How it grows (Edward, 3 Dec: still choppy on the phone). Growing its real size re-laid out every
   // row each frame; a clip-path window and a live blur made Safari re-blur the whole screen each
@@ -289,8 +312,15 @@ export function TimesEditor({ from }: { from: Rect }) {
   const footPad = Math.max(H - (T.y + T.h) + 20, footerBottom + 8);
   const rowsY = p.interpolate({ inputRange: [0, 1], outputRange: [R.y + REST_TOP - listTop, 0] });
   const restHead = p.interpolate({ inputRange: [0, 0.25], outputRange: [1, 0], extrapolate: 'clamp' });
-  const fullHead = p.interpolate({ inputRange: [0.45, 1], outputRange: [0, 1], extrapolate: 'clamp' });
   const late = p.interpolate({ inputRange: [0.6, 1], outputRange: [0, 1], extrapolate: 'clamp' });
+  // Both heads ride with the card, so neither is ever over anything but the card. The card's own
+  // line stays where it is over the rows (it stood still while they slid up under it: "Your
+  // times" lay across "Arrived at gate" for the last of the way back). The title keeps its place
+  // under the card's top edge (it stood at the top of the screen from the start, over the page's
+  // date, while the card was still on its way up), and comes in once it's clear of the rows.
+  const restX = p.interpolate({ inputRange: [0, 1], outputRange: [0, -x0] });
+  const restY = p.interpolate({ inputRange: [0, 1], outputRange: [0, listTop - (R.y + REST_TOP)] });
+  const headY = p.interpolate({ inputRange: [0, 1], outputRange: [R.y - T.y, 0] });
   // Native: the glass shows through as it grows, as before.
   const glass = p.interpolate({ inputRange: [0.1, 0.6], outputRange: [0, 1], extrapolate: 'clamp' });
   const slab = p.interpolate({ inputRange: [0, 0.1, 0.6], outputRange: [1, 1, 0], extrapolate: 'clamp' });
@@ -362,9 +392,9 @@ export function TimesEditor({ from }: { from: Rect }) {
     : null;
 
   return (
-    <View
+    <Animated.View
       ref={root}
-      style={StyleSheet.absoluteFill}
+      style={[StyleSheet.absoluteFill, { opacity: on }]}
       onLayout={(e) => (box ? null : measure(e.nativeEvent.layout.width, e.nativeEvent.layout.height))}
       accessibilityViewIsModal
     >
@@ -401,13 +431,13 @@ export function TimesEditor({ from }: { from: Rect }) {
         )}
 
         {/* The card's own line, where the card had it, fading as it grows. */}
-        <Animated.View pointerEvents="none" style={[styles.restHead, { top: R.y + 20, left: R.x + 20, width: Math.max(0, R.w - 40), opacity: restHead }]}>
+        <Animated.View pointerEvents="none" style={[styles.restHead, { top: R.y + 20, left: R.x + 20, width: Math.max(0, R.w - 40), opacity: restHead, transform: [{ translateX: restX }, { translateY: restY }] }]}>
           <Text style={[type.labelSmall, { color: color.sub }]}>Your times</Text>
           <GlassEditPill />
         </Animated.View>
 
         {/* Full screen: the title, and what your change does. Done is at the foot. */}
-        <Animated.View style={[styles.fullHead, { top: headTop, opacity: fullHead }]} pointerEvents={box ? 'box-none' : 'none'}>
+        <Animated.View style={[styles.fullHead, { top: headTop, opacity: late, transform: [{ translateY: headY }] }]} pointerEvents={box ? 'box-none' : 'none'}>
           <View style={styles.titleRow}>
             <Text style={[type.h2, { color: color.ink }]} accessibilityRole="header">
               Your times
@@ -426,7 +456,11 @@ export function TimesEditor({ from }: { from: Rect }) {
             contentContainerStyle={styles.list}
             showsVerticalScrollIndicator={false}
           >
-            {rows}
+            {rows.slice(0, cut)}
+            <Animated.View style={{ opacity: extraIn }} onLayout={(e) => extraH.setValue(e.nativeEvent.layout.height)}>
+              {breakRow}
+            </Animated.View>
+            <Animated.View style={{ transform: [{ translateY: tailY }] }}>{rows.slice(cut + 1)}</Animated.View>
           </ScrollView>
         </Animated.View>
 
@@ -460,7 +494,7 @@ export function TimesEditor({ from }: { from: Rect }) {
         </Animated.View>
         </Animated.View>
       </Animated.View>
-    </View>
+    </Animated.View>
   );
 }
 
