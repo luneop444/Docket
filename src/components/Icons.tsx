@@ -187,3 +187,4 @@ export const TabPaycheckIcon = ({ on, c, cut }: TabP) =>
 
 export const TabCompaniesIcon = ({ on, c, cut }: TabP) =>
   sf(on ? 'building.2.fill' : 'building.2', 'regular', c ?? color.ink, 24);
+

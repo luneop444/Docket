@@ -6,6 +6,7 @@ import { color, device, fontFamily, protoColor } from '../theme/tokens';
 import { FrameContext } from './Chrome';
 import { Battery, SignalBars } from './Icons';
 import { useWheelToPhone } from './wheelToPhone';
+import { WATCH, WatchFace } from './WatchFace';
 
 /** At this window width and up we're on a computer: draw the phone frame. */
 const DESKTOP_MIN_WIDTH = 761;
@@ -31,8 +32,10 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
   }
 
   // Shrink to fit short or narrow laptop screens, keeping the iPhone shape.
-  const showAside = width >= device.width + GAP + ASIDE_WIDTH + 64;
-  const contentW = device.width + 22 + (showAside ? GAP + ASIDE_WIDTH : 0);
+  // The watch sits between the phone and the notes, at about its true size beside the phone.
+  const watchW = WATCH.width + 24 + GAP;
+  const showAside = width >= device.width + watchW + GAP + ASIDE_WIDTH + 64;
+  const contentW = device.width + 22 + watchW + (showAside ? GAP + ASIDE_WIDTH : 0);
   const scale = Math.min(1, (height - 48) / (device.height + 22), (width - 32) / contentW);
 
   return (
@@ -43,6 +46,7 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
             {children}
             <StatusBarFake />
           </View>
+          <WatchFace />
           {showAside ? <Aside /> : null}
         </View>
       </View>
