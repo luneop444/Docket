@@ -458,7 +458,8 @@ function ClaimRow({ c }: { c: Claim }) {
   const w = stageWords(c);
   return (
     <View style={styles.claim} accessible accessibilityLabel={`${c.load.name}, ${w.chip}, ${money(c.left)}`}>
-      <T v="bodyStrong" numberOfLines={1}>
+      {/* Two lines, as watchOS lists wrap: one cut "Keystone Cold St…" (the watch film, Dec 17). */}
+      <T v="bodyStrong" numberOfLines={2}>
         {c.load.name}
       </T>
       <View style={styles.claimLine}>
