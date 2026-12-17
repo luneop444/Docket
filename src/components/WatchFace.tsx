@@ -1,6 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
-import type { SFSymbol } from 'expo-symbols';
 import { needsYou, stageWords } from '../logic/claims';
 import { clock, clockBare, dur, money, rateShort } from '../logic/format';
 import { placeOf, watchedStop } from '../logic/state';
@@ -8,38 +7,46 @@ import { dockTimeline, stopCalc, stopTime } from '../logic/stop';
 import { useStore } from '../state/AppStore';
 import { currentClaimId } from '../state/currentClaim';
 import { useClaims } from '../state/useClaims';
-import { color, fontFamily } from '../theme/tokens';
-import { Sym } from './Icons';
+import { color, radius, type } from '../theme/tokens';
+import { LinearGradient } from 'expo-linear-gradient';
+import { RollText } from './RollText';
+import { GlowCard } from './Slab';
+import { TimelineEventRow } from './Timeline';
+import { Button, Gap, T } from './ui';
 
 /**
  * Docket on Apple Watch, beside the phone in the laptop frame: the same store, so a tap on either
  * shows on both, as the watch app and the iPhone app share one stop.
  *
- * Built to Apple's watchOS specs, not guessed:
- * - Screen: Series 11 46mm, 208 x 248 pt (416 x 496 px). Drawn at 1 pt to 1 px beside the 393 pt
- *   phone, which is about true to size (both near 6 pt a millimetre).
- * - Type: the 46mm default Dynamic Type size, xLarge: big figure 40 (Large Title), headline and
- *   body 17, footnote 15 (Caption 2) and 14 (Footnote 1). Nothing under 12, the watchOS minimum.
- * - Layout: a vertical page view the Digital Crown scrolls through, its page dots by the Crown;
- *   the app's title top left in the app's tint colour (Docket's lime) and the time top right,
- *   content aligned to the title's leading edge; black behind everything (OLED).
- * - Controls: at most one full-width capsule and one text button on a page (HIG: no more than
- *   two text buttons side by side, and a watch is for one quick action).
- * Docket's own type, colours and SF Symbols, as on the phone. Sending a claim stays on the
- * iPhone: it attaches the claim sheet and opens your text app, which a watch can't do well.
+ * Docket's design system, not a watch look of its own: its type tokens, its Button, its liquid
+ * timeline rows (TimelineEventRow, with their flow and pour), its lit GlowCard for money, its
+ * rolling figures and its colours. Sized to watchOS:
+ * - Screen: Series 11 46mm, 208 x 248 pt (416 x 496 px), drawn 1 pt to 1 px beside the 393 pt
+ *   phone, about true to size (both near 6 pt a millimetre).
+ * - Text: no token under 13 (watchOS minimum 12).
+ * - Layout: a vertical page view the Digital Crown scrolls, its page dots by the Crown; a page
+ *   taller than the screen scrolls first, then the Crown moves on. The page's title top left, the
+ *   time top right. Black behind everything: on the watch's OLED it melts into the bezel, where
+ *   the phone's #151515 would show the screen's edge as a grey frame.
+ * - One button a page: a watch is for one quick action.
+ * Sending a claim stays on the iPhone: it attaches the claim sheet and opens your text app.
  */
 const W = 208;
 const H = 248;
 const PAD = 12;
 const TOP = 40;
-const PAGES = ['Docket', 'Timeline', 'Claims'] as const;
 
 export const WATCH = { width: W, height: H } as const;
 
 export function WatchFace() {
+  const { s } = useStore();
   const [page, setPage] = useState(0);
   const scroll = useRef<ScrollViewInstance | null>(null);
   const go = (p: number) => scroll.current?.scrollTo({ y: p * H, animated: true });
+  const atStop = s.stop.phase !== 'idle';
+  // The title says what the page is: the stop's place (short, so it fits by the time), Your times
+  // (the phone card's own head), Claims (the phone tab's).
+  const titles = [atStop ? placeOf(s.load).short : 'Today', 'Your times', 'Claims'];
   return (
     <View style={styles.case} accessibilityLabel="Docket on Apple Watch">
       <View style={styles.screen}>
@@ -54,45 +61,55 @@ export function WatchFace() {
           <Page>
             <Now />
           </Page>
-          <Page>
-            <TimelinePage />
+          <Page tall>
+            <TimesPage />
           </Page>
-          <Page>
+          <Page tall>
             <ClaimsPage />
           </Page>
         </ScrollView>
-        <ScreenGlow page={page} />
-        <Header title={PAGES[page] ?? 'Docket'} />
-        <Dots page={page} go={go} />
+        <Header title={titles[page] ?? titles[0]} />
+        <Dots page={page} n={titles.length} go={go} />
       </View>
-      {/* The Digital Crown and the side button, as hardware: the Crown takes you back to the top. */}
+      {/* The Digital Crown and the side button: pressing the Crown goes back to the first page. */}
       <Pressable accessibilityRole="button" accessibilityLabel="Digital Crown: back to the first page" onPress={() => go(0)} style={styles.crown} />
       <View style={styles.side} />
     </View>
   );
 }
 
-function Page({ children }: { children: ReactNode }) {
-  return <View style={styles.page}>{children}</View>;
+/** A page: the screen's height. `tall`: its own scroll, for content longer than the screen. */
+function Page({ children, tall }: { children: ReactNode; tall?: boolean }) {
+  if (!tall) return <View style={[styles.page, styles.pagePad]}>{children}</View>;
+  return (
+    <View style={styles.page}>
+      <ScrollView nestedScrollEnabled showsVerticalScrollIndicator={false} contentContainerStyle={styles.pagePadTall}>
+        {children}
+      </ScrollView>
+    </View>
+  );
 }
 
-/** The app's title in its tint colour, top left; the time top right, as watchOS draws them. */
 function Header({ title }: { title: string }) {
   const { s } = useStore();
   return (
     <View style={styles.header} pointerEvents="none">
-      <Text style={styles.title}>{title}</Text>
-      <Text style={styles.time}>{clockBare(s.now)}</Text>
+      {/* Content scrolling up fades out under the title, as watchOS fades it under its bar. */}
+      <LinearGradient colors={['#000000', 'rgba(0,0,0,0)']} style={styles.headerFade} />
+      <Text style={[type.bodyStrong, styles.title]} numberOfLines={1}>
+        {title}
+      </Text>
+      <Text style={[type.bodyStrong, styles.tabular, { color: color.ink }]}>{clockBare(s.now)}</Text>
     </View>
   );
 }
 
 /** The page dots by the Crown, as watchOS shows a vertical page view. */
-function Dots({ page, go }: { page: number; go: (p: number) => void }) {
+function Dots({ page, n, go }: { page: number; n: number; go: (p: number) => void }) {
   return (
     <View style={styles.dots}>
-      {PAGES.map((p, i) => (
-        <Pressable key={p} accessibilityRole="button" accessibilityLabel={p} onPress={() => go(i)} hitSlop={4}>
+      {Array.from({ length: n }, (_, i) => (
+        <Pressable key={i} accessibilityRole="button" accessibilityLabel={`Page ${i + 1}`} onPress={() => go(i)} hitSlop={4}>
           <View style={[styles.dot, i === page && styles.dotOn]} />
         </Pressable>
       ))}
@@ -100,72 +117,135 @@ function Dots({ page, go }: { page: number; go: (p: number) => void }) {
   );
 }
 
-/* ---------- page 1: the stop ---------- */
+/* ---------- page 1: the stop, as Today ---------- */
 
 function Now() {
   const { s, a } = useStore();
   const st = s.stop;
-  const place = placeOf(s.load);
 
   if (st.phase === 'arriving') {
+    // The phone's arrival sheet, in its words, with its two answers.
     return (
-      <Col>
-        <Small>{place.name}</Small>
-        <Big17>Loading or unloading here?</Big17>
-        <Small>{`Counts from ${clock(st.arrive ?? s.now)}`}</Small>
-        <Fill />
-        <WButton label="Yes, count it" onPress={() => { a.hideArrival(null); a.confirmArrival(); }} />
-        <WButton label="Not a stop" text onPress={a.cancelArrival} />
-      </Col>
+      <View style={styles.fill}>
+        <T v="bodyStrong">Loading or unloading here?</T>
+        <Gap h={4} />
+        <T v="bodySmall">{`Parked 30 min. Your wait counts from ${clock(st.arrive ?? s.now)}.`}</T>
+        <View style={styles.fill} />
+        <Button label="Yes, count it" small onPress={() => { a.hideArrival(null); a.confirmArrival(); }} />
+        <Button label="Not a stop" variant="text" small style={styles.textBtn} onPress={a.cancelArrival} />
+      </View>
     );
   }
 
-  if (st.phase === 'dock') {
-    const c = stopCalc(st, s.now, s.rules);
-    const at = stopTime(st, s.now);
-    const paid = s.now >= c.freeEnd;
-    const waited = s.now - (st.arrive ?? s.now);
-    const canCheckIn = dockTimeline(st, s.now, s.rules).some((e) => e.canCheckIn);
-    return (
-      <Col>
-        <Small numberOfLines={1}>{place.name}</Small>
-        <View accessible accessibilityRole="timer" accessibilityLabel={paid ? `${money(c.owed)} owed. Waited ${dur(waited)}.` : `Waited ${dur(waited)}. Detention starts ${at(c.freeEnd)}.`}>
-          <Text style={styles.label}>{paid ? `Detention · ${rateShort(s.rules.rate)}` : 'Waited'}</Text>
-          {paid ? <Text style={styles.figure}>{money(c.owed)}</Text> : <WaitFigure text={dur(waited)} />}
-          <Text style={styles.label}>{paid ? `Waited ${dur(waited)}` : `Detention starts ${at(c.freeEnd)}`}</Text>
-        </View>
-        <Fill />
-        {canCheckIn ? <WButton label="I checked in" onPress={a.checkIn} /> : st.live ? <WButton label="I left" onPress={() => a.leave()} /> : null}
-      </Col>
-    );
-  }
-
+  if (st.phase === 'dock') return <AtTheDock />;
   if (st.phase === 'left' || st.phase === 'logged') return <Finished />;
 
-  // Between stops.
+  // Between stops: Today's no-stop states, headline and one line, as on the phone.
   const next = watchedStop(s.load);
   if (next) {
     return (
-      <Col>
-        <Small>Next stop</Small>
-        <Big17>{next.name}</Big17>
-        <Small>{`Appointment ${clock(next.at)}`}</Small>
-        <Fill />
-        <WButton label="I’m here" onPress={() => a.arriveNow()} />
-      </Col>
+      <View style={styles.fill}>
+        <T v="bodySmall">Next stop</T>
+        <Gap h={4} />
+        <T v="bodyStrong">{next.name}</T>
+        <T v="bodySmall">{`${next.kind}, appointment ${clock(next.at)}`}</T>
+        <View style={styles.fill} />
+        <Button label="I’m here" small onPress={() => a.arriveNow()} />
+      </View>
     );
   }
   const watching = s.location === 'always' && s.rules.start !== 'appt';
+  const off = s.location == null;
   return (
-    <Col>
-      <Sym name={watching ? 'location.fill' : 'location'} c={watching ? color.signal : color.sub} size={20} />
-      <View style={{ height: 8 }} />
-      <Big17>{watching ? 'Watching for your next stop' : s.location == null ? 'Location is off' : 'No stop right now'}</Big17>
-      <Small>{watching ? 'When you park, Docket asks if you’re loading.' : 'Set it up in Docket on your iPhone.'}</Small>
-    </Col>
+    <View style={styles.fill}>
+      <T v="bodyStrong">{watching ? 'Watching for your next stop' : off ? 'Location is off' : 'No stop right now'}</T>
+      <Gap h={6} />
+      <T v="bodySmall">
+        {watching ? 'When you park, Docket asks if you’re loading.' : off ? 'Turn it on in Docket on your iPhone.' : 'Add today’s load in Docket on your iPhone.'}
+      </T>
+    </View>
   );
 }
 
+/**
+ * At the dock, centred as on the phone. Free time: how long you've waited (rolling digits, units
+ * smaller) and when detention starts. Detention: the money in the lit card, the phone's lime for
+ * paid, with the wait under it.
+ */
+function AtTheDock() {
+  const { s, a } = useStore();
+  const st = s.stop;
+  const c = stopCalc(st, s.now, s.rules);
+  const at = stopTime(st, s.now);
+  const paid = s.now >= c.freeEnd;
+  const waited = s.now - (st.arrive ?? s.now);
+  const canCheckIn = dockTimeline(st, s.now, s.rules).some((e) => e.canCheckIn);
+  return (
+    <View style={styles.fill}>
+      {paid ? (
+        <GlowCard style={styles.amountCard}>
+          <View
+            accessible
+            accessibilityRole="timer"
+            accessibilityLabel={`Detention since ${at(c.freeEnd)} at ${rateShort(s.rules.rate)}: ${money(c.owed)} so far. Waited ${dur(waited)}.`}
+            style={styles.centre}
+          >
+            <T v="bodySmall">{`Since ${at(c.freeEnd)} · ${rateShort(s.rules.rate)}`}</T>
+            <Money v={c.owed} />
+            <T v="bodySmall">{`Waited ${dur(waited)}`}</T>
+          </View>
+        </GlowCard>
+      ) : (
+        <View
+          accessible
+          accessibilityRole="timer"
+          accessibilityLabel={`Waited ${dur(waited)}. Detention starts ${at(c.freeEnd)}.`}
+          style={[styles.centre, styles.freeFigure]}
+        >
+          <T v="bodySmall">Waited</T>
+          <Gap h={6} />
+          <WaitFigure min={waited} />
+          <Gap h={12} />
+          <T v="bodySmall">{`Detention starts ${at(c.freeEnd)}`}</T>
+        </View>
+      )}
+      <View style={styles.fill} />
+      {canCheckIn ? <Button label="I checked in" small onPress={a.checkIn} /> : st.live ? <Button label="I left" small onPress={() => a.leave()} /> : null}
+    </View>
+  );
+}
+
+/** "1h 12m" as Today sets it: the digits roll, the units smaller on their baseline. */
+function WaitFigure({ min }: { min: number }) {
+  const m = Math.max(0, Math.floor(min));
+  const h = Math.floor(m / 60);
+  const mm = h ? String(m % 60).padStart(2, '0') : String(m);
+  const digits = [type.numberL, styles.tabular, { color: color.ink }];
+  return (
+    <View style={styles.figureRow}>
+      {h ? (
+        <>
+          <RollText text={String(h)} style={digits} />
+          <Text style={styles.unit}>h </Text>
+        </>
+      ) : null}
+      <RollText text={mm} style={digits} />
+      <Text style={styles.unit}>m</Text>
+    </View>
+  );
+}
+
+/**
+ * Money in the lit card, rolling as on the phone, at Number/L, or Number/M from $1,000 up: the
+ * card's inside is 156 wide, and "$1,234.56" at 48 is wider. `small`: Number/M always.
+ */
+function Money({ v, small }: { v: number; small?: boolean }) {
+  const text = money(v);
+  const big = !small && text.length <= 7;
+  return <RollText text={text} style={[big ? type.numberL : type.numberM, styles.tabular, styles.ink]} />;
+}
+
+/** Just left: the amount in the lit card, as the phone's summary, and what's next, on the iPhone. */
 function Finished() {
   const { s, a } = useStore();
   const st = s.stop;
@@ -178,167 +258,124 @@ function Finished() {
     st.phase === 'left'
       ? nothing
         ? null
-        : 'Add your BOL on your iPhone'
+        : 'Add your BOL on your iPhone.'
       : claim?.stage === 'unsent'
-        ? 'Send the claim from your iPhone'
+        ? 'Send the claim from your iPhone.'
         : claim
-          ? stageWords(claim).note
+          ? `${stageWords(claim).note}.`
           : null;
   return (
-    <Col>
-      <Small numberOfLines={1}>{placeOf(s.load).name}</Small>
-      <Small numberOfLines={1}>{`${at(st.arrive ?? s.now)} – ${at(st.leave ?? s.now)}`}</Small>
-      <Text style={styles.label}>{nothing ? 'Done inside free time' : 'Detention owed'}</Text>
-      <Text style={[styles.figure, !nothing && styles.lime]}>{money(c.owed)}</Text>
-      {next ? <Small>{next}</Small> : null}
-      <Fill />
-      {st.phase === 'left' && nothing ? <WButton label="Done" onPress={a.finishStop} /> : null}
-    </Col>
-  );
-}
-
-/** "1h 12m" as the phone sets it: the digits big, the units smaller, so the digits are what's read. */
-function WaitFigure({ text }: { text: string }) {
-  const parts = text.split(/(\d+)/).filter(Boolean);
-  return (
-    <Text style={styles.figure}>
-      {parts.map((x, i) => (/\d/.test(x) ? x : <Text key={i} style={styles.unit}>{x.trim()}{i < parts.length - 1 ? ' ' : ''}</Text>))}
-    </Text>
-  );
-}
-
-/* ---------- page 2: the stop's timeline ---------- */
-
-const ICON: Record<string, SFSymbol> = {
-  pin: 'mappin',
-  clock: 'clock',
-  check: 'checkmark',
-  hourglass: 'hourglass',
-  dollar: 'dollarsign',
-  doc: 'doc.text',
-};
-const WEIGHT: Record<string, 'semibold' | 'regular' | 'bold' | 'medium'> = {
-  pin: 'semibold',
-  clock: 'regular',
-  check: 'bold',
-  hourglass: 'bold',
-  dollar: 'bold',
-  doc: 'regular',
-};
-
-function TimelinePage() {
-  const { s } = useStore();
-  const st = s.stop;
-  if (st.phase !== 'dock') {
-    return (
-      <Col>
-        <Big17>No stop on the clock</Big17>
-        <Small>Your stop’s times show here once you’re at the dock.</Small>
-      </Col>
-    );
-  }
-  const rows = dockTimeline(st, s.now, s.rules);
-  return (
-    <View style={styles.rows}>
-      {rows.map((e, i) => {
-        const on = e.state === 'current';
-        const done = e.state === 'done';
-        return (
-          <View key={e.title} style={styles.tRow}>
-            <View style={styles.rail}>
-              <View style={[styles.node, done && styles.nodeDone, on && styles.nodeOn]}>
-                <Sym name={ICON[e.icon]} w={WEIGHT[e.icon]} c={done || on ? color.onSignal : color.sub} size={9} />
-              </View>
-              {i < rows.length - 1 ? <View style={[styles.seg, e.segment === 'past' && styles.segPast]} /> : null}
-            </View>
-            <View style={styles.tText}>
-              <Text style={[styles.tTitle, !done && !on && styles.dim]} numberOfLines={1}>{e.title}</Text>
-              {!e.canCheckIn && e.time ? (
-                <Text style={styles.tTime}>{e.time.replace(/ (AM|PM)$/, '')}</Text>
-              ) : null}
-            </View>
-          </View>
-        );
-      })}
+    <View style={styles.fill}>
+      <GlowCard tone={nothing ? 'plain' : 'lit'} style={styles.amountCard}>
+        <View style={styles.centre}>
+          <T v="bodySmall">{nothing ? 'Done inside free time' : 'Detention owed'}</T>
+          <Money v={c.owed} />
+          <T v="bodySmall">{`${at(st.arrive ?? s.now)} – ${at(st.leave ?? s.now)}`}</T>
+        </View>
+      </GlowCard>
+      {next ? (
+        <>
+          <Gap h={10} />
+          <T v="bodySmall" style={styles.centreText}>
+            {next}
+          </T>
+        </>
+      ) : null}
+      <View style={styles.fill} />
+      {st.phase === 'left' && nothing ? <Button label="Done" small onPress={a.finishStop} /> : null}
     </View>
   );
 }
 
-/* ---------- page 3: claims that need you ---------- */
-
-function ClaimsPage() {
-  const claims = useClaims();
-  const mine = claims.filter(needsYou);
-  const owed = claims.filter((c) => c.stage !== 'paid').reduce((t, c) => t + c.left, 0);
-  return (
-    <Col>
-      <Text style={styles.label}>Owed to you</Text>
-      <Text style={[styles.figure, styles.figureSm]}>{money(owed)}</Text>
-      <View style={{ height: 8 }} />
-      {mine.length ? (
-        mine.slice(0, 2).map((c) => (
-          <View key={c.id} style={styles.claim}>
-            <Text style={styles.claimName} numberOfLines={1}>{c.load.name}</Text>
-            <View style={styles.claimTop}>
-              <Text style={styles.claimChip} numberOfLines={1}>{stageWords(c).chip}</Text>
-              <Text style={styles.claimMoney}>{money(c.left)}</Text>
-            </View>
-          </View>
-        ))
-      ) : (
-        <Small>Nothing needs you right now.</Small>
-      )}
-      {mine.length > 2 ? <Small>{`${mine.length - 2} more on your iPhone`}</Small> : null}
-    </Col>
-  );
-}
-
-/* ---------- pieces ---------- */
-
-function Col({ children }: { children: ReactNode }) {
-  return <View style={styles.col}>{children}</View>;
-}
-const Fill = () => <View style={{ flex: 1 }} />;
-
-function Small({ children, numberOfLines }: { children: ReactNode; numberOfLines?: number }) {
-  return (
-    <Text style={styles.small} numberOfLines={numberOfLines}>
-      {children}
-    </Text>
-  );
-}
-function Big17({ children }: { children: ReactNode }) {
-  return <Text style={styles.body}>{children}</Text>;
-}
-
-/** A watch button: a full-width capsule (Docket's primary, white on black), or a text button. */
-function WButton({ label, onPress, text }: { label: string; onPress: () => void; text?: boolean }) {
-  const [down, setDown] = useState(false);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      onPressIn={() => setDown(true)}
-      onPressOut={() => setDown(false)}
-      style={[text ? styles.textBtn : styles.btn, down && !text && styles.btnDown, down && text && { opacity: 0.5 }]}
-    >
-      <Text style={[styles.btnLabel, text && styles.textBtnLabel]}>{label}</Text>
-    </Pressable>
-  );
-}
+/* ---------- page 2: Your times, the phone's liquid timeline ---------- */
 
 /**
- * Lime light along the screen's lower edge while detention runs, on the stop's page: the money is
- * running (the phone's edge light on its timeline card; HIG: a background colour can carry state).
+ * The phone's own timeline rows: the liquid rail, the lit step, the flow and pour when a step is
+ * done, and the "I checked in" pill in its row. The time goes under the title, where the phone
+ * puts the detail: beside it, "Free time ends 2:12 PM" is wider than the watch.
  */
-function ScreenGlow({ page }: { page: number }) {
-  const { s } = useStore();
+function TimesPage() {
+  const { s, a } = useStore();
   const st = s.stop;
-  const on = st.phase === 'dock' && s.now >= stopCalc(st, s.now, s.rules).freeEnd && page === 0;
-  return on ? <View pointerEvents="none" style={styles.glow} /> : null;
+  if (st.phase !== 'dock') {
+    return (
+      <View>
+        <T v="bodyStrong">No stop on the clock</T>
+        <Gap h={6} />
+        <T v="bodySmall">Your stop’s times show here once you’re at the dock.</T>
+      </View>
+    );
+  }
+  const events = dockTimeline(st, s.now, s.rules);
+  return (
+    <View>
+      {events.map(({ canCheckIn, time, ...e }, i) => (
+        <TimelineEventRow
+          key={e.title}
+          {...e}
+          detail={time}
+          action={canCheckIn ? { label: 'I checked in', onPress: a.checkIn } : undefined}
+          above={i > 0 && events[i - 1].segment === 'past'}
+        />
+      ))}
+    </View>
+  );
 }
 
-const tab = { fontVariant: ['tabular-nums'] as const };
+/* ---------- page 3: Claims ---------- */
+
+/** The Claims tab's amount card, then each claim that needs you, as a slab row. */
+function ClaimsPage() {
+  const claims = useClaims();
+  const open = claims.filter((c) => c.stage !== 'paid');
+  const mine = open.filter(needsYou);
+  const owed = open.reduce((t, c) => t + c.left, 0);
+  if (!claims.length) {
+    return (
+      <View>
+        <T v="bodyStrong">No claims yet</T>
+        <Gap h={6} />
+        <T v="bodySmall">Every stop past free time lands here as a claim.</T>
+      </View>
+    );
+  }
+  return (
+    <View>
+      <GlowCard tone={owed > 0 ? 'lit' : 'plain'} style={styles.amountCard}>
+        <View style={styles.centre}>
+          <T v="bodySmall">Owed to you</T>
+          <Money v={owed} small />
+        </View>
+      </GlowCard>
+      <Gap h={16} />
+      {mine.length ? <T v="bodyStrong">Needs you</T> : <T v="bodySmall">Nothing needs you right now.</T>}
+      {mine.map((c) => {
+        const w = stageWords(c);
+        return (
+          <View key={c.id} style={styles.claim} accessible accessibilityLabel={`${c.load.name}, ${w.chip}, ${money(c.left)}`}>
+            <T v="bodyStrong" numberOfLines={1}>
+              {c.load.name}
+            </T>
+            <View style={styles.claimLine}>
+              <T v="bodySmall" c={w.tone === 'flag' ? color.flag : color.sub} numberOfLines={1} style={styles.fill}>
+                {w.chip}
+              </T>
+              <T v="bodySmall" c={color.ink} style={styles.tabular}>
+                {money(c.left)}
+              </T>
+            </View>
+          </View>
+        );
+      })}
+      {mine.length ? (
+        <>
+          <Gap h={10} />
+          <T v="bodyTiny">Send claims from your iPhone.</T>
+        </>
+      ) : null}
+    </View>
+  );
+}
 
 const styles = StyleSheet.create({
   case: {
@@ -350,7 +387,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#1A1A1A',
     boxShadow: '0 0 0 1px #3A3A3A, inset 0 1px 0 rgba(255,255,255,0.12), 0 24px 60px rgba(0,0,0,0.28)',
   },
-  /** Crown: a ridged cylinder on the right, a third of the way down; the side button under it. */
+  /** Crown: a cylinder on the right, a third of the way down; the side button under it. */
   crown: {
     position: 'absolute',
     right: -7,
@@ -363,15 +400,10 @@ const styles = StyleSheet.create({
     cursor: 'pointer',
   } as object,
   side: { position: 'absolute', right: -3, top: 118, width: 4, height: 52, borderRadius: 2, backgroundColor: '#2A2A2A' },
-  screen: {
-    width: W,
-    height: H,
-    borderRadius: 52,
-    borderCurve: 'continuous',
-    overflow: 'hidden',
-    backgroundColor: '#000000',
-  },
-  page: { width: W, height: H, paddingTop: TOP, paddingHorizontal: PAD, paddingBottom: 14 },
+  screen: { width: W, height: H, borderRadius: 52, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: '#000000' },
+  page: { width: W, height: H },
+  pagePad: { paddingTop: TOP + 4, paddingHorizontal: PAD + 2, paddingBottom: 14 },
+  pagePadTall: { paddingTop: TOP + 4, paddingHorizontal: PAD + 2, paddingBottom: 40 },
   header: {
     position: 'absolute',
     top: 0,
@@ -383,59 +415,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     backgroundColor: '#000000',
   },
-  title: { fontFamily: fontFamily.semibold, fontSize: 17, color: color.signal },
-  time: { fontFamily: fontFamily.semibold, fontSize: 17, color: '#FFFFFF', ...tab },
+  title: { flexShrink: 1, color: color.ink },
+  headerFade: { position: 'absolute', left: 0, right: 0, top: TOP, height: 14 },
   dots: { position: 'absolute', right: 4, top: H / 2 - 22, gap: 5, alignItems: 'center' },
-  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.3)' },
-  dotOn: { height: 9, backgroundColor: '#FFFFFF' },
-  col: { flex: 1, paddingHorizontal: 2 },
-  small: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 18, color: color.sub },
-  body: { fontFamily: fontFamily.medium, fontSize: 17, lineHeight: 20, color: '#FFFFFF', marginVertical: 2 },
-  label: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 17, color: color.sub, marginTop: 4 },
-  figure: { fontFamily: fontFamily.medium, fontSize: 40, lineHeight: 44, letterSpacing: -1.6, color: '#FFFFFF', ...tab },
-  unit: { fontSize: 24, letterSpacing: -0.6 },
-  figureSm: { fontSize: 30, lineHeight: 34, letterSpacing: -1 },
-  lime: { color: color.signal },
-  btn: {
-    height: 44,
-    borderRadius: 22,
-    borderCurve: 'continuous',
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  btnDown: { backgroundColor: color.signal },
-  btnLabel: { fontFamily: fontFamily.semibold, fontSize: 17, color: '#111111' },
-  textBtn: { height: 32, alignItems: 'center', justifyContent: 'center' },
-  textBtnLabel: { color: color.sub, fontFamily: fontFamily.medium },
-  glow: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: 0,
-    bottom: 0,
-    borderRadius: 52,
-    borderCurve: 'continuous',
-    boxShadow: 'inset 0 -34px 46px -30px rgba(212,245,76,0.7), inset 0 0 3px rgba(212,245,76,0.55)',
-  },
-  rows: { paddingHorizontal: 2 },
-  tRow: { flexDirection: 'row', gap: 8, height: 34 },
-  rail: { width: 18, alignItems: 'center' },
-  node: { width: 18, height: 18, borderRadius: 9, backgroundColor: '#2C2C2A', alignItems: 'center', justifyContent: 'center' },
-  nodeDone: { backgroundColor: '#FFFFFF' },
-  nodeOn: { backgroundColor: color.signal },
-  seg: { flex: 1, width: 2, backgroundColor: '#2C2C2A', marginVertical: 1 },
-  segPast: { backgroundColor: '#FFFFFF' },
-  tText: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 4, paddingTop: 0 },
-  tTitle: { flexShrink: 1, fontFamily: fontFamily.medium, fontSize: 15, lineHeight: 18, color: '#FFFFFF' },
-  dim: { color: color.sub },
-  tTime: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 18, color: color.sub, ...tab },
-  tAction: { fontFamily: fontFamily.semibold, fontSize: 14, lineHeight: 18, color: color.signal },
-  claim: { backgroundColor: '#2C2C2A', borderRadius: 16, borderCurve: 'continuous', paddingVertical: 8, paddingHorizontal: 12, marginBottom: 6 },
-  claimTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 6 },
-  claimName: { fontFamily: fontFamily.medium, fontSize: 15, lineHeight: 18, color: '#FFFFFF' },
-  claimMoney: { fontFamily: fontFamily.medium, fontSize: 14, lineHeight: 17, color: '#FFFFFF', ...tab },
-  claimChip: { flex: 1, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 17, color: color.flag },
+  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: color.track },
+  dotOn: { height: 9, backgroundColor: color.ink },
+  fill: { flex: 1 },
+  centre: { alignItems: 'center' },
+  centreText: { textAlign: 'center' },
+  ink: { color: color.ink },
+  freeFigure: { paddingTop: 4 },
+  tabular: { fontVariant: ['tabular-nums'] },
+  figureRow: { flexDirection: 'row', alignItems: 'baseline' },
+  unit: { ...type.numberS, color: color.ink },
+  // The lit card at the watch's size: the phone's card, its padding and corners scaled down.
+  amountCard: { padding: 14, paddingBottom: 16, borderRadius: radius.card },
+  textBtn: { height: 36 },
+  claim: { marginTop: 8, paddingVertical: 10, paddingHorizontal: 14, borderRadius: radius.option, borderCurve: 'continuous', backgroundColor: color.slab },
+  claimLine: { flexDirection: 'row', gap: 6 },
 });

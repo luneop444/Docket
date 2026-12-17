@@ -188,6 +188,3 @@ export const TabPaycheckIcon = ({ on, c, cut }: TabP) =>
 export const TabCompaniesIcon = ({ on, c, cut }: TabP) =>
   sf(on ? 'building.2.fill' : 'building.2', 'regular', c ?? color.ink, 24);
 
-/** Any symbol by name, for the watch (its own sizes). The outline must be in sfGlyphs.ts. */
-export const Sym = ({ name, w = 'medium', c = color.ink, size = 16 }: { name: SFSymbol; w?: SymbolWeight; c?: string; size?: number }) =>
-  sf(name, w, c, size);
