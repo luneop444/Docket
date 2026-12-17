@@ -1,12 +1,13 @@
-import { useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
-import { needsYou, stageWords } from '../logic/claims';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { isOpen, needsYou, stageWords, type Claim } from '../logic/claims';
 import { clock, clockBare, dur, money, rateShort } from '../logic/format';
 import { placeOf, watchedStop } from '../logic/state';
 import { dockTimeline, stopCalc, stopTime } from '../logic/stop';
 import { useStore } from '../state/AppStore';
 import { currentClaimId } from '../state/currentClaim';
 import { useClaims } from '../state/useClaims';
+import { useNow } from '../state/useNow';
 import { color, radius, type } from '../theme/tokens';
 import { LinearGradient } from 'expo-linear-gradient';
 import { RollText } from './RollText';
@@ -35,6 +36,7 @@ const W = 208;
 const H = 248;
 const PAD = 12;
 const TOP = 40;
+const PAGES = 3;
 
 export const WATCH = { width: W, height: H } as const;
 
@@ -43,13 +45,15 @@ export function WatchFace() {
   const [page, setPage] = useState(0);
   const scroll = useRef<ScrollViewInstance | null>(null);
   const go = (p: number) => scroll.current?.scrollTo({ y: p * H, animated: true });
+  const screen = useRef<ComponentRef<typeof View>>(null);
+  useCrownWheel(screen);
   const atStop = s.stop.phase !== 'idle';
   // The title says what the page is: the stop's place (short, so it fits by the time), Your times
   // (the phone card's own head), Claims (the phone tab's).
   const titles = [atStop ? placeOf(s.load).short : 'Today', 'Your times', 'Claims'];
   return (
     <View style={styles.case} accessibilityLabel="Docket on Apple Watch">
-      <View style={styles.screen}>
+      <View ref={screen} style={styles.screen}>
         <ScrollView
           ref={scroll}
           pagingEnabled
@@ -76,6 +80,56 @@ export function WatchFace() {
       <View style={styles.side} />
     </View>
   );
+}
+
+/**
+ * A mouse wheel or trackpad over the watch turns it like the Digital Crown. The pages snap, and
+ * one wheel notch (about 100 px) is under half a page, so on its own it snapped straight back and
+ * the watch never moved. Now a page taller than the screen scrolls first; at its end (or on a
+ * one-screen page), one turn moves one page, as a Crown turn does. One page per gesture: a
+ * trackpad's coast doesn't skip pages. Web only: on a device it's the finger and the Crown.
+ */
+function useCrownWheel(screen: React.RefObject<ComponentRef<typeof View> | null>) {
+  useEffect(() => {
+    const el = screen.current as unknown as HTMLElement | null;
+    if (Platform.OS !== 'web' || !el) return;
+    let acc = 0;
+    let last = 0;
+    let locked = false;
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey) return;
+      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * H : e.deltaY;
+      const t = performance.now();
+      if (t - last > 180) {
+        locked = false;
+        acc = 0;
+      }
+      last = t;
+      // The page's own scroll, if it has room in that direction: let the browser scroll it.
+      // The pager is the first scroll area; then the tall pages' own scrolls (Your times, Claims),
+      // so page n's is scrollers[n]. The first page doesn't scroll.
+      const scrollers = [...el.querySelectorAll('div')].filter((d) => ['auto', 'scroll'].includes(getComputedStyle(d).overflowY));
+      const pager = scrollers[0];
+      if (!pager) return;
+      const at = Math.round(pager.scrollTop / H);
+      const inner = at > 0 ? scrollers[at] : undefined;
+      if (inner && inner.scrollHeight > inner.clientHeight + 1) {
+        const room = dy > 0 ? inner.scrollTop + inner.clientHeight < inner.scrollHeight - 1 : inner.scrollTop > 0;
+        if (room && !locked) return;
+      }
+      e.preventDefault();
+      if (locked) return;
+      acc += dy;
+      if (Math.abs(acc) < 24) return;
+      const next = Math.min(PAGES - 1, Math.max(0, at + Math.sign(acc)));
+      locked = true;
+      acc = 0;
+      // The browser's own scrollTo: React Native Web replaces the node's with its ({ x, y }) one.
+      if (next !== at) (HTMLElement.prototype.scrollTo as (o: ScrollToOptions) => void).call(pager, { top: next * H, behavior: 'smooth' });
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [screen]);
 }
 
 /** A page: the screen's height. `tall`: its own scroll, for content longer than the screen. */
@@ -145,23 +199,35 @@ function Now() {
   if (next) {
     return (
       <View style={styles.fill}>
-        <T v="bodySmall">Next stop</T>
+        <T v="bodyTiny">Next stop</T>
         <Gap h={4} />
         <T v="bodyStrong">{next.name}</T>
-        <T v="bodySmall">{`${next.kind}, appointment ${clock(next.at)}`}</T>
+        <T v="bodySmall">
+          {`${next.kind}, appointment ${clock(next.at)}`}
+          {s.location === 'always' ? '. Docket starts the clock when you pull in.' : ''}
+        </T>
         <View style={styles.fill} />
         <Button label="I’m here" small onPress={() => a.arriveNow()} />
       </View>
     );
   }
+  // Today's rule and words. Turning location on and adding a load happen on the iPhone, so the
+  // watch says where instead of showing the phone's buttons.
   const watching = s.location === 'always' && s.rules.start !== 'appt';
   const off = s.location == null;
+  const appt = s.location === 'always';
   return (
     <View style={styles.fill}>
       <T v="bodyStrong">{watching ? 'Watching for your next stop' : off ? 'Location is off' : 'No stop right now'}</T>
       <Gap h={6} />
       <T v="bodySmall">
-        {watching ? 'When you park, Docket asks if you’re loading.' : off ? 'Turn it on in Docket on your iPhone.' : 'Add today’s load in Docket on your iPhone.'}
+        {watching
+          ? 'When you park, Docket asks if you’re loading.'
+          : off
+            ? 'Turn it on in Docket on your iPhone and it times your stops by itself.'
+            : appt
+              ? 'Your clock starts at the appointment, so add the load on your iPhone.'
+              : 'Add today’s load on your iPhone, then tap I’m here when you pull in.'}
       </T>
     </View>
   );
@@ -324,12 +390,27 @@ function TimesPage() {
 
 /* ---------- page 3: Claims ---------- */
 
-/** The Claims tab's amount card, then each claim that needs you, as a slab row. */
+/**
+ * The Claims tab at the watch's size: its always-lit "Still owed to you" card with the open-claims
+ * line under the amount, then the same groups in the same order, Needs you and Waiting on pay, each
+ * only when it has claims. Paid claims stay on the iPhone (nothing to do with them on a wrist).
+ */
 function ClaimsPage() {
   const claims = useClaims();
-  const open = claims.filter((c) => c.stage !== 'paid');
-  const mine = open.filter(needsYou);
+  const now = useNow();
+  const open = claims.filter(isOpen);
   const owed = open.reduce((t, c) => t + c.left, 0);
+  const mine = open.filter(needsYou);
+  const lastSent = (c: Claim) => Math.max(0, ...c.events.filter((e) => e.k === 'sent').map((e) => e.at));
+  const waiting = open.filter((c) => !needsYou(c)).sort((x, y) => lastSent(y) - lastSent(x));
+  const oldest = open.length ? Math.max(...open.map((c) => Math.floor((now - c.day) / 864e5))) : 0;
+  const basis = open.length
+    ? open.length === 1
+      ? oldest > 1
+        ? `Open ${oldest} days`
+        : null
+      : `${open.length} open claims${oldest > 1 ? ` · oldest ${oldest} days` : ''}`
+    : 'Every claim is paid.';
   if (!claims.length) {
     return (
       <View>
@@ -341,38 +422,53 @@ function ClaimsPage() {
   }
   return (
     <View>
-      <GlowCard tone={owed > 0 ? 'lit' : 'plain'} style={styles.amountCard}>
+      <GlowCard style={styles.amountCard}>
         <View style={styles.centre}>
-          <T v="bodySmall">Owed to you</T>
+          <T v="bodySmall">Still owed to you</T>
           <Money v={owed} small />
+          {basis ? <T v="bodySmall" style={styles.centreText}>{basis}</T> : null}
         </View>
       </GlowCard>
-      <Gap h={16} />
-      {mine.length ? <T v="bodyStrong">Needs you</T> : <T v="bodySmall">Nothing needs you right now.</T>}
-      {mine.map((c) => {
-        const w = stageWords(c);
-        return (
-          <View key={c.id} style={styles.claim} accessible accessibilityLabel={`${c.load.name}, ${w.chip}, ${money(c.left)}`}>
-            <T v="bodyStrong" numberOfLines={1}>
-              {c.load.name}
-            </T>
-            <View style={styles.claimLine}>
-              <T v="bodySmall" c={w.tone === 'flag' ? color.flag : color.sub} numberOfLines={1} style={styles.fill}>
-                {w.chip}
-              </T>
-              <T v="bodySmall" c={color.ink} style={styles.tabular}>
-                {money(c.left)}
-              </T>
-            </View>
-          </View>
-        );
-      })}
       {mine.length ? (
         <>
-          <Gap h={10} />
+          <Gap h={20} />
+          <T v="bodyStrong">Needs you</T>
+          {mine.map((c) => (
+            <ClaimRow key={c.id} c={c} />
+          ))}
+          <Gap h={8} />
           <T v="bodyTiny">Send claims from your iPhone.</T>
         </>
       ) : null}
+      {waiting.length ? (
+        <>
+          <Gap h={20} />
+          <T v="bodyStrong">Waiting on pay</T>
+          {waiting.map((c) => (
+            <ClaimRow key={c.id} c={c} />
+          ))}
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+/** A claim as a slab row: where, its stage in the phone's words (red when it needs you), what's left. */
+function ClaimRow({ c }: { c: Claim }) {
+  const w = stageWords(c);
+  return (
+    <View style={styles.claim} accessible accessibilityLabel={`${c.load.name}, ${w.chip}, ${money(c.left)}`}>
+      <T v="bodyStrong" numberOfLines={1}>
+        {c.load.name}
+      </T>
+      <View style={styles.claimLine}>
+        <T v="bodySmall" c={w.tone === 'flag' ? color.flag : color.sub} numberOfLines={1} style={styles.fill}>
+          {w.chip}
+        </T>
+        <T v="bodySmall" c={color.ink} style={styles.tabular}>
+          {money(c.left)}
+        </T>
+      </View>
     </View>
   );
 }
