@@ -311,11 +311,13 @@ function useActions(setS: (fn: (s: AppState) => AppState) => void, setUi: (fn: (
       saveTimes: (d: FixDraft) => {
         const st = sRef.current.stop;
         const changed = d.arrive !== st.arrive || d.brk !== (st.brk || 0) || (d.checkin ?? null) !== (st.checkin ?? null) || (d.leave ?? null) !== (st.leave ?? null);
-        if (!changed) return;
+        if (!changed) return false;
         setS((s) => saveToHistory({ ...s, stop: applyFix(s.stop, d) }));
         done();
-        toast('Times saved. Your location’s times stay on record.');
+        return true;
       },
+      /** Said once Your times is back in the card, so it never lies over the sheet's Done. */
+      timesSaved: () => toast('Times saved. Your location’s times stay on record.'),
       openFix: () => {
         const st = sRef.current.stop;
         setUi((u) => ({
