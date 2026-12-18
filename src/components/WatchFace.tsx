@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { isOpen, needsYou, stageWords, type Claim } from '../logic/claims';
 import { clock, clockBare, dur, money, rateShort } from '../logic/format';
 import { placeOf, watchedStop } from '../logic/state';
@@ -11,6 +11,7 @@ import { useNow } from '../state/useNow';
 import { color, radius, type } from '../theme/tokens';
 import { LinearGradient } from 'expo-linear-gradient';
 import { RollText } from './RollText';
+import { TopBlur } from './TopBlur';
 import { GlowCard } from './Slab';
 import { TimelineEventRow } from './Timeline';
 import { Button, Gap, T } from './ui';
@@ -36,6 +37,13 @@ const W = 208;
 const H = 248;
 const PAD = 12;
 const TOP = 40;
+// The title row: from 12 to 40, its middle at 26. The blur and shade run from the top edge to
+// 20 below the row (the phone's runs 32 below its 52-pt bar); the solid top fade covers the
+// strip above the row, then eases off over 13 (the phone's 24, at the watch's 208 of 393 wide).
+const ROW_TOP = 12;
+const ROW_MID = 26;
+const BLUR_H = TOP + 20;
+const TOP_FADE = 13;
 const PAGES = 3;
 
 export const WATCH = { width: W, height: H } as const;
@@ -47,6 +55,23 @@ export function WatchFace() {
   const go = (p: number) => scroll.current?.scrollTo({ y: p * H, animated: true });
   const screen = useRef<ComponentRef<typeof View>>(null);
   useCrownWheel(screen);
+  // The blur under the title shows only while something is under it, as the phone's shows once
+  // its title is kept: while a page's own list is scrolled up, or while the Crown is moving
+  // between pages. At rest at the top of a page, the first line sits clear below the title.
+  const [blurIn] = useState(() => new Animated.Value(0));
+  const under = useRef({ pager: false, inner: [0, 0, 0] as number[], on: false });
+  const pageNow = useRef(0);
+  const updateBlur = () => {
+    const u = under.current;
+    const on = u.pager || (u.inner[pageNow.current] ?? 0) > 2;
+    if (on === u.on) return;
+    u.on = on;
+    Animated.timing(blurIn, { toValue: on ? 1 : 0, duration: 160, useNativeDriver: false }).start();
+  };
+  const onInner = (i: number, y: number) => {
+    under.current.inner[i] = y;
+    updateBlur();
+  };
   const atStop = s.stop.phase !== 'idle';
   // The title says what the page is: the stop's place (short, so it fits by the time), Your times
   // (the phone card's own head), Claims (the phone tab's).
@@ -59,20 +84,27 @@ export function WatchFace() {
           pagingEnabled
           showsVerticalScrollIndicator={false}
           scrollEventThrottle={16}
-          onScroll={(e) => setPage(Math.round(e.nativeEvent.contentOffset.y / H))}
+          onScroll={(e) => {
+            const y = e.nativeEvent.contentOffset.y;
+            const p = Math.round(y / H);
+            pageNow.current = p;
+            setPage(p);
+            under.current.pager = Math.abs(y - p * H) > 1;
+            updateBlur();
+          }}
           style={{ width: W, height: H }}
         >
           <Page>
             <Now />
           </Page>
-          <Page tall>
+          <Page tall index={1} onY={onInner}>
             <TimesPage />
           </Page>
-          <Page tall>
+          <Page tall index={2} onY={onInner}>
             <ClaimsPage />
           </Page>
         </ScrollView>
-        <Header title={titles[page] ?? titles[0]} />
+        <Header title={titles[page] ?? titles[0]} blurIn={blurIn} />
         <Dots page={page} n={titles.length} go={go} />
       </View>
       {/* The Digital Crown and the side button: pressing the Crown goes back to the first page. */}
@@ -133,28 +165,46 @@ function useCrownWheel(screen: React.RefObject<ComponentRef<typeof View> | null>
 }
 
 /** A page: the screen's height. `tall`: its own scroll, for content longer than the screen. */
-function Page({ children, tall }: { children: ReactNode; tall?: boolean }) {
+function Page({ children, tall, index = 0, onY }: { children: ReactNode; tall?: boolean; index?: number; onY?: (i: number, y: number) => void }) {
   if (!tall) return <View style={[styles.page, styles.pagePad]}>{children}</View>;
   return (
     <View style={styles.page}>
-      <ScrollView nestedScrollEnabled showsVerticalScrollIndicator={false} contentContainerStyle={styles.pagePadTall}>
+      <ScrollView
+        nestedScrollEnabled
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={onY ? (e) => onY(index, e.nativeEvent.contentOffset.y) : undefined}
+        contentContainerStyle={styles.pagePadTall}
+      >
         {children}
       </ScrollView>
     </View>
   );
 }
 
-function Header({ title }: { title: string }) {
+function Header({ title, blurIn }: { title: string; blurIn: Animated.Value }) {
   const { s } = useStore();
   return (
-    <View style={styles.header} pointerEvents="none">
-      {/* Content scrolling up fades out under the title, as watchOS fades it under its bar. */}
-      <LinearGradient colors={['#000000', 'rgba(0,0,0,0)']} style={styles.headerFade} />
-      <Text style={[type.bodyStrong, styles.title]} numberOfLines={1}>
-        {title}
-      </Text>
-      <Text style={[type.bodyStrong, styles.tabular, { color: color.ink }]}>{clockBare(s.now)}</Text>
-    </View>
+    <>
+      {/* The phone's kept-title edge, at the watch's size (Edward, Dec 17: "like how I do the
+          headers on mobile"): what scrolls up under the title row blurs more the higher it goes,
+          with the phone's dark shade over it, nearly solid above the row, about half at its
+          middle, gone below it. Under that, the phone's top fade: solid above the row, then
+          easing off. Black, the watch's background, where the phone uses its canvas. */}
+      <TopBlur height={BLUR_H} statusBottom={ROW_TOP} titleMiddle={ROW_MID} tint="#000000" shown={blurIn} />
+      <LinearGradient
+        pointerEvents="none"
+        colors={['#000000', '#000000', 'rgba(0,0,0,0)']}
+        locations={[0, ROW_TOP / (ROW_TOP + TOP_FADE), 1]}
+        style={[styles.topFade, { height: ROW_TOP + TOP_FADE }]}
+      />
+      <View style={styles.header} pointerEvents="none">
+        <Text style={[type.bodyStrong, styles.title]} numberOfLines={1}>
+          {title}
+        </Text>
+        <Text style={[type.bodyStrong, styles.tabular, { color: color.ink }]}>{clockBare(s.now)}</Text>
+      </View>
+    </>
   );
 }
 
@@ -512,10 +562,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#000000',
+    zIndex: 5,
   },
+  topFade: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 4 },
   title: { flexShrink: 1, color: color.ink },
-  headerFade: { position: 'absolute', left: 0, right: 0, top: TOP, height: 14 },
   dots: { position: 'absolute', right: 4, top: H / 2 - 22, gap: 5, alignItems: 'center' },
   dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: color.track },
   dotOn: { height: 9, backgroundColor: color.ink },
