@@ -3,7 +3,7 @@ import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View, type
 import { isOpen, needsYou, stageWords, type Claim } from '../logic/claims';
 import { clock, clockBare, dur, money, rateShort } from '../logic/format';
 import { placeOf, watchedStop } from '../logic/state';
-import { dockTimeline, stopCalc, stopTime } from '../logic/stop';
+import { applyFix, dockTimeline, orderDraft, stopCalc, stopTime, type FixDraft } from '../logic/stop';
 import { useStore } from '../state/AppStore';
 import { currentClaimId } from '../state/currentClaim';
 import { useClaims } from '../state/useClaims';
@@ -14,6 +14,9 @@ import { RollText } from './RollText';
 import { TopBlur } from './TopBlur';
 import { GlowCard } from './Slab';
 import { TimelineEventRow } from './Timeline';
+import { CloseIcon } from './Icons';
+import { DRUM_H } from './Drum';
+import { TimeWheel } from './TimesEditor';
 import { Button, Gap, T } from './ui';
 
 /**
@@ -71,6 +74,7 @@ export function WatchFace() {
   // between pages. At rest at the top of a page, the first line sits clear below the title.
   const [blurIn] = useState(() => new Animated.Value(0));
   const [titleH, setTitleH] = useState(TOP);
+  const [editing, setEditing] = useState<EditKey | null>(null);
   const under = useRef({ pager: false, inner: [0, 0] as number[], on: false });
   const pageNow = useRef(0);
   const updateBlur = () => {
@@ -96,6 +100,9 @@ export function WatchFace() {
         <View ref={screen} style={styles.screen} {...({ dataSet: { watchScreen: '1' } } as object)}>
           {/* First in reading order, so a screen reader hears the title and time before the page;
               it's positioned over the pages, so where it sits in the tree doesn't move it. */}
+          {/* While the picker is up, what's under it is hidden from screen readers too, as a sheet's
+              page is (it's the only thing on the screen). */}
+          <View aria-hidden={!!editing} style={StyleSheet.absoluteFill} pointerEvents="box-none">
           <Header title={titles[page] ?? titles[0]} blurIn={blurIn} onHeight={(h) => setTitleH(Math.max(TOP, Math.ceil(h)))} />
           <ScrollView
             ref={scroll}
@@ -113,15 +120,20 @@ export function WatchFace() {
             style={{ width: W, height: H }}
           >
             <TitleH.Provider value={titleH}>
-              <Page tall index={0} label={titles[0]} onY={onInner}>
-                <Today />
-              </Page>
-              <Page tall index={1} label={titles[1]} onY={onInner}>
-                <ClaimsPage />
-              </Page>
+              <EditTime.Provider value={setEditing}>
+                <Page tall index={0} label={titles[0]} onY={onInner}>
+                  <Today />
+                </Page>
+                <Page tall index={1} label={titles[1]} onY={onInner}>
+                  <ClaimsPage />
+                </Page>
+              </EditTime.Provider>
             </TitleH.Provider>
           </ScrollView>
           <Dots page={page} n={titles.length} go={go} />
+          </View>
+          {/* Over everything on the screen, as a watchOS sheet: the stop can't scroll under it. */}
+          {editing ? <TimePicker k={editing} onClose={() => setEditing(null)} /> : null}
         </View>
       </View>
       <View pointerEvents="none" style={styles.ring} {...({ dataSet: { watchRing: '1' } } as object)} />
@@ -357,9 +369,12 @@ function Today() {
     return (
       <View>
         <AtTheDock />
+        <Gap h={16} />
+        {/* Your times on the black, as watchOS lists sit, no card (Edward, 18 Dec: "I don't like
+            the card"). Its label and first step peek in at the bottom of the screen, so you know
+            there's more under the figure; the times you can change are the grey pills. */}
+        <T v="bodyStrong">Your times</T>
         <Gap h={12} />
-        <T v="bodySmall">Your times</T>
-        <Gap h={10} />
         <TimesList />
       </View>
     );
@@ -442,19 +457,22 @@ function AtTheDock() {
   const canCheckIn = dockTimeline(st, s.now, s.rules).some((e) => e.canCheckIn);
   return (
     <View>
+      {/* The live figure plain on black, as the phone's Today and Apple's own Workout show a live
+          number: no card round it, since on the watch a card reads as something to tap (Edward,
+          18 Dec). The lime goes on Your times below, which you can tap. */}
       {paid ? (
-        <GlowCard style={styles.amountCard}>
-          <View
-            accessible
-            accessibilityRole="timer"
-            accessibilityLabel={`Detention since ${at(c.freeEnd)} at ${rateShort(s.rules.rate)}: ${money(c.owed)} so far. Waited ${dur(waited)}.`}
-            style={styles.centre}
-          >
-            <T v="bodySmall" c={ON_GLOW}>{`Since ${at(c.freeEnd)} · ${rateShort(s.rules.rate)}`}</T>
-            <Money v={c.owed} />
-            <T v="bodySmall" c={ON_GLOW}>{`Waited ${dur(waited)}`}</T>
-          </View>
-        </GlowCard>
+        <View
+          accessible
+          accessibilityRole="timer"
+          accessibilityLabel={`Detention since ${at(c.freeEnd)} at ${rateShort(s.rules.rate)}: ${money(c.owed)} so far. Waited ${dur(waited)}.`}
+          style={[styles.centre, styles.freeFigure]}
+        >
+          <T v="bodySmall">{`Since ${at(c.freeEnd)} · ${rateShort(s.rules.rate)}`}</T>
+          <Gap h={2} />
+          <Money v={c.owed} />
+          <Gap h={6} />
+          <T v="bodySmall">{`Waited ${dur(waited)}`}</T>
+        </View>
       ) : (
         <View
           accessible
@@ -577,20 +595,136 @@ function Finished() {
 
 /* ---------- the stop's timeline, under the figure ---------- */
 
+/** The two times you can change, as on the phone: when you pulled in and when you checked in. */
+type EditKey = 'arrive' | 'checkin';
+const EditTime = createContext<(k: EditKey) => void>(() => {});
+
 /**
  * The phone's own timeline rows: the liquid rail, the lit step, the flow and pour when a step is
- * done. The time goes under the title, where the phone puts the detail: beside it, "Free time
- * ends 2:12 PM" is wider than the watch. "I checked in" is the button above, so the row doesn't
- * repeat it.
+ * done. A time you can change sits under its title in a grey pill, the phone's time pill, and
+ * opens the Crown picker; the others are plain text. "I checked in" is the button above, so the
+ * row doesn't repeat it.
  */
 function TimesList() {
   const { s } = useStore();
+  const edit = useContext(EditTime);
   const events = dockTimeline(s.stop, s.now, s.rules);
   return (
     <View>
-      {events.map(({ canCheckIn: _c, time, ...e }, i) => (
-        <TimelineEventRow key={e.title} {...e} detail={time} above={i > 0 && events[i - 1].segment === 'past'} />
-      ))}
+      {events.map(({ canCheckIn: _c, time, ...e }, i) => {
+        const k: EditKey | null = e.state !== 'done' ? null : e.icon === 'pin' ? 'arrive' : e.icon === 'check' ? 'checkin' : null;
+        return (
+          <TimelineEventRow
+            key={e.title}
+            {...e}
+            detail={time}
+            below={k && time ? <TimeChip text={time} label={`${e.title}, ${time}`} onPress={() => edit(k)} /> : undefined}
+            above={i > 0 && events[i - 1].segment === 'past'}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+/** A time you can change: the phone's grey time pill, at the watch's size (28 tall, Apple's least). */
+function TimeChip({ text, label, onPress }: { text: string; label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint="Opens a picker to change it"
+      onPress={onPress}
+      style={({ pressed }) => [styles.chip, pressed && styles.chipOn]}
+    >
+      {({ pressed }) => <Text style={[type.bodySmall, styles.tabular, { color: pressed ? color.bg : color.ink }]}>{text}</Text>}
+    </Pressable>
+  );
+}
+
+/* ---------- the time picker ---------- */
+
+/** How much of the phone's drum shows on the watch: the chosen row and the rows either side
+ *  turning away, as watchOS's own pickers show their neighbours. */
+const WHEEL_WINDOW = 120;
+/** The rows either side fade out at the window's edges rather than being cut off. */
+const WHEEL_FADE =
+  Platform.OS === 'web'
+    ? ({ maskImage: 'linear-gradient(transparent, #000 32%, #000 68%, transparent)', WebkitMaskImage: 'linear-gradient(transparent, #000 32%, #000 68%, transparent)' } as object)
+    : null;
+
+/**
+ * Change a time on the watch with the phone's own wheel (Edward, 18 Dec: "the same scrolling
+ * system"): hour, minute and AM/PM drums in the shared Drum, the chosen row in its band, the
+ * rows either side turning away. A column turns with a swipe, the Crown (a wheel or trackpad
+ * over it), a tap on a row, or the arrow keys on the column you're on. Under it, what the change
+ * does to your pay. Done saves it to the stop, the phone included; ✕ leaves it as it was. Times
+ * stay in order as on the phone: you arrive, then check in, and nothing is later than now.
+ */
+function TimePicker({ k, onClose }: { k: EditKey; onClose: () => void }) {
+  const { s, a } = useStore();
+  const st = s.stop;
+  const [draft, setDraft] = useState<FixDraft>(() => ({ arrive: st.arrive ?? s.now, leave: st.leave ?? null, brk: st.brk || 0, checkin: st.checkin }));
+  const value = (k === 'arrive' ? draft.arrive : draft.checkin) ?? s.now;
+  const set = (m: number) => setDraft((dr) => orderDraft({ ...dr, [k]: m }, s.now, k));
+  const root = useRef<ComponentRef<typeof View>>(null);
+  const title = k === 'arrive' ? 'Arrived' : 'Checked in';
+  const done = () => {
+    if (a.saveTimes(draft)) a.timesSaved();
+    onClose();
+  };
+  const doneRef = useRef(done);
+  useEffect(() => {
+    doneRef.current = done;
+  });
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const el = root.current as unknown as HTMLElement | null;
+    if (!el) return;
+    // The wheel turns the drum under it, as the phone's does; it mustn't reach the watch's pages.
+    const onWheel = (e: WheelEvent) => e.stopPropagation();
+    // Escape cancels; the arrows are the drums' own.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
+    };
+    el.addEventListener('wheel', onWheel);
+    el.addEventListener('keydown', onKey);
+    (el.querySelector('[aria-label$="hour"]') as HTMLElement | null)?.focus?.();
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('keydown', onKey);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const at = stopTime(st, s.now);
+  const c = stopCalc(applyFix(st, draft), s.now, s.rules);
+  const effect = s.now >= c.freeEnd ? `${money(c.owed)} so far` : `Detention starts ${at(c.freeEnd)}`;
+  return (
+    <View ref={root} style={styles.picker} accessibilityViewIsModal role="dialog" aria-label={`Change ${title.toLowerCase()} time`}>
+      <View style={styles.pickerHead}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Cancel" onPress={onClose} hitSlop={4} style={styles.close}>
+          <CloseIcon size={13} />
+        </Pressable>
+        <Text style={[type.bodyStrong, styles.pickerTitle]} numberOfLines={1}>
+          {title}
+        </Text>
+        <Text style={[type.bodyStrong, styles.tabular, styles.ink]}>{clockBare(s.now)}</Text>
+      </View>
+      <View style={[styles.wheelWindow, WHEEL_FADE]}>
+        <View style={styles.wheelAt}>
+          <TimeWheel value={value} now={s.now} stop={st} name={title} onChange={set} onSet={() => doneRef.current()} />
+        </View>
+      </View>
+      <Gap h={4} />
+      <T v="bodySmall" style={styles.centreText}>
+        {effect}
+      </T>
+      <View style={styles.fill} />
+      <Button label="Done" small onPress={done} />
     </View>
   );
 }
@@ -741,6 +875,16 @@ const styles = StyleSheet.create({
   unit: { ...type.numberS, color: color.ink },
   // The lit card at the watch's size: the phone's card, its padding and corners scaled down.
   amountCard: { padding: 14, paddingBottom: 16, borderRadius: radius.card },
+  chip: { alignSelf: 'flex-start', height: 28, paddingHorizontal: 10, marginLeft: -10, marginTop: 2, borderRadius: 14, justifyContent: 'center', backgroundColor: color.slab2 },
+  chipOn: { backgroundColor: color.ink },
+  // The picker covers the screen, the watch's black, the title row the same height as the pages'.
+  picker: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 20, backgroundColor: '#000000', paddingHorizontal: PAD + 2, paddingBottom: 14 },
+  pickerHead: { height: TOP, paddingTop: ROW_TOP - 2, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  close: { width: 28, height: 28, borderRadius: 14, backgroundColor: color.slab2, alignItems: 'center', justifyContent: 'center' },
+  pickerTitle: { flex: 1, color: color.ink },
+  // The phone's drum, its middle shown through a window the watch's size.
+  wheelWindow: { height: WHEEL_WINDOW, overflow: 'hidden', marginHorizontal: -4 },
+  wheelAt: { height: DRUM_H, marginTop: (WHEEL_WINDOW - DRUM_H) / 2 },
   textBtn: { height: 36 },
   claim: { marginTop: 8, paddingVertical: 10, paddingHorizontal: 14, borderRadius: radius.option, borderCurve: 'continuous', backgroundColor: color.slab },
   claimLine: { flexDirection: 'row', gap: 6 },

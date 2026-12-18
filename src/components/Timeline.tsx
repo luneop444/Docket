@@ -28,6 +28,8 @@ export interface TimelineEvent {
   moved?: boolean;
   /** The rail above this row is behind you: it flows into this node (the liquid join on top). */
   above?: boolean;
+  /** Under the title, in place of the detail line: the watch puts a time you can change there. */
+  below?: ReactNode;
 }
 
 /**
@@ -422,7 +424,7 @@ const web = Platform.OS === 'web';
 const STATE_WORD: Record<EventState, string> = { done: 'done', current: 'current step', upcoming: 'not yet' };
 
 /** Figma "Timeline / Event" (State × Segment): a 30 node with its icon, title, detail, time. */
-export function TimelineEventRow({ title, detail, time, state: actual, segment, icon, action, trailing, moved, above }: TimelineEvent) {
+export function TimelineEventRow({ title, detail, time, state: actual, segment, icon, action, trailing, moved, above, below }: TimelineEvent) {
   const n = useNodeState(actual, above);
   const state = n.st;
   const upcoming = state === 'upcoming';
@@ -450,7 +452,7 @@ export function TimelineEventRow({ title, detail, time, state: actual, segment, 
           {title}
           {web ? <Text style={styles.srOnly}>{`, ${STATE_WORD[state]}`}</Text> : null}
         </Text>
-        {detail ? <Text style={[type.bodySmall, styles.sub]}>{detail}</Text> : null}
+        {below ?? (detail ? <Text style={[type.bodySmall, styles.sub]}>{detail}</Text> : null)}
         <Fold open={!!action}>
           {action ? (
             <Tappable accessibilityRole="button" onPress={action.onPress} style={[styles.action]}>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   Animated,
   Platform,
@@ -39,6 +39,19 @@ const DRUM_FADE = SPOTS.map((d) =>
 );
 
 const web = Platform.OS === 'web';
+
+/**
+ * Keyboard focus on a drum rings its chosen row, the part that changes. A ring round the whole
+ * column ran the drum's full height and was cut into two bare lines wherever a window shows
+ * only its middle (the watch).
+ */
+const DRUM_FOCUS_CSS = `[data-drum]:focus-visible{outline:none}[data-drum]:focus-visible::after{content:'';position:absolute;left:2px;right:2px;top:calc(50% - ${DRUM_ROW / 2}px);height:${DRUM_ROW}px;box-sizing:border-box;border:2px solid #fff;border-radius:16px;pointer-events:none}`;
+if (web && typeof document !== 'undefined' && !document.getElementById('drum-focus')) {
+  const tag = document.createElement('style');
+  tag.id = 'drum-focus';
+  tag.textContent = DRUM_FOCUS_CSS;
+  document.head.appendChild(tag);
+}
 
 /**
  * The band the chosen row sits in: a plain fill, as iOS's own picker. No ring: the chosen row is
@@ -120,9 +133,34 @@ export function DrumColumn({
     onChange(i);
   };
   const step = (d: number) => go(Math.max(0, Math.min(labels.length - 1, index + d)));
+  const stepRef = useRef(step);
+  useEffect(() => {
+    stepRef.current = step;
+  });
+  const box = useRef<ComponentRef<typeof View>>(null);
+  // On the web the column is one slider: Tab lands on it, not on each of its rows, and the
+  // up and down arrows turn it a row at a time, as a native picker does.
+  useEffect(() => {
+    if (!web) return;
+    const el = box.current as unknown as HTMLElement | null;
+    if (!el) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault();
+      e.stopPropagation();
+      stepRef.current(e.key === 'ArrowDown' ? 1 : -1);
+    };
+    el.addEventListener('keydown', onKey);
+    return () => el.removeEventListener('keydown', onKey);
+  }, []);
+  const webSlider = web
+    ? ({ tabIndex: 0, dataSet: { drum: '' }, 'aria-valuemin': 0, 'aria-valuemax': labels.length - 1, 'aria-valuenow': index, 'aria-valuetext': valueText } as object)
+    : null;
 
   return (
     <View
+      ref={box}
+      {...webSlider}
       style={{ flex }}
       accessible
       accessibilityRole="adjustable"
@@ -157,7 +195,7 @@ export function DrumColumn({
           const fade = y.interpolate({ inputRange: r, outputRange: DRUM_FADE, extrapolate: 'clamp' });
           return (
             // Tap the chosen row to set it; tap another to turn to it.
-            <Pressable key={`${i}-${text}`} onPress={() => (i === at ? onSet() : go(i))} style={web ? ({ scrollSnapAlign: 'center' } as object) : null}>
+            <Pressable key={`${i}-${text}`} focusable={false} tabIndex={-1} aria-hidden={web || undefined} onPress={() => (i === at ? onSet() : go(i))} style={web ? ({ scrollSnapAlign: 'center' } as object) : null}>
               <Animated.View
                 style={[styles.row, { opacity: fade, transform: [{ perspective: 1200 }, { translateY: drumY }, { rotateX: tilt }] }]}
               >
