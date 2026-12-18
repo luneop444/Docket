@@ -181,10 +181,16 @@ export function SheetShell({
     if (native) return;
     const el = sheetRef.current as unknown as HTMLElement | null;
     if (!el) return;
-    const focusables = () =>
-      Array.from(el.querySelectorAll<HTMLElement>('button, [role="button"], input, textarea, select, a[href], [tabindex]:not([tabindex="-1"])')).filter(
-        (e) => !e.hasAttribute('disabled') && e.getClientRects().length > 0,
-      );
+    const within = (root: Element | null) =>
+      root
+        ? Array.from(root.querySelectorAll<HTMLElement>('button, [role="button"], input, textarea, select, a[href], [tabindex]:not([tabindex="-1"])')).filter(
+            (e) => !e.hasAttribute('disabled') && e.getClientRects().length > 0,
+          )
+        : [];
+    // The prototype's Apple Watch, beside the phone on a wide screen, is another device: the
+    // phone's dialog doesn't cover it. So Tab goes round the dialog and the watch together, and
+    // a keyboard can still answer on the watch while the phone asks (WCAG 2.1.1).
+    const focusables = () => [...within(el), ...within(document.querySelector('[aria-label="Docket on Apple Watch"]'))];
     const before = document.activeElement as HTMLElement | null;
     // Focus goes to the dialog itself, not its first button: on the X it drew the browser's
     // focus ring around the glass on every open, which iOS never shows (Edward, 8 Dec). Tab from
@@ -203,14 +209,13 @@ export function SheetShell({
       if (e.key !== 'Tab') return;
       const f = focusables();
       if (!f.length) return;
+      // Step through the list ourselves: the watch isn't next to the dialog in the page, so the
+      // browser's own next stop would leave both.
       const i = f.indexOf(document.activeElement as HTMLElement);
-      if (e.shiftKey && (i <= 0)) {
-        e.preventDefault();
-        f[f.length - 1].focus({ preventScroll: true });
-      } else if (!e.shiftKey && (i === -1 || i === f.length - 1)) {
-        e.preventDefault();
-        f[0].focus({ preventScroll: true });
-      }
+      e.preventDefault();
+      const next = i === -1 ? (e.shiftKey ? f.length - 1 : 0) : (i + (e.shiftKey ? -1 : 1) + f.length) % f.length;
+      // On the watch, let the browser bring the stop into view: the Claims page is below the first.
+      f[next].focus({ preventScroll: !f[next].closest('[aria-label="Docket on Apple Watch"]') });
     };
     document.addEventListener('keydown', onKey);
     return () => {

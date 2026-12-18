@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
+import { Animated, Easing, Platform, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
 import { useReduceMotion } from './stepMotion';
 
 /**
@@ -14,11 +14,23 @@ import { useReduceMotion } from './stepMotion';
  */
 export function RollText({ text, style, label }: { text: string; style?: StyleProp<TextStyle>; label?: string }) {
   const chars = text.split('');
+  const glyphs = chars.map((ch, i) => <RollChar key={chars.length - i} ch={ch} style={style} />);
+  if (native) {
+    return (
+      <View accessible accessibilityLabel={label ?? text} style={styles.row}>
+        {glyphs}
+      </View>
+    );
+  }
+  // Web: a label on a plain div is ignored by screen readers, which then read the rolling
+  // characters one by one ("dollar, 3, 3, dot…"). So the whole value is a line only they get,
+  // and the characters are hidden from them (WCAG 1.3.1).
   return (
-    <View accessible accessibilityLabel={label ?? text} style={styles.row}>
-      {chars.map((ch, i) => (
-        <RollChar key={chars.length - i} ch={ch} style={style} />
-      ))}
+    <View style={styles.row}>
+      <Text style={styles.srOnly}>{label ?? text}</Text>
+      <View aria-hidden style={styles.row}>
+        {glyphs}
+      </View>
     </View>
   );
 }
@@ -83,4 +95,12 @@ function RollChar({ ch, style }: { ch: string; style?: StyleProp<TextStyle> }) {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-end' },
   over: { position: 'absolute', left: 0, right: 0, top: 0 },
+  // Read, not seen: the Timeline's own visually-hidden line.
+  srOnly: {
+    position: 'absolute',
+    width: 1,
+    height: 1,
+    overflow: 'hidden',
+    ...({ clipPath: 'inset(50%)', whiteSpace: 'nowrap' } as object),
+  },
 });

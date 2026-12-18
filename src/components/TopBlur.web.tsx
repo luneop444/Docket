@@ -14,18 +14,33 @@ import { color } from '../theme/tokens';
  * middle, gone at the bottom.
  *
  * Each layer's own opacity follows `shown`: on a fading parent the browser switches blur off.
+ * Without `shown` it is always on (the watch, whose title never leaves). `tint` is the colour the
+ * shade fades from: the page's canvas, or the watch's black.
  */
-export function TopBlur({ height, statusBottom, titleMiddle, shown }: { height: number; statusBottom: number; titleMiddle: number; shown: Animated.Value }) {
+export function TopBlur({
+  height,
+  statusBottom,
+  titleMiddle,
+  shown,
+  tint = color.canvas,
+}: {
+  height: number;
+  statusBottom: number;
+  titleMiddle: number;
+  shown?: Animated.Value;
+  tint?: string;
+}) {
   const els = useRef<(HTMLDivElement | null)[]>([]);
   useEffect(() => {
     const set = ({ value }: { value: number }) => {
       for (const el of els.current) if (el) el.style.opacity = String(value);
     };
+    if (!shown) return;
     const id = shown.addListener(set);
     return () => shown.removeListener(id);
   }, [shown]);
-  const base: CSSProperties = { position: 'absolute', top: 0, left: 0, right: 0, height, zIndex: 4, pointerEvents: 'none', opacity: 0 };
-  const shade = (a: number) => `color-mix(in srgb, ${color.canvas} ${Math.round(a * 100)}%, transparent)`;
+  const base: CSSProperties = { position: 'absolute', top: 0, left: 0, right: 0, height, zIndex: 4, pointerEvents: 'none', opacity: shown ? 0 : 1 };
+  const shade = (a: number) => `color-mix(in srgb, ${tint} ${Math.round(a * 100)}%, transparent)`;
   return (
     <>
       {LAYERS.map(([blur, solidTo, clearAt], i) => {
