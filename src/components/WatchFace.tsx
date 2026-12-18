@@ -253,9 +253,9 @@ function Now() {
     // The phone's arrival sheet, in its words, with its two answers.
     return (
       <View style={styles.fill}>
-        <T v="bodyStrong">Loading or unloading here?</T>
+        <T v="bodyStrong">Loading or unloading?</T>
         <Gap h={4} />
-        <T v="bodySmall">{`Parked 30 min. Your wait counts from ${clock(st.arrive ?? s.now)}.`}</T>
+        <T v="bodySmall">{`Counts from ${clock(st.arrive ?? s.now)}`}</T>
         <View style={styles.fill} />
         <Button label="Yes, count it" small onPress={() => { a.hideArrival(null); a.confirmArrival(); }} />
         <Button label="Not a stop" variant="text" small style={styles.textBtn} onPress={a.cancelArrival} />
@@ -276,7 +276,6 @@ function Now() {
         <T v="bodyStrong">{next.name}</T>
         <T v="bodySmall">
           {`${next.kind}, appointment ${clock(next.at)}`}
-          {s.location === 'always' ? '. Docket starts the clock when you pull in.' : ''}
         </T>
         <View style={styles.fill} />
         <Button label="I’m here" small onPress={() => a.arriveNow()} />
@@ -287,20 +286,15 @@ function Now() {
   // watch says where instead of showing the phone's buttons.
   const watching = s.location === 'always' && s.rules.start !== 'appt';
   const off = s.location == null;
-  const appt = s.location === 'always';
   return (
     <View style={styles.fill}>
       <T v="bodyStrong">{watching ? 'Watching for your next stop' : off ? 'Location is off' : 'No stop right now'}</T>
-      <Gap h={6} />
-      <T v="bodySmall">
-        {watching
-          ? 'When you park, Docket asks if you’re loading.'
-          : off
-            ? 'Turn it on in Docket on your iPhone and it times your stops by itself.'
-            : appt
-              ? 'Your clock starts at the appointment, so add the load on your iPhone.'
-              : 'Add today’s load on your iPhone, then tap I’m here when you pull in.'}
-      </T>
+      {watching ? null : (
+        <>
+          <Gap h={6} />
+          <T v="bodySmall">{off ? 'Turn it on in Docket on your iPhone.' : 'Add today’s load on your iPhone.'}</T>
+        </>
+      )}
     </View>
   );
 }
@@ -472,8 +466,6 @@ function ClaimsPage() {
     return (
       <View>
         <T v="bodyStrong">No claims yet</T>
-        <Gap h={6} />
-        <T v="bodySmall">Every stop past free time lands here as a claim.</T>
       </View>
     );
   }
@@ -564,7 +556,7 @@ const styles = StyleSheet.create({
     right: 0,
     height: TOP,
     paddingTop: 12,
-    paddingHorizontal: PAD + 10,
+    paddingHorizontal: PAD + 2,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
