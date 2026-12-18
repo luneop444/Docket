@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { isOpen, needsYou, stageWords, type Claim } from '../logic/claims';
 import { clock, clockBare, dur, money, rateShort } from '../logic/format';
@@ -45,8 +45,18 @@ const ROW_MID = 26;
 const BLUR_H = TOP + 20;
 const TOP_FADE = 13;
 const PAGES = 2;
+// How tall the title row really is: TOP, unless the reader's own text spacing (WCAG 1.4.12) wraps
+// the title to a second line; then every page starts that much lower, so nothing sits under it.
+const TitleH = createContext(TOP);
+const DOTS_TOP = H / 2 - 22;
 
 export const WATCH = { width: W, height: H } as const;
+
+const web = Platform.OS === 'web';
+// The small lines in a lit card. The phone's sub grey (68% white) fell to 4.48:1 where the
+// card's lime glow is brightest, on the watch's tighter card; 80% white holds 4.5:1 over all of
+// it (WCAG 1.4.3, measured from the rendered pixels).
+const ON_GLOW = 'rgba(255,255,255,0.8)';
 
 export function WatchFace() {
   const { s } = useStore();
@@ -55,10 +65,12 @@ export function WatchFace() {
   const go = (p: number) => scroll.current?.scrollTo({ y: p * H, animated: true });
   const screen = useRef<ComponentRef<typeof View>>(null);
   useCrownWheel(screen);
+  useFocusRings();
   // The blur under the title shows only while something is under it, as the phone's shows once
   // its title is kept: while a page's own list is scrolled up, or while the Crown is moving
   // between pages. At rest at the top of a page, the first line sits clear below the title.
   const [blurIn] = useState(() => new Animated.Value(0));
+  const [titleH, setTitleH] = useState(TOP);
   const under = useRef({ pager: false, inner: [0, 0] as number[], on: false });
   const pageNow = useRef(0);
   const updateBlur = () => {
@@ -77,35 +89,50 @@ export function WatchFace() {
   // (the phone tab's).
   const titles = [atStop ? placeOf(s.load).short : 'Today', 'Claims'];
   return (
-    <View style={styles.case} accessibilityLabel="Docket on Apple Watch">
-      <View ref={screen} style={styles.screen}>
-        <ScrollView
-          ref={scroll}
-          pagingEnabled
-          showsVerticalScrollIndicator={false}
-          scrollEventThrottle={16}
-          onScroll={(e) => {
-            const y = e.nativeEvent.contentOffset.y;
-            const p = Math.round(y / H);
-            pageNow.current = p;
-            setPage(p);
-            under.current.pager = Math.abs(y - p * H) > 1;
-            updateBlur();
-          }}
-          style={{ width: W, height: H }}
-        >
-          <Page tall index={0} onY={onInner}>
-            <Today />
-          </Page>
-          <Page tall index={1} onY={onInner}>
-            <ClaimsPage />
-          </Page>
-        </ScrollView>
-        <Header title={titles[page] ?? titles[0]} blurIn={blurIn} />
-        <Dots page={page} n={titles.length} go={go} />
+    // The case's continuous corners clip everything inside it, clicks included, so the Crown and
+    // side button sit beside it in an unclipped wrapper; before, the Crown could barely be clicked.
+    <View style={styles.watch} role="group" aria-label="Docket on Apple Watch" {...({ dataSet: { watchCase: '1' } } as object)}>
+      <View style={styles.case}>
+        <View ref={screen} style={styles.screen} {...({ dataSet: { watchScreen: '1' } } as object)}>
+          {/* First in reading order, so a screen reader hears the title and time before the page;
+              it's positioned over the pages, so where it sits in the tree doesn't move it. */}
+          <Header title={titles[page] ?? titles[0]} blurIn={blurIn} onHeight={(h) => setTitleH(Math.max(TOP, Math.ceil(h)))} />
+          <ScrollView
+            ref={scroll}
+            pagingEnabled
+            showsVerticalScrollIndicator={false}
+            scrollEventThrottle={16}
+            onScroll={(e) => {
+              const y = e.nativeEvent.contentOffset.y;
+              const p = Math.round(y / H);
+              pageNow.current = p;
+              setPage(p);
+              under.current.pager = Math.abs(y - p * H) > 1;
+              updateBlur();
+            }}
+            style={{ width: W, height: H }}
+          >
+            <TitleH.Provider value={titleH}>
+              <Page tall index={0} label={titles[0]} onY={onInner}>
+                <Today />
+              </Page>
+              <Page tall index={1} label={titles[1]} onY={onInner}>
+                <ClaimsPage />
+              </Page>
+            </TitleH.Provider>
+          </ScrollView>
+          <Dots page={page} n={titles.length} go={go} />
+        </View>
       </View>
+      <View pointerEvents="none" style={styles.ring} {...({ dataSet: { watchRing: '1' } } as object)} />
       {/* The Digital Crown and the side button: pressing the Crown goes back to the first page. */}
-      <Pressable accessibilityRole="button" accessibilityLabel="Digital Crown: back to the first page" onPress={() => go(0)} style={styles.crown} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Digital Crown: back to the first page"
+        onPress={() => go(0)}
+        style={styles.crown}
+        {...({ dataSet: { watchCrown: '1' } } as object)}
+      />
       <View style={styles.side} />
     </View>
   );
@@ -116,8 +143,35 @@ export function WatchFace() {
  * one wheel notch (about 100 px) is under half a page, so on its own it snapped straight back and
  * the watch never moved. Now a page taller than the screen scrolls first; at its end (or on a
  * one-screen page), one turn moves one page, as a Crown turn does. One page per gesture: a
- * trackpad's coast doesn't skip pages. Web only: on a device it's the finger and the Crown.
+ * trackpad's coast doesn't skip pages. The keyboard and focus are handled here too (below).
+ * Web only: on a device it's the finger and the Crown.
  */
+/**
+ * Where keyboard focus is, on the watch (WCAG 2.4.7). The browser's own ring was near-black on the
+ * black screen, and a page's ring was clipped by the screen's corners, so neither showed. A
+ * focused page rings the whole screen, 2pt out, with a ring of the screen's own shape (the
+ * screen's squircle clips an outline of its own). A button gets a white ring 1pt out; the text
+ * button under a pill gets it 4pt inside its own edge, so the two rings never touch. The Crown,
+ * on the light page, gets a dark one. Keyboard only (:focus-visible): a click draws nothing.
+ */
+const FOCUS_CSS = `
+[data-watch-page]:focus-visible { outline: none; }
+[data-watch-ring] { opacity: 0; }
+[data-watch-case]:has([data-watch-page]:focus-visible) [data-watch-ring] { opacity: 1; }
+[data-watch-screen] [role="button"]:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 1px; }
+[data-watch-text-btn] [role="button"]:focus-visible { outline-offset: -4px; }
+[data-watch-crown]:focus-visible { outline: 2px solid #1C1C1C; outline-offset: 2px; }
+`;
+function useFocusRings() {
+  useEffect(() => {
+    if (Platform.OS !== 'web' || document.getElementById('watch-focus')) return;
+    const s = document.createElement('style');
+    s.id = 'watch-focus';
+    s.textContent = FOCUS_CSS;
+    document.head.appendChild(s);
+  }, []);
+}
+
 function useCrownWheel(screen: React.RefObject<ComponentRef<typeof View> | null>) {
   useEffect(() => {
     const el = screen.current as unknown as HTMLElement | null;
@@ -156,22 +210,71 @@ function useCrownWheel(screen: React.RefObject<ComponentRef<typeof View> | null>
       // The browser's own scrollTo: React Native Web replaces the node's with its ({ x, y }) one.
       if (next !== at) (HTMLElement.prototype.scrollTo as (o: ScrollToOptions) => void).call(pager, { top: next * H, behavior: 'smooth' });
     };
+    // The keyboard, the same way (WCAG 2.1.1). Each page is a Tab stop; the arrow and page keys
+    // scroll it, and at its end turn to the next page and move focus there, as the Crown would.
+    // Home and End go to the first and last page.
+    const onKey = (e: KeyboardEvent) => {
+      const dir = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1, Home: -9, End: 9 }[e.key];
+      if (!dir || e.altKey || e.ctrlKey || e.metaKey) return;
+      const scrollers = [...el.querySelectorAll('div')].filter((d) => ['auto', 'scroll'].includes(getComputedStyle(d).overflowY));
+      const pager = scrollers[0];
+      if (!pager) return;
+      const at = Math.round(pager.scrollTop / H);
+      const inner = scrollers[at + 1];
+      if (Math.abs(dir) === 1 && inner && document.activeElement === inner) {
+        const room = dir > 0 ? inner.scrollTop + inner.clientHeight < inner.scrollHeight - 1 : inner.scrollTop > 0;
+        if (room) return; // the browser scrolls the page
+      }
+      const next = Math.min(PAGES - 1, Math.max(0, at + dir));
+      e.preventDefault();
+      if (next === at) return;
+      (HTMLElement.prototype.scrollTo as (o: ScrollToOptions) => void).call(pager, { top: next * H, behavior: 'smooth' });
+      scrollers[next + 1]?.focus({ preventScroll: true });
+    };
+    // A button that goes once it's pressed ("Yes, count it", "I checked in", "Done") took the
+    // keyboard focus with it, back to the top of the document (WCAG 2.4.3). Now focus stays on the
+    // watch, on the page you're on.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onFocusOut = (e: FocusEvent) => {
+      const left = e.target as HTMLElement;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (left.isConnected || (document.activeElement && document.activeElement !== document.body)) return;
+        const pager = [...el.querySelectorAll('div')].find((d) => ['auto', 'scroll'].includes(getComputedStyle(d).overflowY));
+        const pages = el.querySelectorAll<HTMLElement>('[data-watch-page]');
+        pages[pager ? Math.round(pager.scrollTop / H) : 0]?.focus({ preventScroll: true });
+      }, 60);
+    };
     el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
+    el.addEventListener('keydown', onKey);
+    el.addEventListener('focusout', onFocusOut);
+    return () => {
+      clearTimeout(timer);
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('keydown', onKey);
+      el.removeEventListener('focusout', onFocusOut);
+    };
   }, [screen]);
 }
 
 /** A page: the screen's height. `tall`: its own scroll, for content longer than the screen. */
-function Page({ children, tall, index = 0, onY }: { children: ReactNode; tall?: boolean; index?: number; onY?: (i: number, y: number) => void }) {
-  if (!tall) return <View style={[styles.page, styles.pagePad]}>{children}</View>;
+function Page({ children, tall, index = 0, label, onY }: { children: ReactNode; tall?: boolean; index?: number; label?: string; onY?: (i: number, y: number) => void }) {
+  const top = useContext(TitleH) + 4;
+  if (!tall) return <View style={[styles.page, styles.pagePad, { paddingTop: top }]}>{children}</View>;
   return (
     <View style={styles.page}>
+      {/* A keyboard stop of its own (WCAG 2.1.1): Tab reaches each page, named by its title, and
+          the arrow keys scroll it, then turn to the next page at its end, as the Crown does. */}
       <ScrollView
+        {...({ dataSet: { watchPage: '1' } } as object)}
+        tabIndex={0}
+        role="group"
+        aria-label={label}
         nestedScrollEnabled
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
         onScroll={onY ? (e) => onY(index, e.nativeEvent.contentOffset.y) : undefined}
-        contentContainerStyle={styles.pagePadTall}
+        contentContainerStyle={[styles.pagePadTall, { paddingTop: top }]}
       >
         {children}
       </ScrollView>
@@ -179,7 +282,7 @@ function Page({ children, tall, index = 0, onY }: { children: ReactNode; tall?: 
   );
 }
 
-function Header({ title, blurIn }: { title: string; blurIn: Animated.Value }) {
+function Header({ title, blurIn, onHeight }: { title: string; blurIn: Animated.Value; onHeight: (h: number) => void }) {
   const { s } = useStore();
   return (
     <>
@@ -195,8 +298,9 @@ function Header({ title, blurIn }: { title: string; blurIn: Animated.Value }) {
         locations={[0, ROW_TOP / (ROW_TOP + TOP_FADE), 1]}
         style={[styles.topFade, { height: ROW_TOP + TOP_FADE }]}
       />
-      <View style={styles.header} pointerEvents="none">
-        <Text style={[type.bodyStrong, styles.title]} numberOfLines={1}>
+      <View style={styles.header} pointerEvents="none" onLayout={(e) => onHeight(e.nativeEvent.layout.height)}>
+        {/* Not cut to one line: with bigger text spacing "Harbor Foods" ended in "…" (WCAG 1.4.12). */}
+        <Text style={[type.bodyStrong, styles.title]}>
           {title}
         </Text>
         <Text style={[type.bodyStrong, styles.tabular, { color: color.ink }]}>{clockBare(s.now)}</Text>
@@ -205,16 +309,35 @@ function Header({ title, blurIn }: { title: string; blurIn: Animated.Value }) {
   );
 }
 
-/** The page dots by the Crown, as watchOS shows a vertical page view. */
+/**
+ * The page dots by the Crown, as watchOS shows a vertical page view. A click on one turns to that
+ * page: the one way a mouse with no wheel can reach Claims (WCAG 2.5.7), since the pages scroll
+ * with no bar. The dots are drawn as before; over them, each has a 24-by-24 target (WCAG 2.5.8),
+ * meeting at the middle of the gap between the dots. Keyboard users have the pages themselves as
+ * stops, so the dots aren't Tab stops too.
+ */
 function Dots({ page, n, go }: { page: number; n: number; go: (p: number) => void }) {
+  // Where the gap between the two dots is: under the first dot (tall when it's the current one).
+  const split = DOTS_TOP + (page === 0 ? 9 : 4) + 2.5;
   return (
-    <View style={styles.dots}>
+    <>
+      <View style={styles.dots} pointerEvents="none">
+        {Array.from({ length: n }, (_, i) => (
+          <View key={i} style={[styles.dot, i === page && styles.dotOn]} />
+        ))}
+      </View>
       {Array.from({ length: n }, (_, i) => (
-        <Pressable key={i} accessibilityRole="button" accessibilityLabel={`Page ${i + 1}`} onPress={() => go(i)} hitSlop={4}>
-          <View style={[styles.dot, i === page && styles.dotOn]} />
-        </Pressable>
+        <Pressable
+          key={i}
+          accessibilityRole="button"
+          accessibilityLabel={`Page ${i + 1} of ${n}`}
+          accessibilityState={{ selected: i === page }}
+          focusable={false}
+          onPress={() => go(i)}
+          style={[styles.dotHit, { top: i === 0 ? split - 24 : split }]}
+        />
       ))}
-    </View>
+    </>
   );
 }
 
@@ -227,6 +350,9 @@ function Dots({ page, n, go }: { page: number; n: number; go: (p: number) => voi
  */
 function Today() {
   const { s } = useStore();
+  // A one-screen state fills the screen below the title, less the bottom margin, so its button
+  // sits at the bottom.
+  const fillH = H - useContext(TitleH) - 4 - 14;
   if (s.stop.phase === 'dock') {
     return (
       <View>
@@ -239,7 +365,7 @@ function Today() {
     );
   }
   return (
-    <View style={styles.screenFill}>
+    <View style={{ minHeight: fillH }}>
       <Now />
     </View>
   );
@@ -258,7 +384,9 @@ function Now() {
         <T v="bodySmall">{`Counts from ${clock(st.arrive ?? s.now)}`}</T>
         <View style={styles.fill} />
         <Button label="Yes, count it" small onPress={() => { a.hideArrival(null); a.confirmArrival(); }} />
-        <Button label="Not a stop" variant="text" small style={styles.textBtn} onPress={a.cancelArrival} />
+        <View {...({ dataSet: { watchTextBtn: '1' } } as object)}>
+          <Button label="Not a stop" variant="text" small style={styles.textBtn} onPress={a.cancelArrival} />
+        </View>
       </View>
     );
   }
@@ -322,9 +450,9 @@ function AtTheDock() {
             accessibilityLabel={`Detention since ${at(c.freeEnd)} at ${rateShort(s.rules.rate)}: ${money(c.owed)} so far. Waited ${dur(waited)}.`}
             style={styles.centre}
           >
-            <T v="bodySmall">{`Since ${at(c.freeEnd)} · ${rateShort(s.rules.rate)}`}</T>
+            <T v="bodySmall" c={ON_GLOW}>{`Since ${at(c.freeEnd)} · ${rateShort(s.rules.rate)}`}</T>
             <Money v={c.owed} />
-            <T v="bodySmall">{`Waited ${dur(waited)}`}</T>
+            <T v="bodySmall" c={ON_GLOW}>{`Waited ${dur(waited)}`}</T>
           </View>
         </GlowCard>
       ) : (
@@ -348,22 +476,42 @@ function AtTheDock() {
 }
 
 /** "1h 12m" as Today sets it: the digits roll, the units smaller on their baseline. */
+/**
+ * A big figure that never runs past its box. At the watch's width a figure fits as set; with the
+ * reader's own wider letter spacing (WCAG 1.4.12) "$33.67" ran past the card and lost its "$". So
+ * if the figure is wider than the room it has, it's scaled down to fit, the whole figure kept.
+ */
+function Fit({ children }: { children: ReactNode }) {
+  const [room, setRoom] = useState(0);
+  const [w, setW] = useState(0);
+  const k = room && w > room ? room / w : 1;
+  return (
+    <View style={styles.fit} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
+      <View style={k < 1 ? { transform: [{ scale: k }] } : undefined} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+        {children}
+      </View>
+    </View>
+  );
+}
+
 function WaitFigure({ min }: { min: number }) {
   const m = Math.max(0, Math.floor(min));
   const h = Math.floor(m / 60);
   const mm = h ? String(m % 60).padStart(2, '0') : String(m);
   const digits = [type.numberL, styles.tabular, { color: color.ink }];
   return (
-    <View style={styles.figureRow}>
-      {h ? (
-        <>
-          <RollText text={String(h)} style={digits} />
-          <Text style={styles.unit}>h </Text>
-        </>
-      ) : null}
-      <RollText text={mm} style={digits} />
-      <Text style={styles.unit}>m</Text>
-    </View>
+    <Fit>
+      <View style={styles.figureRow}>
+        {h ? (
+          <>
+            <RollText text={String(h)} style={digits} />
+            <Text style={styles.unit}>h </Text>
+          </>
+        ) : null}
+        <RollText text={mm} style={digits} />
+        <Text style={styles.unit}>m</Text>
+      </View>
+    </Fit>
   );
 }
 
@@ -374,7 +522,11 @@ function WaitFigure({ min }: { min: number }) {
 function Money({ v, small }: { v: number; small?: boolean }) {
   const text = money(v);
   const big = !small && text.length <= 7;
-  return <RollText text={text} style={[big ? type.numberL : type.numberM, styles.tabular, styles.ink]} />;
+  return (
+    <Fit>
+      <RollText text={text} style={[big ? type.numberL : type.numberM, styles.tabular, styles.ink]} />
+    </Fit>
+  );
 }
 
 /** Just left: the amount in the lit card, as the phone's summary, and what's next, on the iPhone. */
@@ -400,9 +552,9 @@ function Finished() {
     <View style={styles.fill}>
       <GlowCard tone={nothing ? 'plain' : 'lit'} style={styles.amountCard}>
         <View style={styles.centre}>
-          <T v="bodySmall">{nothing ? 'Done inside free time' : 'Detention owed'}</T>
+          <T v="bodySmall" c={nothing ? undefined : ON_GLOW}>{nothing ? 'Done inside free time' : 'Detention owed'}</T>
           <Money v={c.owed} />
-          <T v="bodySmall">{`${at(st.arrive ?? s.now)} – ${at(st.leave ?? s.now)}`}</T>
+          <T v="bodySmall" c={nothing ? undefined : ON_GLOW}>{`${at(st.arrive ?? s.now)} – ${at(st.leave ?? s.now)}`}</T>
         </View>
       </GlowCard>
       {next ? (
@@ -473,9 +625,9 @@ function ClaimsPage() {
     <View>
       <GlowCard style={styles.amountCard}>
         <View style={styles.centre}>
-          <T v="bodySmall">Still owed to you</T>
+          <T v="bodySmall" c={ON_GLOW}>Still owed to you</T>
           <Money v={owed} small />
-          {basis ? <T v="bodySmall" style={styles.centreText}>{basis}</T> : null}
+          {basis ? <T v="bodySmall" c={ON_GLOW} style={styles.centreText}>{basis}</T> : null}
         </View>
       </GlowCard>
       {mine.length ? (
@@ -506,12 +658,12 @@ function ClaimsPage() {
 function ClaimRow({ c }: { c: Claim }) {
   const w = stageWords(c);
   return (
-    <View style={styles.claim} accessible accessibilityLabel={`${c.load.name}, ${w.chip}, ${money(c.left)}`}>
-      <T v="bodyStrong" numberOfLines={1}>
-        {c.load.name}
-      </T>
+    <View style={styles.claim} accessible={!web} accessibilityLabel={web ? undefined : `${c.load.name}, ${w.chip}, ${money(c.left)}`}>
+      {/* Nothing is cut off: a long place name ("Keystone Cold Storage") or bigger text spacing
+          wraps to another line instead of ending in "…" (WCAG 1.4.12). */}
+      <T v="bodyStrong">{c.load.name}</T>
       <View style={styles.claimLine}>
-        <T v="bodySmall" c={w.tone === 'flag' ? color.flag : color.sub} numberOfLines={1} style={styles.fill}>
+        <T v="bodySmall" c={w.tone === 'flag' ? color.flag : color.sub} style={styles.fill}>
           {w.chip}
         </T>
         <T v="bodySmall" c={color.ink} style={styles.tabular}>
@@ -523,6 +675,7 @@ function ClaimRow({ c }: { c: Claim }) {
 }
 
 const styles = StyleSheet.create({
+  watch: { width: W + 24, height: H + 24 },
   case: {
     width: W + 24,
     height: H + 24,
@@ -532,6 +685,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#1A1A1A',
     boxShadow: '0 0 0 1px #3A3A3A, inset 0 1px 0 rgba(255,255,255,0.12), 0 24px 60px rgba(0,0,0,0.28)',
   },
+  // The focus ring round the screen: 2 out from it, then 2 wide, its corners the screen's plus 4.
+  ring: { position: 'absolute', left: 8, top: 8, width: W + 8, height: H + 8, borderRadius: 56, borderCurve: 'continuous', borderWidth: 2, borderColor: '#FFFFFF' },
   /** Crown: a cylinder on the right, a third of the way down; the side button under it. */
   crown: {
     position: 'absolute',
@@ -547,14 +702,14 @@ const styles = StyleSheet.create({
   side: { position: 'absolute', right: -3, top: 118, width: 4, height: 52, borderRadius: 2, backgroundColor: '#2A2A2A' },
   screen: { width: W, height: H, borderRadius: 52, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: '#000000' },
   page: { width: W, height: H },
-  pagePad: { paddingTop: TOP + 4, paddingHorizontal: PAD + 2, paddingBottom: 14 },
-  pagePadTall: { paddingTop: TOP + 4, paddingHorizontal: PAD + 2, paddingBottom: 40 },
+  pagePad: { paddingHorizontal: PAD + 2, paddingBottom: 14 },
+  pagePadTall: { paddingHorizontal: PAD + 2, paddingBottom: 40 },
   header: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    height: TOP,
+    minHeight: TOP,
     paddingTop: 12,
     paddingHorizontal: PAD + 2,
     flexDirection: 'row',
@@ -565,18 +720,19 @@ const styles = StyleSheet.create({
   },
   topFade: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 4 },
   title: { flexShrink: 1, color: color.ink },
-  dots: { position: 'absolute', right: 4, top: H / 2 - 22, gap: 5, alignItems: 'center' },
+  dots: { position: 'absolute', right: 4, top: DOTS_TOP, gap: 5, alignItems: 'center' },
+  // A dot's target: 24 square, centred across the 4-wide dots (right 4 + 2 - 12).
+  dotHit: { position: 'absolute', right: -6, width: 24, height: 24 },
   dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: color.track },
   dotOn: { height: 9, backgroundColor: color.ink },
   fill: { flex: 1 },
-  // A one-screen page: the screen less the title and the bottom margin, so its button sits at the
-  // bottom as before.
-  screenFill: { minHeight: H - TOP - 4 - 14 },
   centre: { alignItems: 'center' },
   centreText: { textAlign: 'center' },
   ink: { color: color.ink },
   freeFigure: { paddingTop: 4 },
   tabular: { fontVariant: ['tabular-nums'] },
+  // Fit's box: the full width it's given, its figure centred in it.
+  fit: { alignSelf: 'stretch', alignItems: 'center' },
   figureRow: { flexDirection: 'row', alignItems: 'baseline' },
   unit: { ...type.numberS, color: color.ink },
   // The lit card at the watch's size: the phone's card, its padding and corners scaled down.

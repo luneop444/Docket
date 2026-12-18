@@ -430,7 +430,9 @@ export function TimelineEventRow({ title, detail, time, state: actual, segment, 
   const fill = nodeFill(state);
   return (
     <View style={styles.ev}>
-      <View style={styles.rail}>
+      {/* The node and rail are pictures of what the words already say (the step's state is in the
+          title), so screen readers skip them rather than hearing unnamed images (WCAG 1.1.1). */}
+      <View style={styles.rail} aria-hidden>
         {/* The joins are part of the node: into the rail above (once it has reached this node)
             and the rail below (behind you), in the node's own colour. */}
         <Node n={n} icon={icon} above={!!above} below={segment === 'past'} />
