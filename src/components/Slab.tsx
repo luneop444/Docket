@@ -1,6 +1,6 @@
 import { Children, createContext, isValidElement, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Animated, Easing, Modal, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import { color, paidGlow, type } from '../theme/tokens';
+import { color, flagGlow, paidGlow, type } from '../theme/tokens';
 import { EdgeLight } from './EdgeLight';
 import { RollText } from './RollText';
 import { Swap } from './Swap';
@@ -232,9 +232,16 @@ export function AmountCard({
   amount,
   basis,
   lit = true,
+  short,
   action,
 }: {
   label: string;
+  /**
+   * Money missing from pay (a settlement that came up short): the card is lit red, not lime.
+   * Lime is what you're owed; red is the one place Docket uses for pay that came up short
+   * (Edward, 18 Dec: the short figure was lit lime, the colour of money that's fine).
+   */
+  short?: boolean;
   labelColor?: string;
   amount: string;
   basis?: string;
@@ -248,7 +255,7 @@ export function AmountCard({
   action?: { label: string; icon: (c: string) => ReactNode; onPress: () => void; strong?: boolean };
 }) {
   return (
-    <GlowCard tone={lit ? 'lit' : 'plain'} fill={action && !action.strong ? 0.35 : undefined} style={[lit ? styles.litAmount : styles.plainAmount, action && styles.withAction]}>
+    <GlowCard tone={!lit ? 'plain' : short ? 'short' : 'lit'} fill={action && !action.strong ? 0.35 : undefined} style={[lit ? styles.litAmount : styles.plainAmount, action && styles.withAction]}>
       <View accessible accessibilityLabel={`${label}, ${amount}${basis ? `. ${basis}` : ''}`}>
         {/* The status moves when it changes (Mark paid: "Owed to you · Sent" to a lime "Paid in
             full"), the same drift as a rolling digit, so the moment is seen (Edward, 6 Dec). */}
@@ -610,10 +617,11 @@ function menuPath(dx: number, w: number, h: number, r: number) {
   ].join(' ');
 }
 
-export function GlowCard({ children, tone = 'lit', style, fill }: { children: ReactNode; tone?: 'lit' | 'plain' | 'paid'; style?: StyleProp<ViewStyle>; fill?: number }) {
+export function GlowCard({ children, tone = 'lit', style, fill }: { children: ReactNode; tone?: 'lit' | 'plain' | 'paid' | 'short'; style?: StyleProp<ViewStyle>; fill?: number }) {
   return (
-    <View style={[styles.glow, tone === 'lit' && paidGlow?.card, tone === 'paid' && styles.paid, style]}>
+    <View style={[styles.glow, tone === 'lit' && paidGlow?.card, tone === 'short' && flagGlow?.card, tone === 'paid' && styles.paid, style]}>
       {tone === 'lit' ? <EdgeLight at={0.55} to={1} small fill={fill} /> : null}
+      {tone === 'short' ? <EdgeLight tone="flag" at={0.55} to={1} small fill={fill} /> : null}
       {children}
     </View>
   );

@@ -221,6 +221,7 @@ function Answer({ r, claims, onDone }: { r: Result; claims: Claim[]; onDone: () 
         <AmountCard
           label={short >= want - 0.005 ? 'Not on this settlement' : 'Short on this settlement'}
           labelColor={color.flagInk}
+          short
           amount={money(short)}
           basis={short >= want - 0.005 ? `None of the ${money(want)} ${owedWord} is on it` : `Paid ${paidText} of the ${money(want)} ${owedWord}`}
         />

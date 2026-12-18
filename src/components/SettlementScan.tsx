@@ -457,7 +457,7 @@ function Found({
         <T v="h2">{`${label} settlement`}</T>
         <Gap h={4} />
         <T v="bodySmall" c={color.sub}>
-          Detention read from the page
+          Read from the statement
         </T>
         <Gap h={16} />
         {/* The answer as the page it saves into shows it: the amount card, short in its own
@@ -467,6 +467,7 @@ function Found({
           <AmountCard
             label={paid <= 0.005 ? 'Not on this settlement' : 'Short on this settlement'}
             labelColor={color.flagInk}
+            short
             amount={money(short)}
             basis={paid <= 0.005 ? `None of it is on ${which}` : `Paid ${money(paid)} of the ${money(paid + short)} you claimed`}
           />
@@ -514,7 +515,7 @@ function Found({
           (Send claim to dispatch / Send later). Two half pills side by side were this sheet's alone. */}
       <Button label="Looks right" onPress={onConfirm} />
       <Gap h={4} />
-      <Button label="Fix a row" variant="text" onPress={onFix} />
+      <Button label="Fix a load" variant="text" onPress={onFix} />
       </Animated.View>
     </Animated.View>
   );
