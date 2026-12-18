@@ -3,7 +3,7 @@ import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View, type
 import { isOpen, needsYou, stageWords, type Claim } from '../logic/claims';
 import { clock, clockBare, dur, money, rateShort } from '../logic/format';
 import { placeOf, watchedStop } from '../logic/state';
-import { dockTimeline, stopCalc, stopTime } from '../logic/stop';
+import { applyFix, dockTimeline, orderDraft, stopCalc, stopTime, type FixDraft } from '../logic/stop';
 import { useStore } from '../state/AppStore';
 import { currentClaimId } from '../state/currentClaim';
 import { useClaims } from '../state/useClaims';
@@ -14,6 +14,7 @@ import { RollText } from './RollText';
 import { TopBlur } from './TopBlur';
 import { GlowCard } from './Slab';
 import { TimelineEventRow } from './Timeline';
+import { ChevronDown, CloseIcon } from './Icons';
 import { Button, Gap, T } from './ui';
 
 /**
@@ -71,6 +72,7 @@ export function WatchFace() {
   // between pages. At rest at the top of a page, the first line sits clear below the title.
   const [blurIn] = useState(() => new Animated.Value(0));
   const [titleH, setTitleH] = useState(TOP);
+  const [editing, setEditing] = useState<EditKey | null>(null);
   const under = useRef({ pager: false, inner: [0, 0] as number[], on: false });
   const pageNow = useRef(0);
   const updateBlur = () => {
@@ -96,6 +98,9 @@ export function WatchFace() {
         <View ref={screen} style={styles.screen} {...({ dataSet: { watchScreen: '1' } } as object)}>
           {/* First in reading order, so a screen reader hears the title and time before the page;
               it's positioned over the pages, so where it sits in the tree doesn't move it. */}
+          {/* While the picker is up, what's under it is hidden from screen readers too, as a sheet's
+              page is (it's the only thing on the screen). */}
+          <View aria-hidden={!!editing} style={StyleSheet.absoluteFill} pointerEvents="box-none">
           <Header title={titles[page] ?? titles[0]} blurIn={blurIn} onHeight={(h) => setTitleH(Math.max(TOP, Math.ceil(h)))} />
           <ScrollView
             ref={scroll}
@@ -113,15 +118,20 @@ export function WatchFace() {
             style={{ width: W, height: H }}
           >
             <TitleH.Provider value={titleH}>
-              <Page tall index={0} label={titles[0]} onY={onInner}>
-                <Today />
-              </Page>
-              <Page tall index={1} label={titles[1]} onY={onInner}>
-                <ClaimsPage />
-              </Page>
+              <EditTime.Provider value={setEditing}>
+                <Page tall index={0} label={titles[0]} onY={onInner}>
+                  <Today />
+                </Page>
+                <Page tall index={1} label={titles[1]} onY={onInner}>
+                  <ClaimsPage />
+                </Page>
+              </EditTime.Provider>
             </TitleH.Provider>
           </ScrollView>
           <Dots page={page} n={titles.length} go={go} />
+          </View>
+          {/* Over everything on the screen, as a watchOS sheet: the stop can't scroll under it. */}
+          {editing ? <TimePicker k={editing} onClose={() => setEditing(null)} /> : null}
         </View>
       </View>
       <View pointerEvents="none" style={styles.ring} {...({ dataSet: { watchRing: '1' } } as object)} />
@@ -357,10 +367,14 @@ function Today() {
     return (
       <View>
         <AtTheDock />
-        <Gap h={12} />
-        <T v="bodySmall">Your times</T>
-        <Gap h={10} />
-        <TimesList />
+        <Gap h={16} />
+        {/* Lit as on the phone, where it's the card you open to fix a time. Its top peeks in at the
+            bottom of the screen, so you know there's more under the figure. */}
+        <GlowCard style={styles.timesCard}>
+          <T v="bodyStrong">Your times</T>
+          <Gap h={12} />
+          <TimesList />
+        </GlowCard>
       </View>
     );
   }
@@ -442,19 +456,22 @@ function AtTheDock() {
   const canCheckIn = dockTimeline(st, s.now, s.rules).some((e) => e.canCheckIn);
   return (
     <View>
+      {/* The live figure plain on black, as the phone's Today and Apple's own Workout show a live
+          number: no card round it, since on the watch a card reads as something to tap (Edward,
+          18 Dec). The lime goes on Your times below, which you can tap. */}
       {paid ? (
-        <GlowCard style={styles.amountCard}>
-          <View
-            accessible
-            accessibilityRole="timer"
-            accessibilityLabel={`Detention since ${at(c.freeEnd)} at ${rateShort(s.rules.rate)}: ${money(c.owed)} so far. Waited ${dur(waited)}.`}
-            style={styles.centre}
-          >
-            <T v="bodySmall" c={ON_GLOW}>{`Since ${at(c.freeEnd)} · ${rateShort(s.rules.rate)}`}</T>
-            <Money v={c.owed} />
-            <T v="bodySmall" c={ON_GLOW}>{`Waited ${dur(waited)}`}</T>
-          </View>
-        </GlowCard>
+        <View
+          accessible
+          accessibilityRole="timer"
+          accessibilityLabel={`Detention since ${at(c.freeEnd)} at ${rateShort(s.rules.rate)}: ${money(c.owed)} so far. Waited ${dur(waited)}.`}
+          style={[styles.centre, styles.freeFigure]}
+        >
+          <T v="bodySmall">{`Since ${at(c.freeEnd)} · ${rateShort(s.rules.rate)}`}</T>
+          <Gap h={2} />
+          <Money v={c.owed} />
+          <Gap h={6} />
+          <T v="bodySmall">{`Waited ${dur(waited)}`}</T>
+        </View>
       ) : (
         <View
           accessible
@@ -577,20 +594,208 @@ function Finished() {
 
 /* ---------- the stop's timeline, under the figure ---------- */
 
+/** The two times you can change, as on the phone: when you pulled in and when you checked in. */
+type EditKey = 'arrive' | 'checkin';
+const EditTime = createContext<(k: EditKey) => void>(() => {});
+
 /**
  * The phone's own timeline rows: the liquid rail, the lit step, the flow and pour when a step is
- * done. The time goes under the title, where the phone puts the detail: beside it, "Free time
- * ends 2:12 PM" is wider than the watch. "I checked in" is the button above, so the row doesn't
- * repeat it.
+ * done. A time you can change sits under its title in a grey pill, the phone's time pill, and
+ * opens the Crown picker; the others are plain text. "I checked in" is the button above, so the
+ * row doesn't repeat it.
  */
 function TimesList() {
   const { s } = useStore();
+  const edit = useContext(EditTime);
   const events = dockTimeline(s.stop, s.now, s.rules);
   return (
     <View>
-      {events.map(({ canCheckIn: _c, time, ...e }, i) => (
-        <TimelineEventRow key={e.title} {...e} detail={time} above={i > 0 && events[i - 1].segment === 'past'} />
-      ))}
+      {events.map(({ canCheckIn: _c, time, ...e }, i) => {
+        const k: EditKey | null = e.state !== 'done' ? null : e.icon === 'pin' ? 'arrive' : e.icon === 'check' ? 'checkin' : null;
+        return (
+          <TimelineEventRow
+            key={e.title}
+            {...e}
+            detail={time}
+            below={k && time ? <TimeChip text={time} label={`${e.title}, ${time}`} onPress={() => edit(k)} /> : undefined}
+            above={i > 0 && events[i - 1].segment === 'past'}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+/** A time you can change: the phone's grey time pill, at the watch's size (28 tall, Apple's least). */
+function TimeChip({ text, label, onPress }: { text: string; label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint="Opens a picker to change it"
+      onPress={onPress}
+      style={({ pressed }) => [styles.chip, pressed && styles.chipOn]}
+    >
+      {({ pressed }) => <Text style={[type.bodySmall, styles.tabular, { color: pressed ? color.bg : color.ink }]}>{text}</Text>}
+    </Pressable>
+  );
+}
+
+/* ---------- the Crown time picker ---------- */
+
+type Field = 'h' | 'm' | 'ap';
+const FIELDS: Field[] = ['h', 'm', 'ap'];
+
+/** One field of a minute-of-day time moved by one, as watchOS's time picker turns: the hour and
+ *  minute go round without touching the others; AM/PM swaps the half of the day. */
+function stepTime(v: number, f: Field, d: number): number {
+  const day = Math.floor(v / 1440) * 1440;
+  const m = v - day;
+  const h = Math.floor(m / 60);
+  const mm = m % 60;
+  if (f === 'm') return day + h * 60 + ((mm + d + 60) % 60);
+  if (f === 'h') return day + (((h % 12) + d + 12) % 12 + (h >= 12 ? 12 : 0)) * 60 + mm;
+  return day + ((h + 12) % 24) * 60 + mm;
+}
+
+/**
+ * Change a time on the watch, as watchOS sets a time: hour, minute and AM/PM, the one you're on
+ * ringed in lime, turned with the Digital Crown. Tap a field to move to it; the chevrons above and
+ * below step it with a tap, the keyboard's arrows do too. Under it, what the change does to your
+ * pay. Done saves it to the stop, the phone included; ✕ leaves it as it was. Times stay in order
+ * as on the phone: you arrive, then check in, and nothing is later than now.
+ */
+function TimePicker({ k, onClose }: { k: EditKey; onClose: () => void }) {
+  const { s, a } = useStore();
+  const st = s.stop;
+  const [draft, setDraft] = useState<FixDraft>(() => ({ arrive: st.arrive ?? s.now, leave: st.leave ?? null, brk: st.brk || 0, checkin: st.checkin }));
+  const [f, setF] = useState<Field>('h');
+  const value = (k === 'arrive' ? draft.arrive : draft.checkin) ?? s.now;
+  const move = (field: Field, d: number) => setDraft((dr) => orderDraft({ ...dr, [k]: stepTime((k === 'arrive' ? dr.arrive : dr.checkin) ?? s.now, field, d) }, s.now, k));
+  const fRef = useRef(f);
+  useEffect(() => {
+    fRef.current = f;
+  }, [f]);
+  const root = useRef<ComponentRef<typeof View>>(null);
+  const fieldEls = useRef<(ComponentRef<typeof View> | null)[]>([]);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const el = root.current as unknown as HTMLElement | null;
+    if (!el) return;
+    (fieldEls.current[0] as unknown as HTMLElement | null)?.focus();
+    // The Crown: a wheel or trackpad turns the field you're on. A mouse wheel's notch (about 100)
+    // is one step, as one of the Crown's detents is; a trackpad's run of small moves adds up, a
+    // step for each 40.
+    let acc = 0;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (Math.abs(e.deltaY) >= 50) {
+        acc = 0;
+        move(fRef.current, e.deltaY > 0 ? 1 : -1);
+        return;
+      }
+      acc += e.deltaY;
+      while (Math.abs(acc) >= 40) {
+        const d = acc > 0 ? 1 : -1;
+        acc -= d * 40;
+        move(fRef.current, d);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      const i = FIELDS.indexOf(fRef.current);
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') move(fRef.current, e.key === 'ArrowUp' ? 1 : -1);
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        // Focus goes with the ring, so a screen reader says the field you've moved to.
+        const j = Math.max(0, Math.min(2, i + (e.key === 'ArrowRight' ? 1 : -1)));
+        setF(FIELDS[j]);
+        (fieldEls.current[j] as unknown as HTMLElement | null)?.focus();
+      }
+      else if (e.key === 'Escape') onClose();
+      else return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('keydown', onKey);
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('keydown', onKey);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const m = value - Math.floor(value / 1440) * 1440;
+  const h24 = Math.floor(m / 60);
+  const parts: Record<Field, string> = { h: String(h24 % 12 || 12), m: String(m % 60).padStart(2, '0'), ap: h24 >= 12 ? 'PM' : 'AM' };
+  const names: Record<Field, string> = { h: 'Hour', m: 'Minute', ap: 'AM or PM' };
+  const at = stopTime(st, s.now);
+  const c = stopCalc(applyFix(st, draft), s.now, s.rules);
+  const effect = s.now >= c.freeEnd ? `${money(c.owed)} so far` : `Detention starts ${at(c.freeEnd)}`;
+  const title = k === 'arrive' ? 'Arrived' : 'Checked in';
+  const done = () => {
+    if (a.saveTimes(draft)) a.timesSaved();
+    onClose();
+  };
+  return (
+    <View ref={root} style={styles.picker} accessibilityViewIsModal role="dialog" aria-label={`Change ${title.toLowerCase()} time`}>
+      <View style={styles.pickerHead}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Cancel" onPress={onClose} hitSlop={4} style={styles.close}>
+          <CloseIcon size={13} />
+        </Pressable>
+        <Text style={[type.bodyStrong, styles.pickerTitle]} numberOfLines={1}>
+          {title}
+        </Text>
+        <Text style={[type.bodyStrong, styles.tabular, styles.ink]}>{clockBare(s.now)}</Text>
+      </View>
+      <View style={styles.fields}>
+        {FIELDS.map((x, i) => (
+          <View key={x} style={styles.fieldCol}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`${names[x]} up`} onPress={() => move(x, 1)} disabled={f !== x} focusable={false} style={[styles.step, f !== x && styles.hide]}>
+              <View style={styles.flip}>
+                <ChevronDown size={12} c={color.sub} />
+              </View>
+            </Pressable>
+            <Pressable
+              ref={(el) => {
+                fieldEls.current[i] = el;
+              }}
+              accessibilityRole="adjustable"
+              accessibilityLabel={names[x]}
+              accessibilityValue={
+                x === 'h'
+                  ? { min: 1, max: 12, now: Number(parts.h), text: `${parts.h} o'clock` }
+                  : x === 'm'
+                    ? { min: 0, max: 59, now: Number(parts.m), text: `${parts.m} minutes` }
+                    : { min: 0, max: 1, now: parts.ap === 'PM' ? 1 : 0, text: parts.ap }
+              }
+              {...(web
+                ? {
+                    'aria-valuemin': x === 'h' ? 1 : 0,
+                    'aria-valuemax': x === 'h' ? 12 : x === 'm' ? 59 : 1,
+                    'aria-valuenow': x === 'h' ? Number(parts.h) : x === 'm' ? Number(parts.m) : parts.ap === 'PM' ? 1 : 0,
+                    'aria-valuetext': x === 'ap' ? parts.ap : x === 'h' ? `${parts.h} o'clock` : `${parts.m} minutes`,
+                  }
+                : null)}
+              accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+              onAccessibilityAction={(e) => move(x, e.nativeEvent.actionName === 'increment' ? 1 : -1)}
+              onFocus={() => setF(x)}
+              onPress={() => setF(x)}
+              style={[styles.field, x === 'ap' && styles.fieldAp, f === x && styles.fieldOn]}
+            >
+              <Text style={[x === 'ap' ? type.bodyStrong : type.numberM, styles.tabular, styles.ink]}>{parts[x]}</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={`${names[x]} down`} onPress={() => move(x, -1)} disabled={f !== x} focusable={false} style={[styles.step, f !== x && styles.hide]}>
+              <ChevronDown size={12} c={color.sub} />
+            </Pressable>
+          </View>
+        ))}
+      </View>
+      <T v="bodySmall" style={styles.centreText}>
+        {effect}
+      </T>
+      <View style={styles.fill} />
+      <Button label="Done" small onPress={done} />
     </View>
   );
 }
@@ -741,6 +946,26 @@ const styles = StyleSheet.create({
   unit: { ...type.numberS, color: color.ink },
   // The lit card at the watch's size: the phone's card, its padding and corners scaled down.
   amountCard: { padding: 14, paddingBottom: 16, borderRadius: radius.card },
+  // Your times: 12 in; the glow gets the room the timeline's last row leaves under it.
+  // 8 from the screen's sides, as watchOS's own list rows sit, wider than the page's 14: at 14,
+  // "Arrived at gate" broke onto two lines beside its node.
+  timesCard: { marginHorizontal: -6, padding: 12, paddingBottom: 4, borderRadius: radius.card },
+  chip: { alignSelf: 'flex-start', height: 28, paddingHorizontal: 10, marginLeft: -10, marginTop: 2, borderRadius: 14, justifyContent: 'center', backgroundColor: color.slab2 },
+  chipOn: { backgroundColor: color.ink },
+  // The picker covers the screen, the watch's black, the title row the same height as the pages'.
+  picker: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 20, backgroundColor: '#000000', paddingHorizontal: PAD + 2, paddingBottom: 14 },
+  pickerHead: { height: TOP, paddingTop: ROW_TOP - 2, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  close: { width: 28, height: 28, borderRadius: 14, backgroundColor: color.slab2, alignItems: 'center', justifyContent: 'center' },
+  pickerTitle: { flex: 1, color: color.ink },
+  fields: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 4 },
+  fieldCol: { alignItems: 'center' },
+  // A field: 52 wide, AM/PM 48; ringed in lime while it's the one the Crown turns.
+  field: { width: 52, height: 48, borderRadius: 12, borderWidth: 2, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
+  fieldAp: { width: 48 },
+  fieldOn: { borderColor: color.signal },
+  step: { width: 28, height: 24, alignItems: 'center', justifyContent: 'center' },
+  hide: { opacity: 0 },
+  flip: { transform: [{ rotate: '180deg' }] },
   textBtn: { height: 36 },
   claim: { marginTop: 8, paddingVertical: 10, paddingHorizontal: 14, borderRadius: radius.option, borderCurve: 'continuous', backgroundColor: color.slab },
   claimLine: { flexDirection: 'row', gap: 6 },
