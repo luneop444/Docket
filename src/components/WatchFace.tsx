@@ -477,14 +477,18 @@ function AtTheDock() {
 
 /** "1h 12m" as Today sets it: the digits roll, the units smaller on their baseline. */
 /**
- * A big figure that never runs past its box. At the watch's width a figure fits as set; with the
- * reader's own wider letter spacing (WCAG 1.4.12) "$33.67" ran past the card and lost its "$". So
- * if the figure is wider than the room it has, it's scaled down to fit, the whole figure kept.
+ * A big figure that never runs past the edge. As designed, "$32.33" reaches into the card's 14pt
+ * padding on each side, and that's how it should look. With the reader's own wider letter spacing
+ * (WCAG 1.4.12) it ran past the card itself and lost its "$", so only a figure wider than the
+ * room plus that 14 each side is scaled down, the whole figure kept. At normal spacing nothing
+ * changes size.
  */
+const FIT_BLEED = 14;
 function Fit({ children }: { children: ReactNode }) {
   const [room, setRoom] = useState(0);
   const [w, setW] = useState(0);
-  const k = room && w > room ? room / w : 1;
+  const max = room + FIT_BLEED * 2;
+  const k = room && w > max ? max / w : 1;
   return (
     <View style={styles.fit} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
       <View style={k < 1 ? { transform: [{ scale: k }] } : undefined} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
