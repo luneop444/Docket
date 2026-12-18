@@ -14,7 +14,9 @@ import { RollText } from './RollText';
 import { TopBlur } from './TopBlur';
 import { GlowCard } from './Slab';
 import { TimelineEventRow } from './Timeline';
-import { ChevronDown, CloseIcon } from './Icons';
+import { CloseIcon } from './Icons';
+import { DRUM_H } from './Drum';
+import { TimeWheel } from './TimesEditor';
 import { Button, Gap, T } from './ui';
 
 /**
@@ -368,13 +370,12 @@ function Today() {
       <View>
         <AtTheDock />
         <Gap h={16} />
-        {/* Lit as on the phone, where it's the card you open to fix a time. Its top peeks in at the
-            bottom of the screen, so you know there's more under the figure. */}
-        <GlowCard style={styles.timesCard}>
-          <T v="bodyStrong">Your times</T>
-          <Gap h={12} />
-          <TimesList />
-        </GlowCard>
+        {/* Your times on the black, as watchOS lists sit, no card (Edward, 18 Dec: "I don't like
+            the card"). Its label and first step peek in at the bottom of the screen, so you know
+            there's more under the figure; the times you can change are the grey pills. */}
+        <T v="bodyStrong">Your times</T>
+        <Gap h={12} />
+        <TimesList />
       </View>
     );
   }
@@ -641,83 +642,57 @@ function TimeChip({ text, label, onPress }: { text: string; label: string; onPre
   );
 }
 
-/* ---------- the Crown time picker ---------- */
+/* ---------- the time picker ---------- */
 
-type Field = 'h' | 'm' | 'ap';
-const FIELDS: Field[] = ['h', 'm', 'ap'];
-
-/** One field of a minute-of-day time moved by one, as watchOS's time picker turns: the hour and
- *  minute go round without touching the others; AM/PM swaps the half of the day. */
-function stepTime(v: number, f: Field, d: number): number {
-  const day = Math.floor(v / 1440) * 1440;
-  const m = v - day;
-  const h = Math.floor(m / 60);
-  const mm = m % 60;
-  if (f === 'm') return day + h * 60 + ((mm + d + 60) % 60);
-  if (f === 'h') return day + (((h % 12) + d + 12) % 12 + (h >= 12 ? 12 : 0)) * 60 + mm;
-  return day + ((h + 12) % 24) * 60 + mm;
-}
+/** How much of the phone's drum shows on the watch: the chosen row and the rows either side
+ *  turning away, as watchOS's own pickers show their neighbours. */
+const WHEEL_WINDOW = 120;
+/** The rows either side fade out at the window's edges rather than being cut off. */
+const WHEEL_FADE =
+  Platform.OS === 'web'
+    ? ({ maskImage: 'linear-gradient(transparent, #000 32%, #000 68%, transparent)', WebkitMaskImage: 'linear-gradient(transparent, #000 32%, #000 68%, transparent)' } as object)
+    : null;
 
 /**
- * Change a time on the watch, as watchOS sets a time: hour, minute and AM/PM, the one you're on
- * ringed in lime, turned with the Digital Crown. Tap a field to move to it; the chevrons above and
- * below step it with a tap, the keyboard's arrows do too. Under it, what the change does to your
- * pay. Done saves it to the stop, the phone included; ✕ leaves it as it was. Times stay in order
- * as on the phone: you arrive, then check in, and nothing is later than now.
+ * Change a time on the watch with the phone's own wheel (Edward, 18 Dec: "the same scrolling
+ * system"): hour, minute and AM/PM drums in the shared Drum, the chosen row in its band, the
+ * rows either side turning away. A column turns with a swipe, the Crown (a wheel or trackpad
+ * over it), a tap on a row, or the arrow keys on the column you're on. Under it, what the change
+ * does to your pay. Done saves it to the stop, the phone included; ✕ leaves it as it was. Times
+ * stay in order as on the phone: you arrive, then check in, and nothing is later than now.
  */
 function TimePicker({ k, onClose }: { k: EditKey; onClose: () => void }) {
   const { s, a } = useStore();
   const st = s.stop;
   const [draft, setDraft] = useState<FixDraft>(() => ({ arrive: st.arrive ?? s.now, leave: st.leave ?? null, brk: st.brk || 0, checkin: st.checkin }));
-  const [f, setF] = useState<Field>('h');
   const value = (k === 'arrive' ? draft.arrive : draft.checkin) ?? s.now;
-  const move = (field: Field, d: number) => setDraft((dr) => orderDraft({ ...dr, [k]: stepTime((k === 'arrive' ? dr.arrive : dr.checkin) ?? s.now, field, d) }, s.now, k));
-  const fRef = useRef(f);
-  useEffect(() => {
-    fRef.current = f;
-  }, [f]);
+  const set = (m: number) => setDraft((dr) => orderDraft({ ...dr, [k]: m }, s.now, k));
   const root = useRef<ComponentRef<typeof View>>(null);
-  const fieldEls = useRef<(ComponentRef<typeof View> | null)[]>([]);
+  const title = k === 'arrive' ? 'Arrived' : 'Checked in';
+  const done = () => {
+    if (a.saveTimes(draft)) a.timesSaved();
+    onClose();
+  };
+  const doneRef = useRef(done);
+  useEffect(() => {
+    doneRef.current = done;
+  });
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const el = root.current as unknown as HTMLElement | null;
     if (!el) return;
-    (fieldEls.current[0] as unknown as HTMLElement | null)?.focus();
-    // The Crown: a wheel or trackpad turns the field you're on. A mouse wheel's notch (about 100)
-    // is one step, as one of the Crown's detents is; a trackpad's run of small moves adds up, a
-    // step for each 40.
-    let acc = 0;
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (Math.abs(e.deltaY) >= 50) {
-        acc = 0;
-        move(fRef.current, e.deltaY > 0 ? 1 : -1);
-        return;
-      }
-      acc += e.deltaY;
-      while (Math.abs(acc) >= 40) {
-        const d = acc > 0 ? 1 : -1;
-        acc -= d * 40;
-        move(fRef.current, d);
-      }
-    };
+    // The wheel turns the drum under it, as the phone's does; it mustn't reach the watch's pages.
+    const onWheel = (e: WheelEvent) => e.stopPropagation();
+    // Escape cancels; the arrows are the drums' own.
     const onKey = (e: KeyboardEvent) => {
-      const i = FIELDS.indexOf(fRef.current);
-      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') move(fRef.current, e.key === 'ArrowUp' ? 1 : -1);
-      else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        // Focus goes with the ring, so a screen reader says the field you've moved to.
-        const j = Math.max(0, Math.min(2, i + (e.key === 'ArrowRight' ? 1 : -1)));
-        setF(FIELDS[j]);
-        (fieldEls.current[j] as unknown as HTMLElement | null)?.focus();
-      }
-      else if (e.key === 'Escape') onClose();
-      else return;
+      if (e.key !== 'Escape') return;
       e.preventDefault();
       e.stopPropagation();
+      onClose();
     };
-    el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('wheel', onWheel);
     el.addEventListener('keydown', onKey);
+    (el.querySelector('[aria-label$="hour"]') as HTMLElement | null)?.focus?.();
     return () => {
       el.removeEventListener('wheel', onWheel);
       el.removeEventListener('keydown', onKey);
@@ -725,18 +700,9 @@ function TimePicker({ k, onClose }: { k: EditKey; onClose: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const m = value - Math.floor(value / 1440) * 1440;
-  const h24 = Math.floor(m / 60);
-  const parts: Record<Field, string> = { h: String(h24 % 12 || 12), m: String(m % 60).padStart(2, '0'), ap: h24 >= 12 ? 'PM' : 'AM' };
-  const names: Record<Field, string> = { h: 'Hour', m: 'Minute', ap: 'AM or PM' };
   const at = stopTime(st, s.now);
   const c = stopCalc(applyFix(st, draft), s.now, s.rules);
   const effect = s.now >= c.freeEnd ? `${money(c.owed)} so far` : `Detention starts ${at(c.freeEnd)}`;
-  const title = k === 'arrive' ? 'Arrived' : 'Checked in';
-  const done = () => {
-    if (a.saveTimes(draft)) a.timesSaved();
-    onClose();
-  };
   return (
     <View ref={root} style={styles.picker} accessibilityViewIsModal role="dialog" aria-label={`Change ${title.toLowerCase()} time`}>
       <View style={styles.pickerHead}>
@@ -748,49 +714,12 @@ function TimePicker({ k, onClose }: { k: EditKey; onClose: () => void }) {
         </Text>
         <Text style={[type.bodyStrong, styles.tabular, styles.ink]}>{clockBare(s.now)}</Text>
       </View>
-      <View style={styles.fields}>
-        {FIELDS.map((x, i) => (
-          <View key={x} style={styles.fieldCol}>
-            <Pressable accessibilityRole="button" accessibilityLabel={`${names[x]} up`} onPress={() => move(x, 1)} disabled={f !== x} focusable={false} style={[styles.step, f !== x && styles.hide]}>
-              <View style={styles.flip}>
-                <ChevronDown size={12} c={color.sub} />
-              </View>
-            </Pressable>
-            <Pressable
-              ref={(el) => {
-                fieldEls.current[i] = el;
-              }}
-              accessibilityRole="adjustable"
-              accessibilityLabel={names[x]}
-              accessibilityValue={
-                x === 'h'
-                  ? { min: 1, max: 12, now: Number(parts.h), text: `${parts.h} o'clock` }
-                  : x === 'm'
-                    ? { min: 0, max: 59, now: Number(parts.m), text: `${parts.m} minutes` }
-                    : { min: 0, max: 1, now: parts.ap === 'PM' ? 1 : 0, text: parts.ap }
-              }
-              {...(web
-                ? {
-                    'aria-valuemin': x === 'h' ? 1 : 0,
-                    'aria-valuemax': x === 'h' ? 12 : x === 'm' ? 59 : 1,
-                    'aria-valuenow': x === 'h' ? Number(parts.h) : x === 'm' ? Number(parts.m) : parts.ap === 'PM' ? 1 : 0,
-                    'aria-valuetext': x === 'ap' ? parts.ap : x === 'h' ? `${parts.h} o'clock` : `${parts.m} minutes`,
-                  }
-                : null)}
-              accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-              onAccessibilityAction={(e) => move(x, e.nativeEvent.actionName === 'increment' ? 1 : -1)}
-              onFocus={() => setF(x)}
-              onPress={() => setF(x)}
-              style={[styles.field, x === 'ap' && styles.fieldAp, f === x && styles.fieldOn]}
-            >
-              <Text style={[x === 'ap' ? type.bodyStrong : type.numberM, styles.tabular, styles.ink]}>{parts[x]}</Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={`${names[x]} down`} onPress={() => move(x, -1)} disabled={f !== x} focusable={false} style={[styles.step, f !== x && styles.hide]}>
-              <ChevronDown size={12} c={color.sub} />
-            </Pressable>
-          </View>
-        ))}
+      <View style={[styles.wheelWindow, WHEEL_FADE]}>
+        <View style={styles.wheelAt}>
+          <TimeWheel value={value} now={s.now} stop={st} name={title} onChange={set} onSet={() => doneRef.current()} />
+        </View>
       </View>
+      <Gap h={4} />
       <T v="bodySmall" style={styles.centreText}>
         {effect}
       </T>
@@ -946,10 +875,6 @@ const styles = StyleSheet.create({
   unit: { ...type.numberS, color: color.ink },
   // The lit card at the watch's size: the phone's card, its padding and corners scaled down.
   amountCard: { padding: 14, paddingBottom: 16, borderRadius: radius.card },
-  // Your times: 12 in; the glow gets the room the timeline's last row leaves under it.
-  // 8 from the screen's sides, as watchOS's own list rows sit, wider than the page's 14: at 14,
-  // "Arrived at gate" broke onto two lines beside its node.
-  timesCard: { marginHorizontal: -6, padding: 12, paddingBottom: 4, borderRadius: radius.card },
   chip: { alignSelf: 'flex-start', height: 28, paddingHorizontal: 10, marginLeft: -10, marginTop: 2, borderRadius: 14, justifyContent: 'center', backgroundColor: color.slab2 },
   chipOn: { backgroundColor: color.ink },
   // The picker covers the screen, the watch's black, the title row the same height as the pages'.
@@ -957,15 +882,9 @@ const styles = StyleSheet.create({
   pickerHead: { height: TOP, paddingTop: ROW_TOP - 2, flexDirection: 'row', alignItems: 'center', gap: 8 },
   close: { width: 28, height: 28, borderRadius: 14, backgroundColor: color.slab2, alignItems: 'center', justifyContent: 'center' },
   pickerTitle: { flex: 1, color: color.ink },
-  fields: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 4 },
-  fieldCol: { alignItems: 'center' },
-  // A field: 52 wide, AM/PM 48; ringed in lime while it's the one the Crown turns.
-  field: { width: 52, height: 48, borderRadius: 12, borderWidth: 2, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
-  fieldAp: { width: 48 },
-  fieldOn: { borderColor: color.signal },
-  step: { width: 28, height: 24, alignItems: 'center', justifyContent: 'center' },
-  hide: { opacity: 0 },
-  flip: { transform: [{ rotate: '180deg' }] },
+  // The phone's drum, its middle shown through a window the watch's size.
+  wheelWindow: { height: WHEEL_WINDOW, overflow: 'hidden', marginHorizontal: -4 },
+  wheelAt: { height: DRUM_H, marginTop: (WHEEL_WINDOW - DRUM_H) / 2 },
   textBtn: { height: 36 },
   claim: { marginTop: 8, paddingVertical: 10, paddingHorizontal: 14, borderRadius: radius.option, borderCurve: 'continuous', backgroundColor: color.slab },
   claimLine: { flexDirection: 'row', gap: 6 },
