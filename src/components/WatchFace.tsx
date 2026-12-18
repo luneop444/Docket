@@ -44,7 +44,7 @@ const ROW_TOP = 12;
 const ROW_MID = 26;
 const BLUR_H = TOP + 20;
 const TOP_FADE = 13;
-const PAGES = 3;
+const PAGES = 2;
 
 export const WATCH = { width: W, height: H } as const;
 
@@ -59,7 +59,7 @@ export function WatchFace() {
   // its title is kept: while a page's own list is scrolled up, or while the Crown is moving
   // between pages. At rest at the top of a page, the first line sits clear below the title.
   const [blurIn] = useState(() => new Animated.Value(0));
-  const under = useRef({ pager: false, inner: [0, 0, 0] as number[], on: false });
+  const under = useRef({ pager: false, inner: [0, 0] as number[], on: false });
   const pageNow = useRef(0);
   const updateBlur = () => {
     const u = under.current;
@@ -73,9 +73,9 @@ export function WatchFace() {
     updateBlur();
   };
   const atStop = s.stop.phase !== 'idle';
-  // The title says what the page is: the stop's place (short, so it fits by the time), Your times
-  // (the phone card's own head), Claims (the phone tab's).
-  const titles = [atStop ? placeOf(s.load).short : 'Today', 'Your times', 'Claims'];
+  // The title says what the page is: the stop's place (short, so it fits by the time), or Claims
+  // (the phone tab's).
+  const titles = [atStop ? placeOf(s.load).short : 'Today', 'Claims'];
   return (
     <View style={styles.case} accessibilityLabel="Docket on Apple Watch">
       <View ref={screen} style={styles.screen}>
@@ -94,13 +94,10 @@ export function WatchFace() {
           }}
           style={{ width: W, height: H }}
         >
-          <Page>
-            <Now />
+          <Page tall index={0} onY={onInner}>
+            <Today />
           </Page>
           <Page tall index={1} onY={onInner}>
-            <TimesPage />
-          </Page>
-          <Page tall index={2} onY={onInner}>
             <ClaimsPage />
           </Page>
         </ScrollView>
@@ -138,13 +135,13 @@ function useCrownWheel(screen: React.RefObject<ComponentRef<typeof View> | null>
       }
       last = t;
       // The page's own scroll, if it has room in that direction: let the browser scroll it.
-      // The pager is the first scroll area; then the tall pages' own scrolls (Your times, Claims),
-      // so page n's is scrollers[n]. The first page doesn't scroll.
+      // The pager is the first scroll area; then each page's own scroll, in page order, so page
+      // n's is scrollers[n + 1].
       const scrollers = [...el.querySelectorAll('div')].filter((d) => ['auto', 'scroll'].includes(getComputedStyle(d).overflowY));
       const pager = scrollers[0];
       if (!pager) return;
       const at = Math.round(pager.scrollTop / H);
-      const inner = at > 0 ? scrollers[at] : undefined;
+      const inner = scrollers[at + 1];
       if (inner && inner.scrollHeight > inner.clientHeight + 1) {
         const room = dy > 0 ? inner.scrollTop + inner.clientHeight < inner.scrollHeight - 1 : inner.scrollTop > 0;
         if (room && !locked) return;
@@ -223,6 +220,31 @@ function Dots({ page, n, go }: { page: number; n: number; go: (p: number) => voi
 
 /* ---------- page 1: the stop, as Today ---------- */
 
+/**
+ * At the dock, the stop's figure with its timeline under it, as Today on the phone, so the top
+ * of the timeline peeks in at the bottom of the screen and says there's more to scroll to (Edward,
+ * Dec 17). Anything else fills the screen, its button at the bottom, nothing under it.
+ */
+function Today() {
+  const { s } = useStore();
+  if (s.stop.phase === 'dock') {
+    return (
+      <View>
+        <AtTheDock />
+        <Gap h={12} />
+        <T v="bodySmall">Your times</T>
+        <Gap h={10} />
+        <TimesList />
+      </View>
+    );
+  }
+  return (
+    <View style={styles.screenFill}>
+      <Now />
+    </View>
+  );
+}
+
 function Now() {
   const { s, a } = useStore();
   const st = s.stop;
@@ -297,7 +319,7 @@ function AtTheDock() {
   const waited = s.now - (st.arrive ?? s.now);
   const canCheckIn = dockTimeline(st, s.now, s.rules).some((e) => e.canCheckIn);
   return (
-    <View style={styles.fill}>
+    <View>
       {paid ? (
         <GlowCard style={styles.amountCard}>
           <View
@@ -325,7 +347,7 @@ function AtTheDock() {
           <T v="bodySmall">{`Detention starts ${at(c.freeEnd)}`}</T>
         </View>
       )}
-      <View style={styles.fill} />
+      {canCheckIn || st.live ? <Gap h={10} /> : null}
       {canCheckIn ? <Button label="I checked in" small onPress={a.checkIn} /> : st.live ? <Button label="I left" small onPress={() => a.leave()} /> : null}
     </View>
   );
@@ -403,42 +425,27 @@ function Finished() {
   );
 }
 
-/* ---------- page 2: Your times, the phone's liquid timeline ---------- */
+/* ---------- the stop's timeline, under the figure ---------- */
 
 /**
  * The phone's own timeline rows: the liquid rail, the lit step, the flow and pour when a step is
- * done, and the "I checked in" pill in its row. The time goes under the title, where the phone
- * puts the detail: beside it, "Free time ends 2:12 PM" is wider than the watch.
+ * done. The time goes under the title, where the phone puts the detail: beside it, "Free time
+ * ends 2:12 PM" is wider than the watch. "I checked in" is the button above, so the row doesn't
+ * repeat it.
  */
-function TimesPage() {
-  const { s, a } = useStore();
-  const st = s.stop;
-  if (st.phase !== 'dock') {
-    return (
-      <View>
-        <T v="bodyStrong">No stop on the clock</T>
-        <Gap h={6} />
-        <T v="bodySmall">Your stop’s times show here once you’re at the dock.</T>
-      </View>
-    );
-  }
-  const events = dockTimeline(st, s.now, s.rules);
+function TimesList() {
+  const { s } = useStore();
+  const events = dockTimeline(s.stop, s.now, s.rules);
   return (
     <View>
-      {events.map(({ canCheckIn, time, ...e }, i) => (
-        <TimelineEventRow
-          key={e.title}
-          {...e}
-          detail={time}
-          action={canCheckIn ? { label: 'I checked in', onPress: a.checkIn } : undefined}
-          above={i > 0 && events[i - 1].segment === 'past'}
-        />
+      {events.map(({ canCheckIn: _c, time, ...e }, i) => (
+        <TimelineEventRow key={e.title} {...e} detail={time} above={i > 0 && events[i - 1].segment === 'past'} />
       ))}
     </View>
   );
 }
 
-/* ---------- page 3: Claims ---------- */
+/* ---------- page 2: Claims ---------- */
 
 /**
  * The Claims tab at the watch's size: its always-lit "Still owed to you" card with the open-claims
@@ -570,6 +577,9 @@ const styles = StyleSheet.create({
   dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: color.track },
   dotOn: { height: 9, backgroundColor: color.ink },
   fill: { flex: 1 },
+  // A one-screen page: the screen less the title and the bottom margin, so its button sits at the
+  // bottom as before.
+  screenFill: { minHeight: H - TOP - 4 - 14 },
   centre: { alignItems: 'center' },
   centreText: { textAlign: 'center' },
   ink: { color: color.ink },
