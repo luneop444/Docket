@@ -40,12 +40,16 @@ const CARD_RADIUS = 24;
 /**
  * Where it ends: an inset glass sheet, not the whole screen (Edward, 3 Dec: full screen it read
  * flat, since glass shows at its edges and those were the screen's). 8 in from the sides and
- * bottom, just under the status bar, with the dimmed page showing round it.
+ * bottom, its top where the page's content starts, with the dimmed page showing round it.
  */
 const SHEET_INSET = 8;
+/** How much the page under the sheet is blurred while the glass is up (see the frost below). */
+const PAGE_BLUR = 24;
 const SHEET_R = 38;
 const sheetOf = (W: number, H: number, top: number) => {
-  const y = Math.max(SHEET_INSET, top - 12);
+  // Its top where the page's content starts, under the status bar and clear of the Dynamic
+  // Island (Edward, 18 Dec: 12 above that, it ran up beside the island, over the status bar).
+  const y = Math.max(SHEET_INSET, top);
   return { x: SHEET_INSET, y, w: W - SHEET_INSET * 2, h: H - y - SHEET_INSET };
 };
 /** The content's left and right edge in the sheet: 20 inside it. */
@@ -351,14 +355,26 @@ export function TimesEditor({ from }: { from: Rect }) {
   useLayoutEffect(() => {
     if (!web || !g) return;
     const layers = Array.from((frostRef.current as unknown as HTMLElement | null)?.querySelectorAll<HTMLElement>('[data-frost]') ?? []);
+    // The page under the sheet: everything before Your times in its parent (Today and the tab
+    // bar). Chrome leaves parts of a page that sit on their own layers (the profile button, the
+    // rolling figures, the tab labels) out of what a backdrop blur sees, so they showed sharp
+    // through the glass (Edward, 18 Dec). Blurring the page itself while the glass is up gives
+    // every browser the same frosted page; the glass's own blur then softens it further.
+    const host = root.current as unknown as HTMLElement | null;
+    const under: HTMLElement[] = [];
+    for (let n = host?.previousElementSibling; n; n = n.previousElementSibling) if (n instanceof HTMLElement) under.push(n);
     // Never part-way: the frost switches on fully blurred under the solid shape, which then
     // fades off it. A frost fading in showed the page sharp through it (Edward's recording).
     const fade = (v: number) => {
       for (const el of layers) el.style.opacity = v > 0 ? '1' : '0';
+      for (const el of under) el.style.filter = v > 0 ? `blur(${PAGE_BLUR}px)` : '';
     };
     fade(0);
     const id = glassIn.addListener(({ value }) => fade(value));
-    return () => glassIn.removeListener(id);
+    return () => {
+      glassIn.removeListener(id);
+      for (const el of under) el.style.filter = '';
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [g != null]);
   // Its corners stay round as it scales: the radius is set on the element, divided by the scale.
@@ -414,7 +430,7 @@ export function TimesEditor({ from }: { from: Rect }) {
               out and back in when it only came with the glass). Its own box follows the card's
               edges, so its glow isn't stretched the way a scaled one would be. */}
           <Animated.View pointerEvents="none" style={[g ? styles.glowBox : styles.hidden, glowBox]}>
-            <EdgeLight at={0.62} to={1} />
+            <EdgeLight at={0.62} to={1} corner={SHEET_R} />
           </Animated.View>
         </>
       ) : null}
@@ -424,7 +440,7 @@ export function TimesEditor({ from }: { from: Rect }) {
           <>
             <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: glass }]}>
               <LiquidPane build={up} />
-              <EdgeLight at={0.82} to={1} />
+              <EdgeLight at={0.82} to={1} corner={SHEET_R} />
             </Animated.View>
             <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.slab, { opacity: slab }]} />
           </>
@@ -471,11 +487,13 @@ export function TimesEditor({ from }: { from: Rect }) {
               the app a main action sat there, over a half-empty screen. */}
           <Button label="Done" onPress={() => close(true)} />
           <Gap h={4} />
+          {/* Not a stop in the text buttons' own colour, as Skip the BOL is. Red here broke Docket's
+              rule that red means pay came up short, and over the sheet's lime light it read at
+              3.5:1 (Edward, 18 Dec). The second tap still guards it. */}
           <View style={styles.pair}>
             <Button
               label={sure ? 'Tap again to cancel' : 'Not a stop'}
               variant="text"
-              labelColor={color.flagInk}
               onPress={() => {
                 if (!sure) {
                   tick();
@@ -516,6 +534,12 @@ export function TimePill({ text, on, shown, label, onPress }: { text: string; on
 }
 
 const UNDER_H = DRUM_H;
+/**
+ * The 8 between the wheel and the next row. It was a margin outside the wheel's box, where its
+ * rail doesn't reach, so the rail broke for 8pt above the next node (Edward, 18 Dec). Now it's
+ * inside the box and the rail runs through it.
+ */
+const UNDER_GAP = 8;
 
 /**
  * The wheel sits under its row, the rail carrying on beside it so the timeline isn't cut. It
@@ -580,9 +604,8 @@ export function WheelUnder({ shown, segment, rail = true, children }: { shown: b
     const fade = fadeRef.current;
     const apply = (x: number) => {
       const p = Math.max(0, x), q = Math.min(1, p);
-      el.style.height = `${UNDER_H * p}px`;
+      el.style.height = `${(UNDER_H + UNDER_GAP) * p}px`;
       el.style.marginTop = `${-12 * q}px`;
-      el.style.marginBottom = `${8 * q}px`;
       content.style.opacity = String(Math.min(fade.o, Math.max(0, Math.min(1, (q - 0.3) / 0.5))));
       content.style.transform = `translate3d(0, ${-12 * (1 - q)}px, 0)`;
     };
@@ -628,9 +651,8 @@ export function WheelUnder({ shown, segment, rail = true, children }: { shown: b
         web
           ? styles.underStart
           : {
-              height: native.interpolate({ inputRange: [0, 1], outputRange: [0, UNDER_H], extrapolateLeft: 'clamp' }),
+              height: native.interpolate({ inputRange: [0, 1], outputRange: [0, UNDER_H + UNDER_GAP], extrapolateLeft: 'clamp' }),
               marginTop: native.interpolate({ inputRange: [0, 1], outputRange: [0, -12], extrapolate: 'clamp' }),
-              marginBottom: native.interpolate({ inputRange: [0, 1], outputRange: [0, 8], extrapolate: 'clamp' }),
             },
       ]}
     >
@@ -780,7 +802,7 @@ const styles = StyleSheet.create({
   // Where it starts: closed. From there its spring writes it (WheelUnder).
   underStart: { height: 0 },
   underContentStart: { opacity: 0 },
-  under: { flexDirection: 'row', gap: 12, height: UNDER_H },
+  under: { flexDirection: 'row', gap: 12, height: UNDER_H + UNDER_GAP },
   underRail: { width: 30, alignItems: 'center' },
   underLine: { flex: 1, width: RAIL_W },
   wheel: { height: DRUM_H },

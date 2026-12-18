@@ -54,9 +54,28 @@ export type GlowSpec = {
   hotFrom: number;
 };
 
-export function EdgeLight({ at, to, small, tone = 'lime', rim = true, fill }: { at: number; to?: number; small?: boolean; tone?: 'lime' | 'flag'; rim?: boolean; /** Where the fill starts rising, if not the usual 60% down. */ fill?: number }) {
+export function EdgeLight({
+  at,
+  to,
+  small,
+  tone = 'lime',
+  rim = true,
+  fill,
+  corner,
+}: {
+  at: number;
+  to?: number;
+  small?: boolean;
+  tone?: 'lime' | 'flag';
+  rim?: boolean;
+  /** Where the fill starts rising, if not the usual 60% down. */
+  fill?: number;
+  /** The corner of what it lights, if not a card's 24 (Your times' sheet is 38). */
+  corner?: number;
+}) {
   const g = tone === 'flag' ? flagGlow : paidGlow;
   if (!g) return null;
+  const shape = corner != null ? { borderRadius: corner } : null;
   const a = Math.round(at * 100);
   const b = Math.round((to ?? at + (1 - at) * 0.55) * 100);
   const fade = `linear-gradient(to bottom, transparent ${a}%, black ${b}%)`;
@@ -67,12 +86,13 @@ export function EdgeLight({ at, to, small, tone = 'lime', rim = true, fill }: { 
   const hotFade = `linear-gradient(to bottom, transparent ${hotFrom}%, black 100%)`;
   if (web) {
     return (
-      <Glow g={g} at={at} rim={rim} fill={fill} spec={{ edge: small ? g.edgeSmall : g.edge, a, b, hot, hotFrom }}>
+      <Glow g={g} at={at} rim={rim} fill={fill} shape={shape} spec={{ edge: small ? g.edgeSmall : g.edge, a, b, hot, hotFrom }}>
       <View
         pointerEvents="none"
         style={[
           StyleSheet.absoluteFill,
           styles.light,
+          shape,
           { boxShadow: small ? g.edgeSmall : g.edge, maskImage: fade, WebkitMaskImage: fade } as object,
         ]}
         {...PART}
@@ -80,7 +100,7 @@ export function EdgeLight({ at, to, small, tone = 'lime', rim = true, fill }: { 
       {hot ? (
         <View
           pointerEvents="none"
-          style={[StyleSheet.absoluteFill, styles.light, { boxShadow: hot, maskImage: hotFade, WebkitMaskImage: hotFade } as object]}
+          style={[StyleSheet.absoluteFill, styles.light, shape, { boxShadow: hot, maskImage: hotFade, WebkitMaskImage: hotFade } as object]}
           {...PART}
         />
       ) : null}
@@ -88,9 +108,9 @@ export function EdgeLight({ at, to, small, tone = 'lime', rim = true, fill }: { 
     );
   }
   return (
-    <Glow g={g} at={at} rim={rim} fill={fill}>
-      <PhoneLight at={a / 100} to={b / 100} shadow={small ? g.edgeSmall : g.edge} />
-      {hot ? <PhoneLight at={hotFrom / 100} to={1} shadow={hot} /> : null}
+    <Glow g={g} at={at} rim={rim} fill={fill} shape={shape}>
+      <PhoneLight at={a / 100} to={b / 100} shadow={small ? g.edgeSmall : g.edge} shape={shape} />
+      {hot ? <PhoneLight at={hotFrom / 100} to={1} shadow={hot} shape={shape} /> : null}
     </Glow>
   );
 }
@@ -110,9 +130,11 @@ function Glow({
   rim,
   fill,
   spec,
+  shape,
   children,
 }: {
   g: NonNullable<typeof flagGlow>;
+  shape?: { borderRadius: number } | null;
   at: number;
   rim: boolean;
   fill?: number;
@@ -139,13 +161,13 @@ function Glow({
           squircle corners clear the background image of anything rounded. */}
       <View
         pointerEvents="none"
-        style={[StyleSheet.absoluteFill, styles.light, styles.clip]}
+        style={[StyleSheet.absoluteFill, styles.light, shape, styles.clip]}
         {...(spec ? ({ dataSet: { glowspec: JSON.stringify({ ...spec, fill: colors, stops: locations, rim: rim ? g.rim : null } satisfies GlowSpec) } } as object) : null)}
       >
         <LinearGradient colors={colors as [string, string, ...string[]]} locations={locations as [number, number, ...number[]]} style={StyleSheet.absoluteFill} />
       </View>
       {children}
-      {rim ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.light, { boxShadow: g.rim } as object]} {...(spec ? PART : null)} /> : null}
+      {rim ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.light, shape, { boxShadow: g.rim } as object]} {...(spec ? PART : null)} /> : null}
     </>
   );
 }
@@ -160,7 +182,7 @@ const STEPS = 24;
  * above; below `to` it's at full strength. No colour is painted over the card, so it works on any
  * card surface.
  */
-function PhoneLight({ at, to, shadow }: { at: number; to: number; shadow: string }) {
+function PhoneLight({ at, to, shadow, shape }: { at: number; to: number; shadow: string; shape?: { borderRadius: number } | null }) {
   const [h, setH] = useState(0);
   const slices: { top: number; height: number; opacity: number }[] = [];
   if (h) {
@@ -171,10 +193,10 @@ function PhoneLight({ at, to, shadow }: { at: number; to: number; shadow: string
     slices.push({ top: edge(STEPS), height: h - edge(STEPS), opacity: 1 });
   }
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.light, styles.clip]} onLayout={(e) => setH(e.nativeEvent.layout.height)}>
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.light, shape, styles.clip]} onLayout={(e) => setH(e.nativeEvent.layout.height)}>
       {slices.map((s, i) => (
         <View key={i} style={[styles.slice, { top: s.top, height: s.height, opacity: s.opacity }]}>
-          <View style={[styles.light, { position: 'absolute', left: 0, right: 0, top: -s.top, height: h, boxShadow: shadow } as object]} />
+          <View style={[styles.light, shape, { position: 'absolute', left: 0, right: 0, top: -s.top, height: h, boxShadow: shadow } as object]} />
         </View>
       ))}
     </View>

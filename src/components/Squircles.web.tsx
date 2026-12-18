@@ -99,7 +99,14 @@ function release(el: HTMLElement) {
 function apply(el: HTMLElement) {
   // Read the element's own radius, not the 0 this script sets underneath the clip.
   const ours = done.has(el);
-  if (ours) el.style.borderRadius = inlineRadius.get(el) ?? '';
+  // An animated radius (Your times' glow growing from the card's 24 to the sheet's 38) is written
+  // inline again each frame: take that as the radius now, rather than the one first seen, which
+  // left the glow's corners at the card's while the glass took the sheet's (Edward, 18 Dec).
+  if (ours) {
+    const now = el.style.borderRadius;
+    if (now && now !== '0px') inlineRadius.set(el, now);
+    el.style.borderRadius = inlineRadius.get(el) ?? '';
+  }
   const cs = getComputedStyle(el);
   const r = [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map(px);
   const w = el.offsetWidth;
