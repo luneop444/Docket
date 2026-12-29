@@ -14,7 +14,7 @@ import { color, fontFamily, paidGlow } from '../theme/tokens';
  * rolls up through the middle, the current one bright with its icon, the ones above and below
  * faint. The words are what Docket does with a stop, in order:
  * track the time, check it against your company's rules, claim what's owed.
- * The light is the app's own lime, round the whole screen, with a swell running down both sides
+ * The light is the app's own lime, round the whole screen, with a swell swinging down and up both sides
  * (EdgeGlow; Edward's reference, 29 Dec). It took the place of the Today card's light, which stood
  * still and lit the bottom.
  * The headline and the two buttons are as they were, at the bottom, under the light.

@@ -8,19 +8,23 @@ const native = Platform.OS !== 'web';
 /**
  * Light round the whole screen that moves: Edward's reference (29 Dec, a "Just a moment" loading
  * screen), measured off the recording. An even rim on all four edges, half strength at about 5%
- * of the screen's width; and a swell on each side, the two mirroring each other, sliding from top
- * to bottom at one steady pace, where the rim is about 9% deep and turns from its colour to its
- * hottest (orange to yellow there, lime to near white here).
+ * of the screen's width; and a swell on each side, the two mirroring each other, where the rim is
+ * about 9% deep and turns from its colour to its hottest (orange to yellow there, lime to pale
+ * lime here). They swing slowly down and up the sides, easing at each end, and never leave the
+ * screen: they don't go round the corners or along the top and bottom.
  * The rim is a plain inset shadow and the swells are drawn once and only moved, so nothing is
  * redrawn as it runs. With Reduce Motion the swells rest where they are.
  */
-/** Screen heights a second, measured: 0.153. */
-const PACE = 0.153;
-/** Where a swell's middle starts and ends, in screen heights: just off either end. */
-const FROM = -0.32;
-const TO = 1.32;
-/** Where the first one is when the screen opens, and where it rests with Reduce Motion. */
-const FIRST = 0.08;
+/**
+ * The swing, fitted to the recording (22 readings over 3 seconds, within 0.1% of the screen's
+ * height; a steady pace is 17 times further off): a sine between these two heights, 11.1 seconds
+ * there and back. The recording shows the way down and the slowing at the bottom; the top turn is
+ * where the same sine puts it.
+ */
+const TOP = 0.24;
+const BOTTOM = 0.85;
+const WAY = 5550; // ms from one end to the other
+/** Where they rest with Reduce Motion. */
 const REST = 0.4;
 /** How a swell fades from its middle to its outline (a bell curve). */
 const BELL: [number, number][] = [[0, 1], [0.2, 0.9], [0.4, 0.63], [0.6, 0.32], [0.8, 0.09], [1, 0]];
@@ -29,24 +33,18 @@ export function EdgeGlow({ rgb, hot, corner = 0 }: { rgb: string; hot: string; c
   const reduce = useReduceMotion();
   const [size, setSize] = useState({ w: 0, h: 0 });
   const { w, h } = size;
-  const [y] = useState(() => new Animated.Value(FIRST));
+  const [y] = useState(() => new Animated.Value(TOP));
   useEffect(() => {
     if (reduce) {
       y.setValue(REST);
       return;
     }
-    let live = true;
-    const run = (from: number) => {
-      y.setValue(from);
-      Animated.timing(y, { toValue: TO, duration: ((TO - from) / PACE) * 1000, easing: Easing.linear, useNativeDriver: native, isInteraction: false }).start(({ finished }) => {
-        if (live && finished) run(FROM);
-      });
-    };
-    run(FIRST);
-    return () => {
-      live = false;
-      y.stopAnimation();
-    };
+    y.setValue(TOP);
+    const go = (toValue: number) =>
+      Animated.timing(y, { toValue, duration: WAY, easing: Easing.inOut(Easing.sin), useNativeDriver: native, isInteraction: false });
+    const swing = Animated.loop(Animated.sequence([go(BOTTOM), go(TOP)]));
+    swing.start();
+    return () => swing.stop();
   }, [reduce, y]);
 
   // The rim's half-strength depth, a step under the reference's: its text sat well clear of the
