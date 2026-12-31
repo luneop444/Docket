@@ -87,12 +87,12 @@ export function PaidWave({ k, children, from, wait = 0 }: { k: string; children:
         <View pointerEvents="none" importantForAccessibility="no-hide-descendants" aria-hidden style={[StyleSheet.absoluteFill, styles.clip]}>
           {/* The old card, cut off at the join: a window slides up with it, and the card inside
               slides down as much, so it stays where it is. */}
-          <Animated.View style={[styles.window, { height: tall, transform: [{ translateY: windowY }] }]}>
-            <Animated.View style={{ transform: [{ translateY: Animated.multiply(windowY, -1) }] }}>{old}</Animated.View>
+          <Animated.View style={[styles.window, { height: tall, transform: [{ translateY: windowY }] }, LAYER]}>
+            <Animated.View style={[{ transform: [{ translateY: Animated.multiply(windowY, -1) }] }, LAYER]}>{old}</Animated.View>
           </Animated.View>
-          <Animated.View style={[StyleSheet.absoluteFill, styles.clip, { boxShadow: RIM, opacity: rim } as object]} />
+          <Animated.View style={[StyleSheet.absoluteFill, styles.clip, { boxShadow: RIM, opacity: rim } as object, native ? null : ({ willChange: 'opacity' } as object)]} />
           {w ? (
-            <Animated.View style={[styles.wave, { transform: [{ translateY: Animated.subtract(crest, FRONT) }] }]}>
+            <Animated.View style={[styles.wave, { transform: [{ translateY: Animated.subtract(crest, FRONT) }] }, LAYER]}>
               <Svg width={w} height={FRONT + SAG + TAIL}>
                 <Defs>
                   <RadialGradient id="paid-wave" gradientUnits="userSpaceOnUse" cx={cx} cy={FRONT + R} r={R + FRONT}>
@@ -125,6 +125,9 @@ const STOPS: [number, string, number][] = [
   [-FRONT, LIME, 0],
 ];
 const RIM = `inset 0 0 26px 4px rgba(${LIME},0.95), inset 0 0 5px 1px rgba(${PALE},0.9)`;
+
+/** Web: each moving part kept as a picture and slid, not drawn again every frame (Safari did). */
+const LAYER = native ? null : ({ willChange: 'transform' } as object);
 
 const styles = StyleSheet.create({
   clip: { overflow: 'hidden', borderRadius: 32, borderCurve: 'continuous' },
