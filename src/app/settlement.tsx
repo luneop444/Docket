@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { PaidWave } from '../components/PaidWave';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { BackBar, PageTitle, Screen } from '../components/Chrome';
@@ -59,6 +60,8 @@ export default function Settlement() {
   const [typing, setTyping] = useState(go === 'type');
   const [amt, setAmt] = useState('');
   const [result, setResult] = useState<Result | null>(freshAnswer);
+  // Read just now, not come back to: only the news itself plays the wave.
+  const [news, setNews] = useState(false);
   const now = useNow();
   // Today asks once a settlement is due; opened from Claims, any sent claim still owed can be checked.
   const open = toCheck(claims).filter((c) => !c.demo);
@@ -68,6 +71,7 @@ export default function Settlement() {
   function record(r: Result) {
     lastAnswer = { r, at: Date.now() };
     setResult(r);
+    setNews(true);
     a.addClaimEvents(r.evs);
     // The answer is the moment of the app (haptics.ts): success when every claim was paid,
     // a warning when one came up short or couldn't be found on the statement.
@@ -102,7 +106,7 @@ export default function Settlement() {
     lastAnswer = null;
     router.navigate('/paycheck');
   };
-  if (result) return <Answer r={result} claims={claims} onDone={done} />;
+  if (result) return <Answer r={result} claims={claims} onDone={done} news={news} />;
   if (scanFor) {
     return (
       <SettlementScan
@@ -190,7 +194,7 @@ export default function Settlement() {
 const asChecks = (evs: Record<string, ClaimEvent>) => evs as Record<string, Extract<ClaimEvent, { k: 'check' }>>;
 
 /** The answer: paid, or how much short, then each load, then what to do about it. */
-function Answer({ r, claims, onDone }: { r: Result; claims: Claim[]; onDone: () => void }) {
+function Answer({ r, claims, onDone, news }: { r: Result; claims: Claim[]; onDone: () => void; news: boolean }) {
   const { s, a } = useStore();
   const rows = r.before.map((c) => ({ c, e: r.evs[c.id] }));
   const got = rows.reduce((t, x) => t + (x.e && !x.e.whole ? x.e.got : 0), 0);
@@ -207,6 +211,17 @@ function Answer({ r, claims, onDone }: { r: Result; claims: Claim[]; onDone: () 
   const carried = r.before.some((c) => c.missed > 0);
   const owedWord = carried ? 'still owed' : 'you claimed';
   const paidText = money(r.total ?? got);
+  const paidCard = (paid: boolean) => {
+    const ink = paid ? color.onSignal : color.ink;
+    return (
+      <GlowCard tone={paid ? 'paid' : 'plain'} style={paid ? undefined : styles.unpaid}>
+        <T v="bodySmall" c={paid ? ink : color.sub}>{paid ? 'Detention on this settlement' : 'Looking for'}</T>
+        <Figure text={paid ? paidText : money(want)} split={(paid ? paidText : money(want)).length - 3} style={[type.numberL, styles.figureM, { color: ink }]} />
+        <Gap h={4} />
+        <T v="bodyStrong" c={ink}>{paid ? `All ${money(want)} ${owedWord} is paid` : `Detention on ${r.before.length} ${r.before.length === 1 ? 'load' : 'loads'}`}</T>
+      </GlowCard>
+    );
+  };
 
   return (
     <Screen header={<BackBar label="Claims" onPress={onDone} />}>
@@ -226,12 +241,11 @@ function Answer({ r, claims, onDone }: { r: Result; claims: Claim[]; onDone: () 
           basis={short >= want - 0.005 ? `None of the ${money(want)} ${owedWord} is on it` : `Paid ${paidText} of the ${money(want)} ${owedWord}`}
         />
       ) : (
-        <GlowCard tone="paid">
-          <T v="bodySmall" c={color.onSignal}>Detention on this settlement</T>
-          <Figure text={paidText} split={paidText.length - 3} style={[type.numberL, styles.figureM, { color: color.onSignal }]} />
-          <Gap h={4} />
-          <T v="bodyStrong" c={color.onSignal}>{`All ${money(want)} ${owedWord} is paid`}</T>
-        </GlowCard>
+        // What the page before was looking for, in its own words, then the wave turns it into what
+        // was found.
+        <PaidWave k="paid" wait={450} from={news ? paidCard(false) : null}>
+          {paidCard(true)}
+        </PaidWave>
       )}
       <Gap h={24} />
       {/* Each claim it checked, as the rows on Claims: the sheet's badge, the place, what came. */}
@@ -316,6 +330,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { textAlign: 'center' },
   figure: { color: color.ink, fontVariant: ['tabular-nums'], fontSize: 64, lineHeight: 72 },
+  // The same size as the solid lime card it turns into.
+  unpaid: { paddingBottom: 20 },
   figureM: { fontVariant: ['tabular-nums'], marginTop: 2 },
   ruleTop: { borderTopWidth: 1, borderTopColor: color.line },
   loadLine: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },

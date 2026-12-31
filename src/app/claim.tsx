@@ -1,4 +1,5 @@
 import { AmountCard } from '../components/Slab';
+import { PaidWave } from '../components/PaidWave';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { BackBar, PageTitle, Screen } from '../components/Chrome';
@@ -75,18 +76,21 @@ export default function ClaimDetail() {
           when it's paid; red when it needs you. */}
       {/* The amount card, as on Today and the summary. Lit unless the claim needs you: then its
           status is red and lime light around it would say the opposite. */}
-      <AmountCard
-        label={status}
-        labelColor={c.stage === 'paid' ? color.signal : w.tone === 'flag' ? color.flag : undefined}
-        amount={amount}
-        lit={w.tone !== 'flag'}
-        // A sent claim waits on the next settlement: the card says so, with no button (Edward, 6
-        // Dec). The settlement scan checks every open claim, not this one, so it lives on the
-        // Claims total and Today's payday card. A follow-up that needs you (ask your fleet
-        // manager, write to payroll) is the white pill here; sending the claim is on the sheet.
-        basis={next.k === 'check' ? 'Checked on your next settlement' : undefined}
-        action={next.button && next.k !== 'sent' ? { label: next.button, icon: (cc) => <ShareIcon c={cc} size={18} />, onPress: act, strong: true } : undefined}
-      />
+      {/* Turning paid, a wave of light carries the card over (PaidWave). */}
+      <PaidWave k={c.stage === 'paid' ? 'paid' : 'open'}>
+        <AmountCard
+          label={status}
+          labelColor={c.stage === 'paid' ? color.signal : w.tone === 'flag' ? color.flag : undefined}
+          amount={amount}
+          lit={w.tone !== 'flag'}
+          // A sent claim waits on the next settlement: the card says so, with no button (Edward, 6
+          // Dec). The settlement scan checks every open claim, not this one, so it lives on the
+          // Claims total and Today's payday card. A follow-up that needs you (ask your fleet
+          // manager, write to payroll) is the white pill here; sending the claim is on the sheet.
+          basis={next.k === 'check' ? 'Checked on your next settlement' : undefined}
+          action={next.button && next.k !== 'sent' ? { label: next.button, icon: (cc) => <ShareIcon c={cc} size={18} />, onPress: act, strong: true } : undefined}
+        />
+      </PaidWave>
 
       {/* The sheet under the amount it explains, as on Today. */}
       <Gap h={12} />
